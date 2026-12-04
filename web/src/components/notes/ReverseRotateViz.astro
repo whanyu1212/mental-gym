@@ -11,10 +11,10 @@ const steps: TeachingStep[] = [
     left: 0,
     right: 4,
     arr: ['h', 'e', 'l', 'l', 'o'],
-    exp: 'Reverse "hello" in-place. L=0, R=4. Swap s[L] and s[R], then converge inward. No extra array needed.',
-    reason: 'Swapping from both ends simultaneously reverses the sequence in O(n/2) swaps.',
-    invariant: 'Characters outside [L,R] are already in their final reversed positions.',
-    formula: 'swap(s[L], s[R]); L++; R--',
+    exp: 'Reverse "hello" in place. Start with L=0 and R=4. Swap s[L] and s[R], then move both pointers inward.',
+    reason: 'Swapping mirrored endpoints settles two positions per step with O(1) extra space.',
+    invariant: 'Characters outside [L, R] are already in their final reversed positions.',
+    formula: 'swap(s[L], s[R]); L += 1; R -= 1',
     highlights: [
       { target: 'char:0', kind: 'write' },
       { target: 'char:4', kind: 'write' },
@@ -26,9 +26,9 @@ const steps: TeachingStep[] = [
     left: 1,
     right: 3,
     arr: ['o', 'e', 'l', 'l', 'h'],
-    exp: 'Swap s[0]="h" ↔ s[4]="o" → ["o","e","l","l","h"]. L=1, R=3.',
-    reason: '"h" and "o" are symmetric — swapping places them correctly.',
-    invariant: 'Positions 0 and 4 are finalized.',
+    exp: 'Swap s[0]="h" ↔ s[4]="o" → ["o","e","l","l","h"]. Both outer positions are settled, so advance to L=1, R=3.',
+    reason: '"h" and "o" now sit at their final reversed indices.',
+    invariant: 'Indices 0 and 4 are finalized.',
     formula: 'swap(h, o) → L=1, R=3',
     highlights: [
       { target: 'char:0', kind: 'confirmed' },
@@ -41,9 +41,9 @@ const steps: TeachingStep[] = [
     left: 2,
     right: 2,
     arr: ['o', 'l', 'l', 'e', 'h'],
-    exp: 'Swap s[1]="e" ↔ s[3]="l" → ["o","l","l","e","h"]. L=2, R=2 — center reached.',
-    reason: '"e" and the second "l" swap to their final positions.',
-    invariant: 'Positions 1 and 3 are finalized.',
+    exp: 'Swap s[1]="e" ↔ s[3]="l" → ["o","l","l","e","h"]. Advance to L=2, R=2 (center reached).',
+    reason: '"e" and "l" swap into their final positions; the middle element at index 2 is its own mirror.',
+    invariant: 'Indices 0, 1, 3, and 4 are finalized.',
     formula: 'swap(e, l) → L=R=2',
     highlights: [
       { target: 'char:1', kind: 'confirmed' },
@@ -56,9 +56,9 @@ const steps: TeachingStep[] = [
     left: 2,
     right: 2,
     arr: ['o', 'l', 'l', 'e', 'h'],
-    exp: 'L == R → loop exits. Result: "olleh". O(n) time, O(1) space. No extra string created.',
-    reason: 'Center character of an odd-length string is already in its correct position.',
-    invariant: 'All positions reversed in-place.',
+    exp: 'L == R → loop exits (while L < R is false). Result: ["o","l","l","e","h"]. O(n) time, O(1) extra space.',
+    reason: 'Center character of an odd-length input needs no swap.',
+    invariant: 'All positions reversed in place.',
     formula: '"hello" → "olleh" ✓',
     highlights: [
       { target: 'char:0', kind: 'confirmed' },
@@ -77,15 +77,17 @@ const steps: TeachingStep[] = [
       <p class="anim-label">String (in-place)</p>
       <div class="array-row">
         {s.map((ch, i) => (
-          <div class="array-cell rr-char" data-idx={i} data-teach-target={`char:${i}`}>
-            <span class="cell-val rr-val">{ch}</span>
-            <span class="cell-idx">{i}</span>
+          <div class="array-col">
+            <div class="array-cell rr-char" data-idx={i} data-teach-target={`char:${i}`}>
+              <span class="cell-val rr-val">{ch}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr ptr-l hidden" data-rr-ptr="left" data-idx={i}>L</span>
+              <span class="ptr ptr-r hidden" data-rr-ptr="right" data-idx={i}>R</span>
+            </div>
           </div>
         ))}
-      </div>
-      <div class="rr-ptr-row">
-        <span class="rr-ptr-label rr-l-label">L</span>
-        <span class="rr-ptr-label rr-r-label">R</span>
       </div>
     </div>
   </AlgorithmPlayer>
@@ -95,31 +97,25 @@ const steps: TeachingStep[] = [
   class RrViz extends HTMLElement {
     chars!: HTMLElement[];
     vals!: HTMLElement[];
-    lLabel!: HTMLElement | null;
-    rLabel!: HTMLElement | null;
-    previousArr!: any;
+    ptrs!: HTMLElement[];
+    previousArr!: string[];
     connectedCallback() {
       this.chars = Array.from(this.querySelectorAll('.rr-char'));
       this.vals = Array.from(this.querySelectorAll('.rr-val'));
-      this.lLabel = this.querySelector('.rr-l-label');
-      this.rLabel = this.querySelector('.rr-r-label');
+      this.ptrs = Array.from(this.querySelectorAll('[data-rr-ptr]'));
       this.previousArr = ['h', 'e', 'l', 'l', 'o'];
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
-        const count = this.chars.length;
-        const cellWidth = 100 / count;
 
         const changedIndexes = new Set(
-          (step.arr ?? [])
-            .map((value, index) => (
-              value !== this.previousArr[index] ? index : -1
-            ))
+          ((step.arr as string[] | undefined) ?? [])
+            .map((value, index) => (value !== this.previousArr[index] ? index : -1))
             .filter((index) => index >= 0),
         );
 
-        if (step.arr && this.vals.length === step.arr.length) {
-          step.arr.forEach((ch, i) => { this.vals[i].textContent = ch; });
+        if (Array.isArray(step.arr) && this.vals.length === step.arr.length) {
+          step.arr.forEach((ch: string, i: number) => { this.vals[i].textContent = ch; });
           this.previousArr = [...step.arr];
         }
 
@@ -132,15 +128,12 @@ const steps: TeachingStep[] = [
           if (changedIndexes.has(i)) ch.classList.add('swapped');
         });
 
-        const setPtr = (el, idx) => {
-          if (!el) return;
-          if (idx < 0) { el.style.visibility = 'hidden'; return; }
-          el.style.visibility = 'visible';
-          el.style.left = `${idx * cellWidth + cellWidth / 2}%`;
-          el.style.transform = 'translateX(-50%)';
-        };
-        setPtr(this.lLabel, step.left ?? -1);
-        setPtr(this.rLabel, step.right ?? -1);
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.rrPtr;
+          const idx = Number(el.dataset.idx);
+          const at = which === 'left' ? step.left : step.right;
+          el.classList.toggle('hidden', at !== idx);
+        });
       });
     }
   }
@@ -153,19 +146,7 @@ const steps: TeachingStep[] = [
 <style>
   rr-viz { display: block; }
 
-  .rr-ptr-row {
-    position: relative;
-    height: 1.6rem;
-    margin-top: 0.2rem;
-  }
-
-  .rr-ptr-label {
-    position: absolute;
-    font-size: var(--fs-eyebrow);
-    font-weight: 700;
-    color: var(--accent);
-    transition: left 0.25s ease;
-  }
+  rr-viz .ptr.hidden { display: none; }
 
   .rr-char.done .cell-val { opacity: 0.4; }
 

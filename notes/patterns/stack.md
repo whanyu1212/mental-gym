@@ -372,7 +372,7 @@ The site's Stack group also contains two problems that do not use a stack at all
 
 | Problem | What it really is | Where to study it |
 |---|---|---|
-| [Merge Two Sorted Lists](../../algorithms/21-merge-two-sorted-lists) | Two-input traversal on linked lists | [Two Pointers](../two_pointers/), section 5 |
+| [Merge Two Sorted Lists](../../algorithms/21-merge-two-sorted-lists) | Two-input traversal on linked lists | [Two Pointers — Two-Input Traversal](../two_pointers/#9-two-input-traversal) |
 | [Permutation in String](../../algorithms/567-permutation-in-string) | Fixed-size sliding window with counts | [Sliding Window](../sliding_window/) |
 
 ---

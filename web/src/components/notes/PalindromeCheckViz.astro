@@ -2,74 +2,90 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const s = ['a', 'b', 'c', 'b', 'a'];
+const s = ['A', ',', ' ', 'b', ':', ' ', 'a'];
 
 const steps: TeachingStep[] = [
   {
     id: 'init',
     phase: 'start',
     left: 0,
-    right: 4,
-    skipped: -1,
-    match: null,
-    exp: 'String "abcba". Place L at index 0, R at index 4. Compare characters inward — if L and R always match, it\'s a palindrome.',
-    reason: 'A palindrome reads the same forwards and backwards, so symmetric positions must be equal.',
-    invariant: 'All positions outside [L,R] have already been verified as matching.',
-    formula: 's[L] == s[R] → both advance inward',
+    right: 6,
+    skipped: [],
+    verified: [],
+    exp: 'String "A, b: a". Place L=0 and R=6. Skip non-alphanumeric characters, then compare lowercase values.',
+    reason: 'Valid Palindrome ignores punctuation and case while keeping O(1) extra space.',
+    invariant: 'All alphanumeric characters outside [L, R] have already matched their mirror.',
+    formula: 's[L].lower() == s[R].lower()',
     highlights: [
-      { target: 'char:0', kind: 'write' },
-      { target: 'char:4', kind: 'write' },
+      { target: 'char:0', kind: 'compare' },
+      { target: 'char:6', kind: 'compare' },
     ],
   },
   {
-    id: 'match-0-4',
+    id: 'match-0-6',
     phase: 'compare',
     left: 1,
-    right: 3,
-    skipped: -1,
-    match: true,
-    exp: 's[0]="a" == s[4]="a" ✓. Both match — advance L to 1, R to 3.',
-    reason: 'Matching outer characters confirm the first layer of symmetry.',
-    invariant: 'Positions 0 and 4 verified.',
-    formula: '"a" == "a" ✓ → L=1, R=3',
+    right: 5,
+    skipped: [],
+    verified: [0, 6],
+    exp: 's[0]="A" and s[6]="a" are both alphanumeric; "a" == "a" ✓. Advance both inward to L=1, R=5.',
+    reason: 'Outer characters match case-insensitively and are now settled forever.',
+    invariant: 'Indices 0 and 6 are verified.',
+    formula: '"A".lower() == "a".lower() ✓ → L=1, R=5',
     highlights: [
       { target: 'char:0', kind: 'confirmed' },
-      { target: 'char:4', kind: 'confirmed' },
+      { target: 'char:6', kind: 'confirmed' },
     ],
   },
   {
-    id: 'match-1-3',
-    phase: 'compare',
-    left: 2,
-    right: 2,
-    skipped: -1,
-    match: true,
-    exp: 's[1]="b" == s[3]="b" ✓. Advance L to 2, R to 2. L == R — single center character, trivially a palindrome.',
-    reason: 'Odd-length palindromes have a center character that needs no partner.',
-    invariant: 'Positions 1 and 3 verified.',
-    formula: '"b" == "b" ✓ → L=R=2 (center)',
+    id: 'skip-left',
+    phase: 'skip',
+    left: 3,
+    right: 5,
+    skipped: [1, 2],
+    verified: [0, 6],
+    exp: 's[1]="," and s[2]=" " are not alphanumeric — advance L past them (while left < right and not s[left].isalnum()) to L=3 ("b").',
+    reason: 'Non-alphanumeric characters do not participate in mirrored comparisons.',
+    invariant: 'L lands on the next alphanumeric character without crossing R.',
+    formula: 'skip "," and " " → L=3',
     highlights: [
-      { target: 'char:1', kind: 'confirmed' },
-      { target: 'char:3', kind: 'confirmed' },
+      { target: 'char:1', kind: 'discard' },
+      { target: 'char:2', kind: 'discard' },
+      { target: 'char:3', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'skip-right',
+    phase: 'skip',
+    left: 3,
+    right: 3,
+    skipped: [1, 2, 4, 5],
+    verified: [0, 6],
+    exp: 's[5]=" " and s[4]=":" are not alphanumeric — move R backward until R=3 ("b"). Now L == R == 3.',
+    reason: 'Keeping left < right in the inner skip loops prevents stepping past the boundary on all-punctuation input.',
+    invariant: 'All skipped characters are outside the valid palindrome check.',
+    formula: 'skip " " and ":" → R=3 (L == R)',
+    highlights: [
+      { target: 'char:4', kind: 'discard' },
+      { target: 'char:5', kind: 'discard' },
+      { target: 'char:3', kind: 'focus' },
     ],
   },
   {
     id: 'done',
     phase: 'found',
-    left: 2,
-    right: 2,
-    skipped: -1,
-    match: true,
-    exp: 'L == R → loop exits. "abcba" is a valid palindrome. O(n) time, O(1) space.',
-    reason: 'When L ≥ R, every position has been verified.',
-    invariant: 'All symmetric pairs matched.',
+    left: 3,
+    right: 3,
+    skipped: [1, 2, 4, 5],
+    verified: [0, 3, 6],
+    exp: 'L == R → loop exits. "A, b: a" is a valid palindrome! O(n) time, O(1) extra space (no filtered string allocated).',
+    reason: 'A single middle character needs no mirror, and every outer pair matched.',
+    invariant: 'All alphanumeric positions verified.',
     formula: 'isPalindrome = True ✓',
     highlights: [
       { target: 'char:0', kind: 'confirmed' },
-      { target: 'char:1', kind: 'confirmed' },
-      { target: 'char:2', kind: 'confirmed' },
       { target: 'char:3', kind: 'confirmed' },
-      { target: 'char:4', kind: 'confirmed' },
+      { target: 'char:6', kind: 'confirmed' },
       { target: 'result-box', kind: 'confirmed' },
     ],
   },
@@ -77,7 +93,7 @@ const steps: TeachingStep[] = [
 ---
 
 <pc-viz>
-  <AlgorithmPlayer title="Palindrome Check — s=&quot;abcba&quot;" steps={steps}>
+  <AlgorithmPlayer title="Valid Palindrome — s=&quot;A, b: a&quot;" steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="result-box">
         <span class="stat-label">Result</span>
@@ -86,18 +102,20 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">String</p>
+      <p class="anim-label">String (green = verified, dashed = skipped)</p>
       <div class="array-row">
         {s.map((ch, i) => (
-          <div class="array-cell pc-char" data-idx={i} data-teach-target={`char:${i}`}>
-            <span class="cell-val">{ch}</span>
-            <span class="cell-idx">{i}</span>
+          <div class="array-col">
+            <div class="array-cell pc-char" data-idx={i} data-teach-target={`char:${i}`}>
+              <span class="cell-val">{ch === ' ' ? '␣' : ch}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr ptr-l hidden" data-pc-ptr="left" data-idx={i}>L</span>
+              <span class="ptr ptr-r hidden" data-pc-ptr="right" data-idx={i}>R</span>
+            </div>
           </div>
         ))}
-      </div>
-      <div class="pc-ptr-row">
-        <span class="pc-ptr-label pc-l-label">L</span>
-        <span class="pc-ptr-label pc-r-label">R</span>
       </div>
     </div>
   </AlgorithmPlayer>
@@ -106,38 +124,34 @@ const steps: TeachingStep[] = [
 <script>
   class PcViz extends HTMLElement {
     chars!: HTMLElement[];
+    ptrs!: HTMLElement[];
     resultEl!: HTMLElement | null;
     resultBox!: HTMLElement | null;
-    lLabel!: HTMLElement | null;
-    rLabel!: HTMLElement | null;
     connectedCallback() {
       this.chars = Array.from(this.querySelectorAll('.pc-char'));
+      this.ptrs = Array.from(this.querySelectorAll('[data-pc-ptr]'));
       this.resultEl = this.querySelector('.pc-result');
       this.resultBox = this.querySelector('[data-teach-target="result-box"]');
-      this.lLabel = this.querySelector('.pc-l-label');
-      this.rLabel = this.querySelector('.pc-r-label');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
-        const count = this.chars.length;
-        const cellWidth = 100 / count;
+        const skipped = new Set<number>(step.skipped ?? []);
+        const verified = new Set<number>(step.verified ?? []);
 
         this.chars.forEach((ch) => {
           const i = parseInt(ch.dataset.idx ?? '0', 10);
           ch.className = 'array-cell pc-char';
-          if (step.phase === 'found') ch.classList.add('found');
+          if (skipped.has(i)) ch.classList.add('skipped');
+          else if (step.phase === 'found' || verified.has(i)) ch.classList.add('verified');
           else if (i === step.left || i === step.right) ch.classList.add('active');
-          else if (i < step.left || i > step.right) ch.classList.add('verified');
         });
 
-        const setPtr = (el, idx) => {
-          if (!el || idx < 0) { if (el) el.style.visibility = 'hidden'; return; }
-          el.style.visibility = 'visible';
-          el.style.left = `${idx * cellWidth + cellWidth / 2}%`;
-          el.style.transform = 'translateX(-50%)';
-        };
-        setPtr(this.lLabel, step.left);
-        setPtr(this.rLabel, step.right);
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.pcPtr;
+          const idx = Number(el.dataset.idx);
+          const at = which === 'left' ? step.left : step.right;
+          el.classList.toggle('hidden', at !== idx);
+        });
 
         if (this.resultEl) {
           this.resultEl.textContent = step.phase === 'found' ? 'True' : '—';
@@ -155,24 +169,18 @@ const steps: TeachingStep[] = [
 <style>
   pc-viz { display: block; }
 
-  .pc-ptr-row {
-    position: relative;
-    height: 1.6rem;
-    margin-top: 0.2rem;
-  }
+  pc-viz .ptr.hidden { display: none; }
 
-  .pc-ptr-label {
-    position: absolute;
-    font-size: var(--fs-eyebrow);
-    font-weight: 700;
-    color: var(--accent);
-    transition: left 0.25s ease;
+  .pc-char.skipped .cell-val {
+    opacity: var(--dim-soft);
+    border-style: dashed;
+    text-decoration: line-through;
   }
 
   .pc-char.verified .cell-val {
-    opacity: var(--dim-soft);
     border-color: var(--status-easy);
     color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
 
   .pc-char.active { transform: translateY(-4px); }
@@ -180,12 +188,6 @@ const steps: TeachingStep[] = [
     border-color: var(--accent);
     color: var(--accent);
     background: rgb(var(--accent-rgb) / 10%);
-  }
-
-  .pc-char.found .cell-val {
-    border-color: var(--status-easy);
-    color: var(--status-easy);
-    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
 
   .stat-box.success-box {
