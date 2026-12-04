@@ -1,7 +1,7 @@
 ---
 title: Arrays & Hashing
 slug: arrays_and_hashing
-description: Core patterns, data structures, and decision frameworks for the Arrays & Hashing topic in NeetCode 250.
+description: Core patterns, data structures, and study route for Arrays & Hashing in NeetCode 150, plus NeetCode 250 extensions.
 category: Patterns
 order: 1
 status: stable
@@ -27,7 +27,23 @@ import IndexAsHashViz from '../../web/src/components/notes/IndexAsHashViz.astro'
 
 # Arrays & Hashing
 
-This note covers the patterns, data structures, and decision logic needed for the Arrays & Hashing section of NeetCode 250. Complexity analysis, Python built-ins, and prefix sums already have their own dedicated notes — this note focuses on the *hashing-specific strategy* and the problem patterns that compose this topic.
+Most array problems look like $O(n^2)$ brute force until you ask what information from earlier elements—or what canonical representation—lets you answer each step in $O(1)$ average time.
+
+The core trade-off of this topic is simple:
+
+> **Spend $O(n)$ extra space to remember past values or canonical fingerprints, and gain $O(1)$ average-case lookup.**
+
+This note is split into two parts: **Part 1** is a complete study path for all **9 problems in the NeetCode 150 Arrays & Hashing list**, and **Part 2** covers **NeetCode 250 extensions** (hash table internals, Boyer-Moore voting, in-place indexing, and special-purpose sorts).
+
+---
+
+## How To Use This Note
+
+1. **Master Part 1 first** if you are working through NeetCode 150; save Part 2 for NeetCode 250 or follow-up depth.
+2. Read the **Signals** and **intuition** before looking at the optimized code.
+3. Open the interactive visualization for each pattern and predict the next state before stepping forward.
+4. Solve the **anchor problem** from scratch, then answer the **Check Yourself** questions without peeking at the snippet.
+5. When a problem does not fit hashing, check [When Hashing Is Not the Right Tool](#when-hashing-is-not-the-right-tool) before forcing a hash map.
 
 ---
 
@@ -35,24 +51,28 @@ This note covers the patterns, data structures, and decision logic needed for th
 
 - [Core Mental Models](#core-mental-models)
 - [Pattern Recognition Guide](#pattern-recognition-guide)
+- [Suggested Study Route (NeetCode 150 Core)](#suggested-study-route-neetcode-150-core)
 - [Why Hashing Matters for Arrays](#why-hashing-matters-for-arrays)
-- [Hash Table Internals](#hash-table-internals-what-the-interview-asks)
-- [Core Patterns](#core-patterns)
-  - [1. Complement Lookup](#1-complement-lookup-two-sum-family)
-  - [2. Frequency Counting](#2-frequency-counting)
-  - [3. Grouping by Canonical Key](#3-grouping-by-canonical-key)
-  - [4. Set Membership for Sequence Problems](#4-set-membership-for-sequence-problems)
-  - [5. Multi-Constraint Hashing](#5-multi-constraint-hashing-valid-sudoku)
-  - [6. Prefix/Suffix Pass](#6-prefixsuffix-pass-product-except-self)
-  - [7. Boyer-Moore Voting](#7-boyer-moore-voting)
-  - [8. Length-Prefixed Encoding](#8-length-prefixed-encoding-encodedecode-strings)
-  - [9. Write Pointer](#9-write-pointer-remove-element)
-  - [10. Column-wise String Comparison](#10-column-wise-string-comparison-longest-common-prefix)
-  - [11. Greedy Daily Profit](#11-greedy-daily-profit-best-time-to-buy-and-sell-stock-ii)
-  - [12. Index-as-Hash / Cyclic Sort](#12-index-as-hash--cyclic-sort-first-missing-positive)
-- [Sorting Algorithms](#sorting-algorithms-sort-an-array-sort-colors)
+- [Part 1: Core Patterns (NeetCode 150)](#part-1-core-patterns-neetcode-150)
+  - [1. Set Membership and Sequence Roots](#1-set-membership-and-sequence-roots)
+  - [2. Frequency Counting and Bucket Sort](#2-frequency-counting-and-bucket-sort)
+  - [3. Complement Lookup](#3-complement-lookup)
+  - [4. Grouping by Canonical Key](#4-grouping-by-canonical-key)
+  - [5. Length-Prefixed Encoding](#5-length-prefixed-encoding)
+  - [6. Prefix and Suffix Decomposition](#6-prefix-and-suffix-decomposition)
+  - [7. Multi-Constraint Hashing](#7-multi-constraint-hashing)
+- [When Hashing Is Not the Right Tool](#when-hashing-is-not-the-right-tool)
+- [Part 2: Beyond NeetCode 150 (NeetCode 250 Extensions)](#part-2-beyond-neetcode-150-neetcode-250-extensions)
+  - [Hash Table Internals](#hash-table-internals)
+  - [8. Boyer-Moore Voting](#8-boyer-moore-voting)
+  - [9. Write Pointer](#9-write-pointer)
+  - [10. Column-wise String Comparison](#10-column-wise-string-comparison)
+  - [11. Greedy Daily Profit](#11-greedy-daily-profit)
+  - [12. Index-as-Hash and Cyclic Sort](#12-index-as-hash-and-cyclic-sort)
+  - [Sorting Algorithms](#sorting-algorithms)
 - [Decision Guide: Which Structure?](#decision-guide-which-structure)
-- [Complexity Reference](#complexity-reference-for-this-topic)
+- [Debugging Checklist](#debugging-checklist)
+- [Complexity Reference](#complexity-reference)
 
 ---
 
@@ -62,397 +82,583 @@ Instead of memorizing individual problems, run through these **6 underlying ment
 
 | Mental Model | Diagnostic Question | Patterns It Unlocks |
 |---|---|---|
-| **1. Past Memory** | *"As I scan left-to-right, have I already seen the complement, duplicate, or root of `nums[i]`?"* | [Complement Lookup](#1-complement-lookup-two-sum-family), [Set Membership](#4-set-membership-for-sequence-problems), Prefix Sum + Hash Map |
-| **2. Canonical Fingerprinting** | *"What invariant maps equivalent items (anagrams, shifted strings, board constraints) to the exact same key?"* | [Grouping by Canonical Key](#3-grouping-by-canonical-key), [Multi-Constraint Hashing](#5-multi-constraint-hashing-valid-sudoku) |
-| **3. Prefix & Suffix Decomposition** | *"Does index `i` depend on everything to its left AND everything to its right?"* | [Prefix/Suffix Pass](#6-prefixsuffix-pass-product-except-self), [Prefix Sum Pattern](/notes/prefix_sum_pattern/) |
-| **4. Domain-Bounded Indexing** | *"Is $O(n \log n)$ sorting too slow, or are frequencies/values bounded by $n$?"* | [Frequency Bucket Sort](#2-frequency-counting), [Counting Sort](#counting-sort--on--k-time-ok-space) |
-| **5. The Array *Is* the Hash Table** | *"Are values in `[1, n]` with $O(1)$ extra space required, or do I need to compact in-place?"* | [Index-as-Hash / Cyclic Sort](#12-index-as-hash--cyclic-sort-first-missing-positive), [Write Pointer](#9-write-pointer-remove-element), [Dutch National Flag](#dutch-national-flag--on-time-o1-space) |
-| **6. Amortized State Cancellation** | *"Can non-matching or negative contributions cancel out in a single pass with $O(1)$ space?"* | [Boyer-Moore Voting](#7-boyer-moore-voting), [Greedy Daily Profit](#11-greedy-daily-profit-best-time-to-buy-and-sell-stock-ii), [Kadane's Algorithm](/notes/kadane_algorithm/) |
+| **1. Past Memory** | *"As I scan left-to-right, have I already seen the complement, duplicate, or root of `nums[i]`?"* | [Set Membership](#1-set-membership-and-sequence-roots), [Complement Lookup](#3-complement-lookup), [Prefix Sum Pattern](../prefix_sum_pattern/) |
+| **2. Canonical Fingerprinting** | *"What invariant maps equivalent items (anagrams, shifted strings, board constraints) to the exact same key?"* | [Grouping by Canonical Key](#4-grouping-by-canonical-key), [Multi-Constraint Hashing](#7-multi-constraint-hashing) |
+| **3. Prefix and Suffix Decomposition** | *"Does index `i` depend on everything to its left AND everything to its right?"* | [Prefix and Suffix Decomposition](#6-prefix-and-suffix-decomposition), [Prefix Sum Pattern](../prefix_sum_pattern/) |
+| **4. Domain-Bounded Indexing** | *"Is $O(n \log n)$ sorting too slow, or are frequencies/values bounded by $n$?"* | [Frequency Bucket Sort](#2-frequency-counting-and-bucket-sort), [Counting Sort](#counting-sort) |
+| **5. The Array *Is* the Hash Table** | *"Are values in `[1, n]` with $O(1)$ extra space required, or do I need to compact in-place?"* | [Index-as-Hash and Cyclic Sort](#12-index-as-hash-and-cyclic-sort), [Write Pointer](#9-write-pointer), [Dutch National Flag](#dutch-national-flag) |
+| **6. Amortized State Cancellation** | *"Can non-matching or negative contributions cancel out in a single pass with $O(1)$ space?"* | [Boyer-Moore Voting](#8-boyer-moore-voting), [Greedy Daily Profit](#11-greedy-daily-profit), [Kadane's Algorithm](../kadane_algorithm/) |
 
 ---
 
 ## Pattern Recognition Guide
 
-Use this table to go from *problem statement* → *pattern name*. For data-structure selection once you have the pattern, see the [Decision Guide](#decision-guide-which-structure) below.
+Use this table to map a *problem statement* to a *pattern name*. For data-structure selection once you have the pattern, see the [Decision Guide](#decision-guide-which-structure) below.
 
-| If the problem asks / constraints say… | Pattern to reach for |
-|---|---|
-| "Find two numbers/indices that sum to X" | [Complement Lookup](#1-complement-lookup-two-sum-family) |
-| "Most frequent", "top K", "valid anagram", "count occurrences" | [Frequency Counting](#2-frequency-counting) |
-| "Group by", "anagram groups", "same characters" | [Grouping by Canonical Key](#3-grouping-by-canonical-key) |
-| "Longest consecutive sequence", "sequence without gaps" | [Set Membership](#4-set-membership-for-sequence-problems) |
-| Multiple uniqueness constraints simultaneously (row AND column AND box) | [Multi-Constraint Hashing](#5-multi-constraint-hashing-valid-sudoku) |
-| "Product except self", no division, prefix/suffix | [Prefix/Suffix Pass](#6-prefixsuffix-pass-product-except-self) |
-| "Majority element", appears > n/2 or > n/3 times, O(1) space | [Boyer-Moore Voting](#7-boyer-moore-voting) |
-| Serialize/deserialize strings with arbitrary characters | [Length-Prefixed Encoding](#8-length-prefixed-encoding-encodedecode-strings) |
-| "Remove in-place", "move zeroes", "remove duplicates", O(1) space | [Write Pointer](#9-write-pointer-remove-element) |
-| "Longest common prefix" across multiple strings | [Column-wise Comparison](#10-column-wise-string-comparison-longest-common-prefix) |
-| "Unlimited transactions", maximize profit over array | [Greedy Daily Profit](#11-greedy-daily-profit-best-time-to-buy-and-sell-stock-ii) |
-| "First missing positive", O(n) time **and** O(1) space, values in [1, n] | [Index-as-Hash](#12-index-as-hash--cyclic-sort-first-missing-positive) |
-| "Subarray sum equals K", count subarrays | Prefix Sum note (running sum + hash map) |
+| If the problem asks or constraints say... | Scope | Pattern to reach for |
+|---|---|---|
+| "Contains duplicate", "any repeated value" | NeetCode 150 | [Set Membership](#1-set-membership-and-sequence-roots) |
+| "Longest consecutive sequence", "sequence without gaps" | NeetCode 150 | [Set Membership](#1-set-membership-and-sequence-roots) |
+| "Valid anagram", "most frequent", "top K elements" | NeetCode 150 | [Frequency Counting & Bucket Sort](#2-frequency-counting-and-bucket-sort) |
+| "Find two numbers/indices that sum to X" | NeetCode 150 | [Complement Lookup](#3-complement-lookup) |
+| "Group by", "anagram groups", "same characters" | NeetCode 150 | [Grouping by Canonical Key](#4-grouping-by-canonical-key) |
+| Serialize/deserialize strings with arbitrary characters | NeetCode 150 | [Length-Prefixed Encoding](#5-length-prefixed-encoding) |
+| "Product except self", no division, prefix/suffix | NeetCode 150 | [Prefix and Suffix Decomposition](#6-prefix-and-suffix-decomposition) |
+| Multiple uniqueness constraints simultaneously (row, column, box) | NeetCode 150 | [Multi-Constraint Hashing](#7-multi-constraint-hashing) |
+| "Design HashSet / HashMap" from scratch | NeetCode 250 | [Hash Table Internals](#hash-table-internals) |
+| "Majority element", appears $> n/2$ or $> n/3$ times, $O(1)$ space | NeetCode 250 | [Boyer-Moore Voting](#8-boyer-moore-voting) |
+| "Remove in-place", "move zeroes", "remove duplicates", $O(1)$ space | NeetCode 250 | [Write Pointer](#9-write-pointer) |
+| "Longest common prefix" across multiple strings | NeetCode 250 | [Column-wise String Comparison](#10-column-wise-string-comparison) |
+| "Unlimited transactions", maximize profit over array | NeetCode 250 | [Greedy Daily Profit](#11-greedy-daily-profit) |
+| "First missing positive", $O(n)$ time and $O(1)$ space, values in `[1, n]` | NeetCode 250 | [Index-as-Hash and Cyclic Sort](#12-index-as-hash-and-cyclic-sort) |
+| "Sort an array" (bounded ints) or "Sort colors" (0s, 1s, 2s) | NeetCode 250 | [Sorting Algorithms](#sorting-algorithms) |
+| "Subarray sum equals K", count subarrays | Prefix Sum | [Prefix Sum Pattern](../prefix_sum_pattern/) |
+
+---
+
+## Suggested Study Route (NeetCode 150 Core)
+
+Work through the 9 NeetCode 150 Arrays & Hashing problems in this order. Each problem adds one new tool or invariant on top of the previous ones:
+
+| Step | Problem | Difficulty | New idea to own |
+|---|---|---|---|
+| 1 | [Contains Duplicate](../../algorithms/217-contains-duplicate) | Easy | Trade $O(n)$ space for $O(1)$ membership and early exit |
+| 2 | [Valid Anagram](../../algorithms/242-valid-anagram) | Easy | Compare frequency distributions ($O(1)$ fixed alphabet vs. general map) |
+| 3 | [Two Sum](../../algorithms/1-two-sum) | Easy | Store past value-to-index pairs; check before inserting |
+| 4 | [Group Anagrams](../../algorithms/49-group-anagrams) | Medium | Map equivalence classes to an immutable canonical tuple key |
+| 5 | [Top K Frequent Elements](../../algorithms/347-top-k-frequent-elements) | Medium | Use bounded frequency `[1..n]` as a bucket-sort index |
+| 6 | [Encode and Decode Strings](../../algorithms/271-encode-and-decode-strings) | Medium | Frame arbitrary strings with length + delimiter so payloads never collide |
+| 7 | [Product of Array Except Self](../../algorithms/238-product-of-array-except-self) | Medium | Combine left-prefix and right-suffix passes without division |
+| 8 | [Valid Sudoku](../../algorithms/36-valid-sudoku) | Medium | Track simultaneous uniqueness across independent constraint sets |
+| 9 | [Longest Consecutive Sequence](../../algorithms/128-longest-consecutive-sequence) | Medium | Iterate over a set and start counting only at sequence roots (`num - 1` absent) |
 
 ---
 
 ## Why Hashing Matters for Arrays
 
-Raw array operations are O(n) for search and membership. The core trade-off of this entire topic is:
+Raw array search and membership take $O(n)$ time. Hash tables (`dict` and `set` in Python) give $O(1)$ average-case insertion and lookup by mapping keys through a hash function into buckets. Knowing **when to use a `set` vs. a `dict`** and **what canonical key to build** turns nested $O(n^2)$ loops into single $O(n)$ passes.
 
-> **Spend O(n) extra space to build a hash structure → gain O(1) average-case lookup.**
-
-This swap unlocks a wide class of problems that would otherwise require O(n²) brute force.
-
-Python's `dict` and `set` are both hash tables under the hood. Knowing which to reach for, and what key to use, is the central skill.
+**The Hashability Rule (Python):** Only **immutable** built-in objects are hashable and valid as `set` elements or `dict` keys: `int`, `str`, `float`, `tuple` (of hashables), and `frozenset`. Mutable containers (`list`, `dict`, `set`) raise `TypeError: unhashable type`—which is why grouping patterns convert character counts or sorted lists into `tuple(...)` keys.
 
 ---
 
-## Hash Table Internals (What the Interview Asks)
+## Part 1: Core Patterns (NeetCode 150)
 
-Understanding how a hash table works at one level below Python's API matters when you're asked to **implement one from scratch** (LeetCode 705, 706).
+### 1. Set Membership and Sequence Roots
 
-### Hash Function
-
-Maps a key to a bucket index:
-
-```python
-index = key % capacity  # simplest form
-```
-
-A good hash function distributes keys uniformly. Poor distribution causes many keys to land in the same bucket (collision).
-
-### Collision Resolution: Separate Chaining
-
-Each bucket holds a **list** of `(key, value)` pairs. On collision, you append to that list and search it linearly.
-
-```python
-self.hash_table = [[] for _ in range(capacity)]
-# ^ CORRECT: n distinct lists
-
-# [[]] * n is WRONG — all n slots point to the same list object
-```
-
-### HashSet vs HashMap
-
-| | HashSet | HashMap |
-|---|---|---|
-| Stores | Keys only | Key-value pairs |
-| `add` | Check key not in bucket, append key | Check if key exists → update value, else append pair |
-| `get` | N/A | Iterate bucket, return matching value |
-| `remove` | `del bucket[i]` | Same |
-
-The only structural difference is that HashMap buckets store `(key, value)` tuples and must handle **updates** in `put`.
-
----
-
-## Core Patterns
-
-### 1. Complement Lookup (Two Sum family)
-
-> **Signals:** "find two numbers/indices summing to X", "find pair with difference X", "does a partner exist", "return indices of two elements"
-
-<PatternVizModal label="Complement Lookup">
-  <ComplementLookupViz />
-</PatternVizModal>
-
-**Idea:** Instead of searching for a partner for each element (O(n²)), store what you *need* and check if you've already seen it.
-
-```python
-# Two Sum — O(n) time, O(n) space
-seen = {}  # value → index
-for i, num in enumerate(nums):
-    complement = target - num
-    if complement in seen:
-        return [seen[complement], i]
-    seen[num] = i
-```
-
-**Why dict over set here:** You need the *index*, not just the value's existence.
-
-**Generalizes to:** Any problem asking "does a partner exist?" — reframe the question as "have I seen `target - x`?"
-
----
-
-### 2. Frequency Counting
-
-> **Signals:** "most frequent K elements", "valid anagram", "count occurrences", "appears more than n/2 times", "check if two strings are permutations"
-
-<PatternVizModal label="Frequency Counting">
-  <FrequencyCountingViz />
-</PatternVizModal>
-
-**Idea:** Count occurrences with a dict or `Counter`. Then reason about the counts.
-
-```python
-from collections import Counter
-freq = Counter(nums)
-
-# or manually:
-freq = {}
-for x in nums:
-    freq[x] = freq.get(x, 0) + 1
-```
-
-**When counts are the answer:**
-- Top K Frequent → build `(count, value)` pairs, sort or use a heap
-- Valid Anagram → two strings are anagrams iff their frequency maps are equal
-- Majority Element → element whose count exceeds `n // 2` or `n // 3`
-
-**Bucket sort trick for Top K Frequent (O(n)):**
-Instead of sorting by frequency (O(n log n)), create an array of buckets where `bucket[freq]` holds all numbers with that frequency. Scan from high to low:
-
-```python
-bucket = [[] for _ in range(len(nums) + 1)]
-for num, count in freq.items():
-    bucket[count].append(num)
-
-result = []
-for count in range(len(bucket) - 1, 0, -1):
-    for num in bucket[count]:
-        result.append(num)
-        if len(result) == k:
-            return result
-```
-
----
-
-### 3. Grouping by Canonical Key
-
-> **Signals:** "group anagrams", "group by shared property", "partition into equivalence classes", "same characters / same digits"
-
-<PatternVizModal label="Canonical Key Grouping">
-  <CanonicalKeyViz />
-</PatternVizModal>
-
-**Idea:** Two items that belong together share a *canonical form*. Use that form as the hash key.
-
-**Anagram grouping:**
-All anagrams of a word contain the same characters in the same frequencies. Two canonical keys work:
-
-| Key | How | Cost |
-|---|---|---|
-| Sorted string | `tuple(sorted(s))` | O(k log k) per string |
-| Character count | `tuple([0]*26 counts)` | O(k) per string — faster |
-
-```python
-# Group Anagrams — character count key
-result = defaultdict(list)
-for s in strs:
-    count = [0] * 26
-    for char in s:
-        count[ord(char) - ord('a')] += 1
-    result[tuple(count)].append(s)
-```
-
-**Why `tuple` and not `list`:** Lists are mutable and therefore not hashable. Tuples are frozen and can be dict keys.
-
-**Other common canonical keys:**
-- **Relative shift offset** (*Group Shifted Strings*): Strings like `"abc"` and `"xyz"` share the same step differences from their first character:
-  ```python
-  key = tuple((ord(c) - ord(s[0])) % 26 for c in s)
-  ```
-- **First-occurrence pattern** (*Isomorphic Strings*, *Word Pattern*): Map each item to the index where it first appeared (`"egg" → (0, 1, 1)`, `"add" → (0, 1, 1)`):
-  ```python
-  first_seen = {}
-  key = tuple(first_seen.setdefault(ch, i) for i, ch in enumerate(s))
-  ```
-
-**The pattern:** Ask "what property do things in the same group share?" → that property becomes the key.
-
----
-
-### 4. Set Membership for Sequence Problems
-
-> **Signals:** "longest consecutive sequence", "does X exist in the array", "sequence of integers without gaps", O(n) time required
+> **Signals:** "contains duplicate", "any repeated value", "longest consecutive sequence", "sequence without gaps", $O(n)$ time required
 
 <PatternVizModal label="Set Membership">
   <SetMembershipViz />
 </PatternVizModal>
 
-**Idea:** Convert array to a set for O(1) lookups. Then walk through the data with a controlled condition to avoid redundant work.
+#### Anchor: [Contains Duplicate](../../algorithms/217-contains-duplicate)
 
-**Longest Consecutive Sequence:**
-The key insight is: only *start* counting from a number `n` if `n-1` is **not** in the set. This ensures each sequence is counted exactly once — no matter how many numbers are in the array.
+The purest use of a `set` is remembering what you have already seen so each lookup takes $O(1)$ instead of rescanning the prefix in $O(n)$:
 
 ```python
-nums_set = set(nums)
-longest = 0
-
-for num in nums_set:
-    if num - 1 not in nums_set:      # this is the sequence start
-        length = 1
-        while num + length in nums_set:
-            length += 1
-        longest = max(longest, length)
+def contains_duplicate(nums: list[int]) -> bool:
+    seen = set()
+    for num in nums:
+        if num in seen:
+            return True
+        seen.add(num)
+    return False
 ```
 
-Without the `num - 1 not in nums_set` guard, you'd restart counting from every element in the same sequence — making it O(n²) instead of O(n).
+**Why a loop instead of `len(set(nums)) < len(nums)`?** Both are $O(n)$ worst-case time and space, but the loop **exits early** on the first duplicate instead of hashing the entire array first.
+
+#### Deepen: [Longest Consecutive Sequence](../../algorithms/128-longest-consecutive-sequence)
+
+Once all elements are in a `set`, you can test whether `x - 1` or `x + 1` exists in $O(1)$. The trick is **only starting a forward walk from the beginning of a sequence**:
+
+- If `num - 1` is in `nums_set`, `num` is in the *middle* of a sequence—skip it.
+- If `num - 1` is **not** in `nums_set`, `num` is a **sequence root**. Walk `num + 1, num + 2, ...` while present.
+
+```python
+def longest_consecutive(nums: list[int]) -> int:
+    nums_set = set(nums)
+    longest = 0
+
+    for num in nums_set:
+        if num - 1 not in nums_set:  # sequence root only
+            length = 1
+            while num + length in nums_set:
+                length += 1
+            longest = max(longest, length)
+
+    return longest
+```
+
+**Why is a `while` inside a `for` still $O(n)$?** Each number in `nums_set` is visited once by the outer `for` loop, and the inner `while` loop only walks numbers that are **not** sequence roots—so every number is touched by the inner `while` at most once across the entire run. Total work across both loops is at most $2n = O(n)$.
+
+**Critical pitfall (`nums_set` vs. `nums`):** Always iterate `for num in nums_set:`, **never** `for num in nums:`. If the input contains thousands of copies of the same sequence root (e.g., `[1, 1, 1, ..., 2, 3, ..., n]`), iterating `nums` restarts the full `while` walk for every duplicate `1` and degrades to $O(n^2)$ time.
+
+#### Check Yourself
+
+1. Why does `if num - 1 not in nums_set` guarantee we never recount the same streak?
+2. What input causes `for num in nums:` to hit $O(n^2)$ TLE even with the `num - 1 not in nums_set` check?
 
 ---
 
-### 5. Multi-Constraint Hashing (Valid Sudoku)
+### 2. Frequency Counting and Bucket Sort
 
-> **Signals:** "valid sudoku", "unique across multiple dimensions simultaneously", multiple independent uniqueness rules on the same element
+> **Signals:** "valid anagram", "check if two strings are permutations", "count occurrences", "top K frequent", "most frequent K elements"
 
-<PatternVizModal label="Multi-Constraint Hashing">
-  <MultiConstraintViz />
+<PatternVizModal label="Frequency Counting">
+  <FrequencyCountingViz />
 </PatternVizModal>
 
-**Idea:** A cell's value must be unique across three independent constraints simultaneously: its row, its column, and its 3×3 box. Model each constraint as a separate set and index them by their identifier.
+#### Anchor: [Valid Anagram](../../algorithms/242-valid-anagram)
+
+Two strings are anagrams if and only if they have the exact same character frequencies. First check `len(s) != len(t)` for an immediate $O(1)$ exit, then choose your counter structure based on the alphabet:
 
 ```python
-rowset    = defaultdict(set)   # row_index → seen digits
-colset    = defaultdict(set)   # col_index → seen digits
-squareset = defaultdict(set)   # (row//3, col//3) → seen digits
+from collections import Counter
 
-for i in range(9):
-    for j in range(9):
-        val = board[i][j]
-        if val == '.': continue
-        box_key = (i // 3, j // 3)
-        if val in rowset[i] or val in colset[j] or val in squareset[box_key]:
-            return False
-        rowset[i].add(val)
-        colset[j].add(val)
-        squareset[box_key].add(val)
+# Option A: Fixed 26-bucket array (lowercase English 'a'-'z') -> O(n) time, O(1) space
+def is_anagram_ascii(s: str, t: str) -> bool:
+    if len(s) != len(t):
+        return False
+    counts = [0] * 26
+    for ch_s, ch_t in zip(s, t):
+        counts[ord(ch_s) - ord('a')] += 1
+        counts[ord(ch_t) - ord('a')] -= 1
+    return all(c == 0 for c in counts)
+
+# Option B: Hash map / Counter (handles any Unicode characters) -> O(n) time, O(k) space
+def is_anagram_unicode(s: str, t: str) -> bool:
+    if len(s) != len(t):
+        return False
+    return Counter(s) == Counter(t)
 ```
 
-**Box key formula:** `(row // 3, col // 3)` maps the 9 rows into groups `{0,1,2}` and the 9 columns into groups `{0,1,2}`, producing 9 distinct tuples for the 9 boxes.
+Interviewers often ask *"What if the inputs contain Unicode characters?"*—that is the exact boundary between Option A (fixed array of size 26, $O(1)$ space) and Option B (`Counter`, $O(k)$ space where $k$ is the number of distinct characters, at most $O(n)$).
+
+#### Deepen: [Top K Frequent Elements](../../algorithms/347-top-k-frequent-elements)
+
+First count frequencies with a hash map (`freq[num]`). Now you need the $k$ keys with the highest counts.
+
+Notice Mental Model #4 (**Domain-Bounded Indexing**): no element can appear more than `n = len(nums)` times. Because frequencies are integers in `[1, n]`, you can use **frequency as an array index** (`buckets[count]`) instead of sorting counts:
+
+```python
+from collections import Counter
+
+def top_k_frequent(nums: list[int], k: int) -> list[int]:
+    freq = Counter(nums)
+    buckets = [[] for _ in range(len(nums) + 1)]
+    for num, count in freq.items():
+        buckets[count].append(num)
+
+    result = []
+    for count in range(len(buckets) - 1, 0, -1):
+        for num in buckets[count]:
+            result.append(num)
+            if len(result) == k:
+                return result
+    return result
+```
+
+**Approach trade-off for Top K Frequent:**
+
+| Approach | Time | Space | When to pick it |
+|---|---|---|---|
+| Sort `(count, num)` pairs | $O(n \log n)$ | $O(n)$ | Quickest baseline when $n$ is small |
+| Min-heap of size $k$ | $O(n \log k)$ | $O(n + k)$ | Better when $k \ll n$ or frequencies arrive in a stream |
+| **Frequency bucket sort** | **$O(n)$** | **$O(n)$** | Optimal worst-case time because max frequency $\le n$ |
+
+#### Check Yourself
+
+1. Why must `buckets` have length `len(nums) + 1` instead of `len(nums)`?
+2. When would a size-$k$ min-heap beat bucket sort in practice?
 
 ---
 
-### 6. Prefix/Suffix Pass (Product Except Self)
+### 3. Complement Lookup
 
-> **Signals:** "product of all elements except self", "no division allowed", result depends on elements to the left AND right of each position
+> **Signals:** "find two numbers or indices summing to X", "find pair with difference X", "does a partner exist", "return indices of two elements"
 
-<PatternVizModal label="Prefix / Suffix Pass">
-  <PrefixSuffixViz />
+<PatternVizModal label="Complement Lookup">
+  <ComplementLookupViz />
 </PatternVizModal>
 
-This is covered in depth in the **Prefix Sum Pattern** note. The key idea here is avoiding division by making two passes:
+#### Anchor: [Two Sum](../../algorithms/1-two-sum)
+
+Instead of scanning ahead for a partner in $O(n^2)$, ask as you scan left-to-right: *"Have I already seen `target - num`?"* Store `value -> index` in a `dict` because the problem asks for **indices**, not just existence.
 
 ```python
-result = [1] * n
-prefix = 1
-for i in range(n):
-    result[i] = prefix
-    prefix *= nums[i]
-
-postfix = 1
-for i in range(n - 1, -1, -1):
-    result[i] *= postfix
-    postfix *= nums[i]
+def two_sum(nums: list[int], target: int) -> list[int]:
+    seen: dict[int, int] = {}  # value -> index
+    for i, num in enumerate(nums):
+        complement = target - num
+        if complement in seen:
+            return [seen[complement], i]
+        seen[num] = i
+    return []
 ```
 
-The left pass fills each slot with the product of everything to its left. The right pass multiplies in the product of everything to its right. No division, O(1) extra space (ignoring output array).
+**Why check-before-insert matters:**
+1. **No self-pairing:** Checking `complement in seen` *before* writing `seen[num] = i` guarantees `nums[i]` never pairs with itself when `2 * nums[i] == target`.
+2. **Handles duplicates:** On `nums = [3, 3], target = 6`, index `0` goes into `seen = {3: 0}`; at index `1`, `complement = 3` finds `0` *before* `seen[3]` is overwritten, returning `[0, 1]`.
+
+**Boundary:** If the input array is **already sorted** and you must use $O(1)$ extra space (Two Sum II), skip the hash map and use converging [Two Pointers](../two_pointers/).
+
+#### Check Yourself
+
+1. What goes wrong if you populate `seen = {num: i for i, num in enumerate(nums)}` in a separate pre-pass before checking?
+2. Why does this pattern use a `dict` instead of a `set`?
 
 ---
 
-### 7. Boyer-Moore Voting
+### 4. Grouping by Canonical Key
 
-> **Signals:** "majority element", "appears more than n/2 times", "appears more than n/3 times", O(1) space required, guaranteed majority exists
+> **Signals:** "group anagrams", "group by shared property", "partition into equivalence classes", "same characters or same pattern"
 
-<PatternVizModal label="Boyer-Moore Voting">
-  <BoyerMooreViz />
+<PatternVizModal label="Canonical Key Grouping">
+  <CanonicalKeyViz />
 </PatternVizModal>
 
-For **Majority Element** problems where you need O(1) space.
+#### Anchor: [Group Anagrams](../../algorithms/49-group-anagrams)
 
-**Majority Element I** (appears > n/2 times — exactly one exists):
+**Idea:** Two items belong in the same bucket if and only if they reduce to the exact same **canonical form**. Use that canonical form as the key in `defaultdict(list)`.
 
-```python
-candidate, count = None, 0
-for num in nums:
-    if count == 0:
-        candidate = num
-    count += 1 if num == candidate else -1
-return candidate
-```
+For lowercase English strings (`'a'`–`'z'`), compare the two canonical key choices where $n$ is the number of strings and $k$ is the maximum string length:
 
-**Why it works:** The majority element has more occurrences than all other elements *combined*. Every time you "cancel" a majority vote with a non-majority vote, the majority still wins. The surviving candidate after a full pass is the majority element.
-
-**Majority Element II** (appears > n/3 times — at most 2 can exist):
-
-Generalize with two candidates. Cancel groups of 3 *distinct* elements:
+| Key | Construction | Time per string | Total time |
+|---|---|---|---|
+| Sorted string | `"".join(sorted(s))` or `tuple(sorted(s))` | $O(k \log k)$ | $O(n \cdot k \log k)$ |
+| Character count tuple | `tuple(count)` over `[0] * 26` | **$O(k)$** | **$O(n \cdot k)$** |
 
 ```python
-c1, c2, count1, count2 = None, None, 0, 0
-for num in nums:
-    if num == c1:       count1 += 1
-    elif num == c2:     count2 += 1
-    elif count1 == 0:   c1, count1 = num, 1
-    elif count2 == 0:   c2, count2 = num, 1
-    else:               count1 -= 1; count2 -= 1
+from collections import defaultdict
 
-# Verification pass — candidates may not actually exceed n/3
-threshold = len(nums) // 3
-return [c for c in (c1, c2) if nums.count(c) > threshold]
+def group_anagrams(strs: list[str]) -> list[list[str]]:
+    groups: defaultdict[tuple[int, ...], list[str]] = defaultdict(list)
+    for s in strs:
+        count = [0] * 26
+        for ch in s:
+            count[ord(ch) - ord('a')] += 1
+        groups[tuple(count)].append(s)
+    return list(groups.values())
 ```
 
-The verification pass is required because the voting phase only eliminates non-candidates; it doesn't guarantee the survivors actually meet the threshold.
+**Why `tuple(count)` instead of `count`?** A Python `list` is mutable and unhashable; wrapping it in `tuple(...)` freezes it into a valid `dict` key. (If strings can contain arbitrary Unicode characters, fall back to `tuple(sorted(s))` or `tuple(sorted(Counter(s).items()))`.)
+
+**Other common canonical keys:**
+- **Relative shift offset** (*Group Shifted Strings*): Non-empty strings like `"abc"` and `"xyz"` share the same circular offsets from their first character:
+  ```python
+  key = tuple((ord(c) - ord(s[0])) % 26 for c in s)
+  ```
+- **First-occurrence pattern** (*Isomorphic Strings*, *Word Pattern*): Map each character or word to the index where it first appeared (`"egg" -> (0, 1, 1)`, `"add" -> (0, 1, 1)`):
+  ```python
+  first_seen: dict[str, int] = {}
+  key = tuple(first_seen.setdefault(ch, i) for i, ch in enumerate(s))
+  ```
+
+#### Check Yourself
+
+1. When is `"".join(sorted(s))` a better key choice than `[0] * 26`?
+2. Why does `(ord(c) - ord(s[0])) % 26` need `% 26` for strings like `"az"` and `"ba"`?
 
 ---
 
-### 8. Length-Prefixed Encoding (Encode/Decode Strings)
+### 5. Length-Prefixed Encoding
 
-> **Signals:** "encode/decode a list of strings", "serialize to a single string", strings may contain any characters including the delimiter
+> **Signals:** "encode and decode a list of strings", "serialize to a single string", strings may contain any ASCII/Unicode characters including delimiters
 
 <PatternVizModal label="Length-Prefixed Encoding">
   <LengthPrefixViz />
 </PatternVizModal>
 
-**Problem:** Serialize a list of strings into one string, then deserialize back. A delimiter like `#` fails if strings contain `#`.
+#### Anchor: [Encode and Decode Strings](../../algorithms/271-encode-and-decode-strings)
 
-**Solution:** Prefix each string with its length, then the delimiter:
+**Problem:** Serialize `list[str]` into a single `str` and deserialize it back losslessly, even when strings contain spaces, commas, `#`, digits, or empty strings.
 
+**Why delimiters alone fail:** Any reserved separator like `"#"` or `","` breaks if a string contains that character. Escaping adds branching and state-machine bugs.
+
+**Solution:** Frame every string with `<length>#<string>`:
+
+```text
+["neet", "co#de", "", "12#ab"]  ->  "4#neet5#co#de0#5#12#ab"
 ```
-["neet", "co#de"]  →  "4#neet5#co#de"
-```
-
-During decode, read characters until you hit `#`, parse the length, then slice exactly that many characters — no ambiguity regardless of string content.
 
 ```python
-def encode(strs):
-    return ''.join(f"{len(s)}#{s}" for s in strs)
+def encode(strs: list[str]) -> str:
+    return "".join(f"{len(s)}#{s}" for s in strs)
 
-def decode(s):
-    result, i = [], 0
+def decode(s: str) -> list[str]:
+    result: list[str] = []
+    i = 0
     while i < len(s):
-        j = s.index('#', i)
+        j = s.index("#", i)
         length = int(s[i:j])
-        i = j + 1
-        result.append(s[i:i+length])
-        i += length
+        start = j + 1
+        result.append(s[start : start + length])
+        i = start + length
     return result
 ```
 
+**Three details interviewers probe:**
+1. **Why do you still need `#` if you have the length?** Without `#`, a length of `12` followed by `"345"` becomes `"12345"`—you would not know where the length ends and the payload begins.
+2. **Why can a payload containing `"4#fake"` never fool `decode`?** `decode` only searches for `#` while parsing the *length header* at `i`. Once it reads `length`, it jumps `i` directly past all `length` payload characters without inspecting them.
+3. **Empty edge cases:** `[]` encodes to `""` (`while i < len(s)` does not run, returning `[]`), and `[""]` encodes to `"0#"` (reads `length = 0`, appends `""`, advances `i` to end).
+
+#### Check Yourself
+
+1. Trace `decode("0#2##a")`. What list does it return?
+2. What is the time complexity of `encode` and `decode` if total characters across all strings is $N$?
+
 ---
 
-### 9. Write Pointer (Remove Element)
+### 6. Prefix and Suffix Decomposition
 
-> **Signals:** "remove in-place", "move zeroes to end", "remove duplicates from sorted array", O(1) extra space, modify the array itself
+> **Signals:** "product of all elements except self", "no division allowed", answer at index `i` depends on all elements to its left AND all elements to its right
+
+<PatternVizModal label="Prefix / Suffix Pass">
+  <PrefixSuffixViz />
+</PatternVizModal>
+
+#### Anchor: [Product of Array Except Self](../../algorithms/238-product-of-array-except-self)
+
+**Step 1 — Two-array intuition:**
+For any index `i`, the product of everything except `nums[i]` splits cleanly into two independent pieces:
+
+```text
+answer[i] = (nums[0] * ... * nums[i - 1]) * (nums[i + 1] * ... * nums[n - 1])
+          =         left_prod[i]          *          right_prod[i]
+```
+
+Building `left_prod` left-to-right and `right_prod` right-to-left takes $O(n)$ time and $O(n)$ extra space.
+
+**Step 2 — Collapse to $O(1)$ extra space (ignoring the output array):**
+Write `left_prod[i]` directly into `result[i]` on the forward pass. On the backward pass, you do not need an entire `right_prod` array—one running scalar `postfix` holds the cumulative product to the right of `i`:
+
+```python
+def product_except_self(nums: list[int]) -> list[int]:
+    n = len(nums)
+    result = [1] * n
+
+    prefix = 1
+    for i in range(n):
+        result[i] = prefix
+        prefix *= nums[i]
+
+    postfix = 1
+    for i in range(n - 1, -1, -1):
+        result[i] *= postfix
+        postfix *= nums[i]
+
+    return result
+```
+
+**Why zeros need no special case:**
+- **One zero** at index `z`: every `result[i]` for `i != z` gets multiplied by `nums[z] = 0` in either the prefix or postfix pass, while `result[z]` receives only the non-zero products before and after `z`.
+- **Two or more zeros**: every index has at least one zero either to its left or to its right, so all entries become `0`.
+
+*(For range-sum queries and prefix-sum + hash-map problems like [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k), see the dedicated [Prefix Sum Pattern](../prefix_sum_pattern/) note.)*
+
+#### Check Yourself
+
+1. Why must `result[i] = prefix` happen *before* `prefix *= nums[i]`?
+2. Why would a naive `total_product // nums[i]` approach fail even if division were allowed?
+
+---
+
+### 7. Multi-Constraint Hashing
+
+> **Signals:** "valid sudoku", "unique across multiple dimensions simultaneously", multiple independent uniqueness rules checked per element
+
+<PatternVizModal label="Multi-Constraint Hashing">
+  <MultiConstraintViz />
+</PatternVizModal>
+
+#### Anchor: [Valid Sudoku](../../algorithms/36-valid-sudoku)
+
+Each filled cell `(r, c)` must satisfy three independent uniqueness constraints simultaneously: its **row** `r`, its **column** `c`, and its **$3 \times 3$ box** `(r // 3, c // 3)`. Model each constraint with its own `defaultdict(set)`:
+
+```python
+from collections import defaultdict
+
+def is_valid_sudoku(board: list[list[str]]) -> bool:
+    rows: defaultdict[int, set[str]] = defaultdict(set)
+    cols: defaultdict[int, set[str]] = defaultdict(set)
+    boxes: defaultdict[tuple[int, int], set[str]] = defaultdict(set)
+
+    for r in range(9):
+        for c in range(9):
+            val = board[r][c]
+            if val == ".":
+                continue
+            box_key = (r // 3, c // 3)
+            if val in rows[r] or val in cols[c] or val in boxes[box_key]:
+                return False
+            rows[r].add(val)
+            cols[c].add(val)
+            boxes[box_key].add(val)
+
+    return True
+```
+
+**Box key formula:** Integer division `(r // 3, c // 3)` maps rows `0..8` to `{0, 1, 2}` and columns `0..8` to `{0, 1, 2}`, giving 9 unique box coordinates `(0, 0)` through `(2, 2)`.
+
+**Complexity nuance:** Because a standard Sudoku board is fixed at $9 \times 9 = 81$ cells, time and space are **$O(1)$** (at most 81 checks and $3 \times 81$ set entries). For a generalized $n \times n$ board, time and space are **$O(n^2)$**.
+
+**Compact alternatives:** You can fold all three checks into a single `seen = set()` using tagged tuples like `("r", r, val)`, `("c", c, val)`, `("b", r // 3, c // 3, val)`, or optimize fixed $9 \times 9$ space further with 9-bit integer bitmasks.
+
+#### Check Yourself
+
+1. What expression maps `(r, c)` to a single integer box index `0..8` if you want array indexing instead of a tuple key?
+2. Why does the note say $O(1)$ complexity for Valid Sudoku, and when does that become $O(n^2)$?
+
+---
+
+## When Hashing Is Not the Right Tool
+
+Recognizing when **not** to reach for a hash table is just as important as knowing the patterns above:
+
+| Situation / Signal | Why Hashing Is Suboptimal | Reach for Instead |
+|---|---|---|
+| Input is **already sorted** and asks for a pair or triple sum | Wastes $O(n)$ space when order already lets you eliminate endpoints | [Two Pointers](../two_pointers/) |
+| **Contiguous subarray/substring** with "longest", "shortest", or "at most K" | Needs a live window range `[left, right]` rather than global membership | [Sliding Window](../sliding_window/) |
+| **Count subarrays** whose sum equals $K$ (with negatives allowed) | Individual elements aren't enough; you need cumulative sums in a map | [Prefix Sum Pattern](../prefix_sum_pattern/) ([Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k)) |
+| **Streaming Top-$K$** or dynamically changing scores | Re-bucketing on every update is $O(n)$; maintaining top-$K$ needs $O(\log k)$ | Min-Heap / Priority Queue |
+| **$O(1)$ extra space** required with values bounded in `[1, n]` | External `set` or `dict` violates the $O(1)$ space constraint | [Index-as-Hash / Cyclic Sort](#12-index-as-hash-and-cyclic-sort) |
+
+---
+
+## Part 2: Beyond NeetCode 150 (NeetCode 250 Extensions)
+
+Everything below extends the topic for **NeetCode 250**—hash table design problems, $O(1)$-space voting and cyclic tricks, string scanning, and custom sorting.
+
+---
+
+### Hash Table Internals
+
+> **Anchor problems:** [Design HashSet](../../algorithms/705-design-hashset), [Design HashMap](../../algorithms/706-design-hashmap)
+
+When an interview asks you to build a hash table from scratch, four design choices matter:
+
+#### 1. Hash Function
+Maps an arbitrary key to a bucket index in `[0, capacity - 1]`:
+
+```python
+index = hash(key) % capacity
+# For non-negative integer keys (LC 705/706), key % capacity works directly.
+```
+
+Choosing a prime `capacity` (or power of 2 with bit-mixing) spreads keys more evenly across buckets and reduces clustering.
+
+#### 2. Collision Resolution: Separate Chaining
+Each bucket holds a list (or linked list) of entries that hashed to the same index:
+
+```python
+self.buckets = [[] for _ in range(capacity)]
+# CORRECT: `capacity` independent list objects
+
+# WRONG: [[]] * capacity -> every slot aliases the exact same list!
+```
+
+#### 3. HashSet vs. HashMap
+
+| Operation | HashSet | HashMap |
+|---|---|---|
+| Bucket stores | Keys: `key` | Mutable `[key, value]` pairs |
+| `add` / `put` | Append `key` only if absent | Update `pair[1] = val` if `key` exists, else append `[key, val]` |
+| `contains` / `get` | Scan bucket for `key` -> `bool` | Scan bucket for `pair[0] == key` -> `pair[1]` (or `-1`) |
+| `remove` | Delete matching element from bucket | Same |
+
+**Python gotcha:** Storing immutable `(key, value)` tuples inside a `HashMap` bucket means `put` cannot mutate `pair[1]` in place—either store `[key, value]` lists or reassign `bucket[i] = (key, value)`.
+
+#### 4. Load Factor, Resizing, and Worst Case
+- **Load factor** $\alpha = n / \text{capacity}$ is the average chain length per bucket.
+- Production hash tables stay **$O(1)$ amortized** because once $\alpha$ crosses a threshold (e.g., `0.75` for open addressing or `~1.0` for chaining), they **double `capacity` and rehash** every existing key into the new table.
+- Without resizing (fixed `capacity = k`), average operation cost is **$O(n / k)$**, and adversarial keys that all collide into one bucket degrade lookup to **$O(n)$** worst case.
+
+---
+
+### 8. Boyer-Moore Voting
+
+> **Signals:** "majority element", "appears more than $n/2$ times", "appears more than $n/3$ times", $O(1)$ extra space required
+
+<PatternVizModal label="Boyer-Moore Voting">
+  <BoyerMooreViz />
+</PatternVizModal>
+
+#### [Majority Element](../../algorithms/169-majority-element) ($> n/2$)
+
+Because the majority element appears strictly more than all other elements combined, pairing and canceling every distinct pair leaves the majority element standing:
+
+```python
+def majority_element(nums: list[int]) -> int:
+    candidate = None
+    count = 0
+    for num in nums:
+        if count == 0:
+            candidate = num
+        count += 1 if num == candidate else -1
+    return candidate
+```
+
+*(If a problem does **not** guarantee a majority exists, add a second pass to verify `nums.count(candidate) > len(nums) // 2`.)*
+
+#### [Majority Element II](../../algorithms/229-majority-element-ii) ($> n/3$)
+
+At most **2** elements can appear strictly more than $n/3$ times. Track two candidates and cancel groups of **3 distinct** elements:
+
+```python
+def majority_element_ii(nums: list[int]) -> list[int]:
+    c1 = c2 = None
+    count1 = count2 = 0
+
+    for num in nums:
+        if num == c1:
+            count1 += 1
+        elif num == c2:
+            count2 += 1
+        elif count1 == 0:
+            c1, count1 = num, 1
+        elif count2 == 0:
+            c2, count2 = num, 1
+        else:
+            count1 -= 1
+            count2 -= 1
+
+    # Verification pass is mandatory: survivors are only candidates
+    threshold = len(nums) // 3
+    return [c for c in (c1, c2) if c is not None and nums.count(c) > threshold]
+```
+
+**Mandatory branch order:** You **must** check `num == c1` and `num == c2` *before* `count1 == 0` and `count2 == 0`. If you checked `count1 == 0` first when `num == c2` and `count1 == 0`, both `c1` and `c2` would capture the same value and duplicate it in the output.
+
+---
+
+### 9. Write Pointer
+
+> **Signals:** "remove in-place", "move zeroes to end", "remove duplicates from sorted array", $O(1)$ extra space
 
 <PatternVizModal label="Write Pointer">
   <WritePointerViz />
 </PatternVizModal>
 
-**Idea:** When you need to remove values in-place without extra space, keep a `write` pointer that only advances when you find a value worth keeping. The `read` pointer scans everything.
+This pattern is covered in full depth in [Two Pointers — Read/Write Compaction](../two_pointers/#4-readwrite-compaction). The core idea is maintaining `write <= read` so you never overwrite an element you have not read yet:
 
 ```python
-def removeElement(nums, val):
+def remove_element(nums: list[int], val: int) -> int:
     write = 0
     for read in range(len(nums)):
         if nums[read] != val:
             nums[write] = nums[read]
             write += 1
-    return write  # new length
+    return write  # kept elements live in nums[:write]
 ```
 
-`write` is always ≤ `read`, so you never overwrite an element before you've processed it. After the loop, `nums[:write]` contains the kept elements in their original relative order.
-
-**Generalizes to:** Remove Duplicates from Sorted Array (keep when `nums[read] != nums[write-1]`), Move Zeroes (keep non-zeros, then fill tail with zeros).
+**Common variants:**
+- **[Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array):** Start `write = 1` (for non-empty `nums`) and keep `nums[read]` when `nums[read] != nums[write - 1]`.
+- **Move Zeroes:** Compact non-zeros with `write`, then fill `nums[write:]` with zeros (or swap `nums[write], nums[read]` directly).
 
 ---
 
-### 10. Column-wise String Comparison (Longest Common Prefix)
+### 10. Column-wise String Comparison
 
 > **Signals:** "longest common prefix", compare multiple strings character by character, answer is a prefix of all inputs
 
@@ -460,55 +666,68 @@ def removeElement(nums, val):
   <ColumnwiseViz />
 </PatternVizModal>
 
-**Idea:** Instead of comparing strings to each other pairwise, compare *character positions* across all strings at once. `zip(*strs)` transposes the list of strings into tuples of characters at each column:
+#### Anchor: [Longest Common Prefix](../../algorithms/14-longest-common-prefix)
+
+Scan column `i` across all strings using `strs[0]` as the reference. Stop as soon as any string ends (`i == len(s)`) or disagrees (`s[i] != ch`):
 
 ```python
-def longestCommonPrefix(strs):
-    prefix = ""
-    for col in zip(*strs):          # col = chars at position i across all strings
-        if len(set(col)) == 1:      # all identical
-            prefix += col[0]
-        else:
-            break
+def longest_common_prefix(strs: list[str]) -> str:
+    if not strs:
+        return ""
+
+    for i, ch in enumerate(strs[0]):
+        for j in range(1, len(strs)):
+            s = strs[j]
+            if i == len(s) or s[i] != ch:
+                return strs[0][:i]
+
+    return strs[0]
+```
+
+**Complexity:** $O(S)$ time where $S = n \cdot k$ is the total characters examined (worst case, all $n$ strings identical of length $k$), and **$O(1)$ auxiliary space** (ignoring the output slice).
+
+**Alternative — Pythonic `zip(*strs)` vs. Horizontal Scan:**
+
+```python
+# Pythonic vertical scan (concise, but allocates O(n) tuple `col` + set per column)
+def lcp_zip(strs: list[str]) -> str:
+    if not strs:
+        return ""
+    for i, col in enumerate(zip(*strs)):
+        if len(set(col)) > 1:
+            return strs[0][:i]
+    return min(strs, key=len)
+
+# Horizontal scan (easy to explain verbally; slicing prefix[:-1] allocates string copies)
+def lcp_horizontal(strs: list[str]) -> str:
+    if not strs:
+        return ""
+    prefix = strs[0]
+    for j in range(1, len(strs)):
+        s = strs[j]
+        while not s.startswith(prefix):
+            prefix = prefix[:-1]
+            if not prefix:
+                return ""
     return prefix
 ```
 
-`zip` stops at the shortest string automatically — so you never index out of bounds. The `set` collapses all characters at that column; if its size is 1, every string agrees.
-
-**Alternative — horizontal scan:** Start with `prefix = strs[0]`, then trim its tail until each subsequent string starts with it:
-
-```python
-prefix = strs[0]
-for s in strs[1:]:
-    while not s.startswith(prefix):
-        prefix = prefix[:-1]
-return prefix
-```
-
-Horizontal scan is simpler to explain in an interview; vertical scan with `zip` is more Pythonic.
+Use the index-based vertical scan when asked for strict $O(1)$ extra space (`zip(*strs)` builds an $n$-element tuple per character position).
 
 ---
 
-### 11. Greedy Daily Profit (Best Time to Buy and Sell Stock II)
+### 11. Greedy Daily Profit
 
-> **Signals:** "unlimited transactions", "buy and sell stock multiple times", maximize total profit, no cooldown or transaction cost
+> **Signals:** "unlimited transactions", "buy and sell stock multiple times", maximize total profit, no cooldown or transaction fee
 
 <PatternVizModal label="Greedy Daily Profit">
   <GreedyProfitViz />
 </PatternVizModal>
 
-**Note:** Stock I (single transaction) is in the sliding window topic. Stock II allows *unlimited* transactions — different algorithm entirely.
-
-**Idea:** You can buy and sell on consecutive days. The maximum profit equals the sum of every positive day-over-day price increase. Mathematically, this is equivalent to holding during every upswing:
-
-```
-profit = sum(max(0, prices[i] - prices[i-1]) for i in range(1, len(prices)))
-```
-
-**Why this is correct:** Any multi-day upswing `prices[a] → prices[b]` equals the sum of its daily increments. Collecting each positive daily increment is equivalent to timing the perfect entry and exit — but requires no lookahead.
+**Note:** [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock) (single transaction) is covered in [Sliding Window](../sliding_window/). **Stock II** allows *unlimited* transactions, turning it into a telescoping sum of positive daily gains:
 
 ```python
-def maxProfit(prices):
+def max_profit_unlimited(prices: list[int]) -> int:
     profit = 0
     for i in range(1, len(prices)):
         if prices[i] > prices[i - 1]:
@@ -516,110 +735,120 @@ def maxProfit(prices):
     return profit
 ```
 
-**Interview framing:** This is a greedy problem filed under arrays/hashing. The greedy choice — "collect every upward move" — is locally and globally optimal because transactions have no cost and can't overlap.
+**Why this works:** Any multi-day climb `prices[a] -> prices[b]` equals the sum of its daily steps. Collecting every positive day-over-day delta captures every peak-to-valley rise without needing to look ahead.
 
 ---
 
-### 12. Index-as-Hash / Cyclic Sort (First Missing Positive)
+### 12. Index-as-Hash and Cyclic Sort
 
-> **Signals:** "first missing positive", O(n) time AND O(1) space, values are integers in [1, n], find the smallest missing value
+> **Signals:** "first missing positive", $O(n)$ time AND $O(1)$ extra space, values mapped to `[1, n]`, find missing or duplicate numbers
 
 <PatternVizModal label="Index-as-Hash / Cyclic Sort">
   <IndexAsHashViz />
 </PatternVizModal>
 
-This is the hardest problem in the topic. The constraint is O(n) time **and O(1) space**, which rules out a separate hash set.
+When $O(1)$ extra space rules out a `set`, **use the input array itself as the hash table**: value `v` in `[1, n]` belongs at index `v - 1`.
 
-**Key insight:** The answer must be in `[1, n+1]`. Values outside `[1, n]` are irrelevant. You can use the array *itself* as a hash table: value `v` (if in range) belongs at index `v - 1`.
-
-**Phase 1 — place every value in its correct slot:**
+#### Phase 1 & 2 — Cyclic Sort (*First Missing Positive*, LC 41)
 
 ```python
-i = 0
-while i < len(nums):
-    j = nums[i] - 1                          # where nums[i] belongs
-    if 1 <= nums[i] <= len(nums) and nums[i] != nums[j]:
-        nums[i], nums[j] = nums[j], nums[i]  # swap into place
-    else:
-        i += 1                               # already correct or out of range
+def first_missing_positive(nums: list[int]) -> int:
+    n = len(nums)
+    i = 0
+    while i < n:
+        j = nums[i] - 1  # target slot for nums[i]
+        if 1 <= nums[i] <= n and nums[i] != nums[j]:
+            nums[i], nums[j] = nums[j], nums[i]
+        else:
+            i += 1  # out of range, already placed, or duplicate
+
+    for i in range(n):
+        if nums[i] != i + 1:
+            return i + 1
+    return n + 1
 ```
 
-Do **not** increment `i` after a swap — the value just moved to `i` may itself need to be swapped somewhere.
+**Why it is still $O(n)$:** Every swap places at least one value into its permanent home index `v - 1`, and the guard `nums[i] != nums[j]` prevents infinite swaps on duplicates. Thus at most $n$ swaps occur across the whole loop.
 
-**Phase 2 — scan for the first mismatch:**
+**Two critical rules:**
+1. **Do not increment `i` after a swap**—the incoming element at `nums[i]` has not been checked yet.
+2. **Always cache `j = nums[i] - 1` before swapping in Python.** Writing `nums[i], nums[nums[i] - 1] = nums[nums[i] - 1], nums[i]` evaluates the right-hand tuple first, then assigns `nums[i]` first—so `nums[nums[i] - 1]` on the left reads the **new** `nums[i]` and writes to the wrong index.
+
+#### Variant — In-Place Sign Flipping (*Find All Duplicates / Disappeared Numbers*)
+
+When all values are guaranteed positive in `[1, n]` and you only need a 1-bit `seen` flag (without sorting elements into place), negate `nums[abs(x) - 1]`:
 
 ```python
-for i in range(len(nums)):
-    if nums[i] != i + 1:
-        return i + 1
-return len(nums) + 1  # all of [1..n] present, answer is n+1
+def find_duplicates(nums: list[int]) -> list[int]:
+    duplicates = []
+    for x in nums:
+        idx = abs(x) - 1
+        if nums[idx] < 0:
+            duplicates.append(abs(x))
+        else:
+            nums[idx] = -nums[idx]
+    return duplicates
 ```
 
-**Why it's still O(n):** Each swap moves at least one value to its final position. A value can be swapped at most once (the guard `nums[i] != nums[j]` prevents cycling on duplicates). Total swaps ≤ n.
-
-**Variant — In-Place Sign Flipping (Find All Duplicates / Disappeared Numbers):**
-When all values are in `[1, n]` and you only need to mark **presence** without rearranging elements, flip the sign at index `abs(x) - 1` instead of swapping:
-
-```python
-# Find All Duplicates in an Array (LC 442) — O(n) time, O(1) extra space
-duplicates = []
-for x in nums:
-    idx = abs(x) - 1
-    if nums[idx] < 0:          # already negated → x was seen before
-        duplicates.append(abs(x))
-    else:
-        nums[idx] = -nums[idx] # mark value abs(x) as seen
-return duplicates
-```
-
-Why sign flipping works: `abs(nums[idx])` preserves the original value stored at `idx` while the negative sign acts as a 1-bit boolean flag (`seen = True`). For *Find All Numbers Disappeared in an Array* (LC 448), run the same negation pass, then collect every index `i` where `nums[i] > 0` (meaning `i + 1` never appeared).
+Because `abs(nums[idx])` preserves the original number stored at `idx`, negating it marks value `idx + 1` as seen without losing data. *(Note: this mutates `nums` in place and only works when inputs are strictly positive in `[1, n]`.)*
 
 ---
 
-## Sorting Algorithms (Sort an Array, Sort Colors)
+### Sorting Algorithms
 
-This section appears in arrays & hashing as a "implement it yourself" problem.
+Two non-comparison sorting problems appear in the NeetCode 250 Arrays & Hashing list:
 
-### Counting Sort — O(n + k) time, O(k) space
-
-Works when the value range `k = max - min` is reasonable. Not comparison-based, so it beats the O(n log n) lower bound for comparison sorts.
-
-```python
-min_val, max_val = min(nums), max(nums)
-count = [0] * (max_val - min_val + 1)
-
-for num in nums:
-    count[num - min_val] += 1      # shift to 0-based index
-
-i = 0
-for val_offset, freq in enumerate(count):
-    nums[i:i+freq] = [val_offset + min_val] * freq
-    i += freq
-```
-
-### Dutch National Flag — O(n) time, O(1) space
-
-For Sort Colors (0s, 1s, 2s only). Three-pointer, single pass:
-
-```
-Invariant: nums[0..low-1] = 0s | nums[low..mid-1] = 1s | nums[mid..high] = unknown | nums[high+1..n-1] = 2s
-```
+#### Counting Sort
+> **Anchor:** [Sort an Array](../../algorithms/912-sort-an-array) — $O(n + k)$ time, $O(k)$ space where $k = \max - \min + 1$
 
 ```python
-low, mid, high = 0, 0, len(nums) - 1
-while mid <= high:
-    if nums[mid] == 0:
-        nums[low], nums[mid] = nums[mid], nums[low]
-        low += 1; mid += 1
-    elif nums[mid] == 1:
-        mid += 1
-    else:
-        nums[mid], nums[high] = nums[high], nums[mid]
-        high -= 1
-        # do NOT increment mid — swapped value from high is unexamined
+def counting_sort(nums: list[int]) -> list[int]:
+    if not nums:
+        return nums
+    min_val, max_val = min(nums), max(nums)
+    counts = [0] * (max_val - min_val + 1)
+
+    for num in nums:
+        counts[num - min_val] += 1
+
+    write = 0
+    for offset, freq in enumerate(counts):
+        val = offset + min_val
+        for _ in range(freq):
+            nums[write] = val
+            write += 1
+    return nums
 ```
 
-The subtle point: after swapping with `high`, we decrement `high` but **do not** increment `mid` — the element just moved to `mid` came from the unprocessed region and hasn't been classified yet.
+**Bounded-range caveat:** Counting Sort passes *Sort an Array* (LC 912) only because values are constrained to `[-50000, 50000]`. If values span up to $10^9$, `counts` will run out of memory—use an $O(n \log n)$ comparison sort (Merge Sort, Heap Sort, or randomized Quick Sort) instead.
+
+#### Dutch National Flag
+> **Anchor:** [Sort Colors](../../algorithms/75-sort-colors) — $O(n)$ time, $O(1)$ space
+
+Three-pointer single pass partitioning `0`s, `1`s, and `2`s:
+
+```text
+Invariant:
+nums[0 .. low - 1]     = 0s
+nums[low .. mid - 1]   = 1s
+nums[mid .. high]      = unknown
+nums[high + 1 .. n - 1] = 2s
+```
+
+```python
+def sort_colors(nums: list[int]) -> None:
+    low, mid, high = 0, 0, len(nums) - 1
+    while mid <= high:
+        if nums[mid] == 0:
+            nums[low], nums[mid] = nums[mid], nums[low]
+            low += 1
+            mid += 1
+        elif nums[mid] == 1:
+            mid += 1
+        else:
+            nums[mid], nums[high] = nums[high], nums[mid]
+            high -= 1  # do NOT increment mid: value from high is unexamined
+```
 
 ---
 
@@ -627,37 +856,59 @@ The subtle point: after swapping with `high`, we decrement `high` but **do not**
 
 | Situation | Reach for |
 |---|---|
-| "Does X exist?" | `set` — O(1) membership |
-| "How many times does X appear?" | `dict` / `Counter` |
-| "Where is X?" (need index) | `dict` mapping value → index |
-| "Group things that share property P" | `defaultdict(list)` keyed by canonical form of P |
+| "Does `x` exist?" (membership / duplicates) | `set` — $O(1)$ average lookup |
+| "How many times does `x` appear?" | `dict` or `collections.Counter` |
+| "Where is `x`?" (need index or payload) | `dict` mapping `value -> index` |
+| "Group items sharing property `P`" | `defaultdict(list)` keyed by immutable canonical `tuple` of `P` |
 | "Track seen across multiple constraints" | One `defaultdict(set)` per constraint |
-| "Need sorted output after counting" | Count with dict, sort, or bucket sort |
+| "Top-$K$ or sorted by frequency" | Frequency `dict` + bucket array (`len(nums) + 1`) or size-$k$ heap |
 
 ---
 
-## Complexity Reference for This Topic
+## Debugging Checklist
 
-| Problem | Time | Space | Key Idea |
+When an Arrays & Hashing solution fails, TLEs, or corrupts state, check these 7 common bugs first:
+
+1. **Longest Consecutive Sequence TLEs:** Did you loop `for num in nums:` instead of `for num in nums_set:`? Duplicates at a sequence root trigger $O(n^2)$ work.
+2. **Two Sum pairs an element with itself or fails on duplicates:** Did you insert `seen[num] = i` *before* checking `target - num in seen`?
+3. **`TypeError: unhashable type: 'list'`:** Did you pass a `list` instead of `tuple(...)` as a `dict` key or `set` member?
+4. **All HashSet/HashMap buckets change together:** Did you initialize buckets with `[[]] * capacity` instead of `[[] for _ in range(capacity)]`?
+5. **Majority Element II returns duplicate candidates:** Did you check `count1 == 0` / `count2 == 0` *before* `num == c1` / `num == c2`, or forget `c is not None` in the verification pass?
+6. **Cyclic sort corrupts indices in Python:** Did you write `nums[i], nums[nums[i] - 1] = ...` instead of caching `j = nums[i] - 1` before the swap?
+7. **Counting Sort hits Memory Limit Exceeded:** Did you check whether `max(nums) - min(nums)` is bounded before allocating `counts`?
+
+---
+
+## Complexity Reference
+
+### Core — NeetCode 150
+
+| Problem | Time | Extra Space | Key Idea |
 |---|---|---|---|
-| Two Sum | O(n) | O(n) | Complement lookup |
-| Valid Anagram | O(n) | O(1) | 26-bucket char count |
-| Group Anagrams | O(n·k) | O(n·k) | Char-count tuple as key |
-| Top K Frequent | O(n) | O(n) | Bucket sort by frequency |
-| Product Except Self | O(n) | O(1)* | Prefix + postfix pass |
-| Longest Consecutive | O(n) | O(n) | Set + start-of-sequence guard |
-| Valid Sudoku | O(1) | O(1) | Fixed 9×9 board, 3 constraint sets |
-| Encode/Decode Strings | O(n) | O(n) | Length-prefix encoding |
-| Majority Element I | O(n) | O(1) | Boyer-Moore voting |
-| Majority Element II | O(n) | O(1) | Boyer-Moore with 2 candidates |
-| Sort Colors | O(n) | O(1) | Dutch National Flag |
-| Sort an Array | O(n+k) | O(k) | Counting sort |
-| Design HashSet / HashMap | O(n/k) avg | O(n+k) | Separate chaining |
-| Remove Element | O(n) | O(1) | Write pointer |
-| Longest Common Prefix | O(n·k) | O(1) | Column-wise comparison with `zip` |
-| Best Time to Buy & Sell II | O(n) | O(1) | Greedy daily profit sum |
-| First Missing Positive | O(n) | O(1) | Index-as-hash / cyclic sort |
-| Subarray Sum Equals K | O(n) | O(n) | Running prefix sum + Counter (see Prefix Sum note) |
-| Concatenation of Array | O(n) | O(n) | Direct index math |
+| [Contains Duplicate](../../algorithms/217-contains-duplicate) | $O(n)$ | $O(n)$ | `set` membership with early exit |
+| [Valid Anagram](../../algorithms/242-valid-anagram) | $O(n)$ | $O(1)$ ASCII / $O(k)$ Unicode | Fixed 26-bucket array vs. `Counter` |
+| [Two Sum](../../algorithms/1-two-sum) | $O(n)$ | $O(n)$ | Single-pass complement `dict` (`value -> index`) |
+| [Group Anagrams](../../algorithms/49-group-anagrams) | $O(n \cdot k)$ | $O(n \cdot k)$ | 26-count `tuple` as canonical `defaultdict(list)` key |
+| [Top K Frequent Elements](../../algorithms/347-top-k-frequent-elements) | $O(n)$ | $O(n)$ | Frequency map + bucket array of size $n + 1$ |
+| [Encode and Decode Strings](../../algorithms/271-encode-and-decode-strings) | $O(N)$ | $O(N)$ | `<len>#<str>` framing ($N$ = total chars) |
+| [Product of Array Except Self](../../algorithms/238-product-of-array-except-self) | $O(n)$ | $O(1)^*$ | Forward prefix pass + backward `postfix` scalar |
+| [Valid Sudoku](../../algorithms/36-valid-sudoku) | $O(1)$ | $O(1)$ | Fixed $9 \times 9$ board ($O(n^2)$ for $n \times n$), 3 constraint sets |
+| [Longest Consecutive Sequence](../../algorithms/128-longest-consecutive-sequence) | $O(n)$ | $O(n)$ | Iterate `nums_set`; walk only if `num - 1` absent |
 
-*O(1) extra space ignoring the output array.
+### Extensions — NeetCode 250
+
+| Problem | Time | Extra Space | Key Idea |
+|---|---|---|---|
+| [Concatenation of Array](../../algorithms/1929-concatenation-of-array) | $O(n)$ | $O(n)$ | Direct index math / array duplication |
+| [Design HashSet](../../algorithms/705-design-hashset) / [Design HashMap](../../algorithms/706-design-hashmap) | $O(n/k)$ avg | $O(n + k)$ | Separate chaining (or $O(1)$ amortized with resizing) |
+| [Majority Element](../../algorithms/169-majority-element) | $O(n)$ | $O(1)$ | Boyer-Moore voting (1 candidate) |
+| [Majority Element II](../../algorithms/229-majority-element-ii) | $O(n)$ | $O(1)$ | Boyer-Moore voting (2 candidates + verification pass) |
+| Remove Element / [Remove Duplicates](../../algorithms/26-remove-duplicates-from-sorted-array) | $O(n)$ | $O(1)$ | In-place `write` pointer |
+| [Longest Common Prefix](../../algorithms/14-longest-common-prefix) | $O(n \cdot k)$ | $O(1)$ | Index-based vertical scan (`zip(*strs)` uses $O(n)$ space) |
+| Best Time to Buy & Sell Stock II | $O(n)$ | $O(1)$ | Greedy sum of positive daily deltas |
+| First Missing Positive | $O(n)$ | $O(1)$ | Index-as-hash cyclic sort |
+| [Sort Colors](../../algorithms/75-sort-colors) | $O(n)$ | $O(1)$ | Dutch National Flag 3-pointer partition |
+| [Sort an Array](../../algorithms/912-sort-an-array) | $O(n + k)$ | $O(k)$ | Counting sort (bounded range; $O(n \log n)$ general) |
+| [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k) | $O(n)$ | $O(n)$ | Running prefix sum + frequency map ([Prefix Sum note](../prefix_sum_pattern/)) |
+
+*$O(1)$ extra space ignoring the required output array.
