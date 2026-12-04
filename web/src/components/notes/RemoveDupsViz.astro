@@ -8,127 +8,131 @@ const steps: TeachingStep[] = [
   {
     id: 'init',
     phase: 'start',
-    slow: 0,
-    fast: 0,
+    write: 1,
+    read: 1,
     arr: [1, 1, 2, 3, 3],
-    kept: 0,
-    exp: 'Remove duplicates from sorted [1,1,2,3,3]. slow=0 is the write pointer; fast=1 is the read pointer. Goal: unique values in nums[0..slow], return slow+1.',
-    reason: 'The array is sorted, so duplicates are always adjacent. A slow pointer only advances when we find a new unique value.',
-    invariant: 'nums[0..slow] contains all unique values seen so far, in order.',
-    formula: 'if nums[fast] != nums[slow]: slow++; nums[slow] = nums[fast]',
+    kept: 1,
+    exp: 'Sorted [1, 1, 2, 3, 3]. nums[0]=1 is already settled in nums[:1]. Start write=1 (next output slot) and read=1.',
+    reason: 'Sorted order puts all duplicates side by side, so comparing nums[read] with nums[write-1] detects new values.',
+    invariant: 'nums[:write] holds the final deduplicated prefix for everything read so far.',
+    formula: 'if nums[read] != nums[write - 1]: nums[write] = nums[read]; write += 1',
     highlights: [
-      { target: 'cell:0', kind: 'write' },
+      { target: 'cell:0', kind: 'confirmed' },
       { target: 'cell:1', kind: 'focus' },
     ],
   },
   {
-    id: 'f1-dup',
+    id: 'r1-dup',
     phase: 'skip',
-    slow: 0,
-    fast: 2,
+    write: 1,
+    read: 1,
     arr: [1, 1, 2, 3, 3],
     kept: 1,
-    exp: 'fast=1: nums[1]=1 == nums[0]=1 → duplicate. Skip: fast advances to 2, slow stays at 0.',
-    reason: 'Equal values mean we haven\'t found anything new — don\'t advance slow.',
-    invariant: 'slow=0: only 1 unique value recorded so far.',
-    formula: 'nums[1]=1 == nums[0]=1 → skip; fast=2',
+    exp: 'read=1: nums[1]=1 == nums[write-1]=1 (nums[0]). Duplicate — skip writing; write stays at 1.',
+    reason: 'Writing a duplicate would violate uniqueness in nums[:write].',
+    invariant: 'nums[:1] = [1] remains valid; write pauses on the open slot.',
+    formula: 'nums[1]=1 == nums[0]=1 → skip; write=1',
     highlights: [
-      { target: 'cell:0', kind: 'focus' },
+      { target: 'cell:0', kind: 'compare' },
       { target: 'cell:1', kind: 'discard' },
     ],
   },
   {
-    id: 'f2-new',
+    id: 'r2-keep',
     phase: 'keep',
-    slow: 1,
-    fast: 3,
+    write: 2,
+    read: 2,
     arr: [1, 2, 2, 3, 3],
     kept: 2,
-    exp: 'fast=2: nums[2]=2 != nums[0]=1 → new value! slow++; nums[1]=2. Now slow=1, fast=3.',
-    reason: 'A new unique value is written into the next "kept" slot.',
-    invariant: 'nums[0..1] = [1,2] — two unique values recorded.',
-    formula: 'nums[2]=2 ≠ nums[0]=1 → slow=1; nums[1]=2',
+    exp: 'read=2: nums[2]=2 != nums[0]=1 → new value! Copy nums[1]=2 and advance write to 2. Now nums[:2] = [1, 2].',
+    reason: 'write <= read guarantees we never overwrite an unread element.',
+    invariant: 'nums[:2] = [1, 2] is finalized.',
+    formula: 'nums[2]=2 ≠ nums[0]=1 → nums[1]=2; write=2',
     highlights: [
-      { target: 'cell:0', kind: 'focus' },
-      { target: 'cell:1', kind: 'write' },
-      { target: 'cell:2', kind: 'confirmed' },
-    ],
-  },
-  {
-    id: 'f3-new',
-    phase: 'keep',
-    slow: 2,
-    fast: 4,
-    arr: [1, 2, 3, 3, 3],
-    kept: 3,
-    exp: 'fast=3: nums[3]=3 != nums[1]=2 → new value! slow++; nums[2]=3. Now slow=2, fast=4.',
-    reason: 'Third unique value found.',
-    invariant: 'nums[0..2] = [1,2,3].',
-    formula: 'nums[3]=3 ≠ nums[1]=2 → slow=2; nums[2]=3',
-    highlights: [
-      { target: 'cell:1', kind: 'focus' },
+      { target: 'cell:0', kind: 'confirmed' },
+      { target: 'cell:1', kind: 'confirmed' },
       { target: 'cell:2', kind: 'write' },
-      { target: 'cell:3', kind: 'confirmed' },
     ],
   },
   {
-    id: 'f4-dup',
-    phase: 'skip',
-    slow: 2,
-    fast: 5,
+    id: 'r3-keep',
+    phase: 'keep',
+    write: 3,
+    read: 3,
     arr: [1, 2, 3, 3, 3],
     kept: 3,
-    exp: 'fast=4: nums[4]=3 == nums[2]=3 → duplicate. fast exhausted (=5). Loop ends.',
-    reason: 'Last element is a repeat — slow doesn\'t advance.',
-    invariant: 'Final kept count = slow+1 = 3.',
-    formula: 'nums[4]=3 == nums[2]=3 → skip; fast=5 (done)',
+    exp: 'read=3: nums[3]=3 != nums[1]=2 → new value! Copy nums[2]=3 and advance write to 3. Now nums[:3] = [1, 2, 3].',
+    reason: 'Each distinct value is written into the next output slot once.',
+    invariant: 'nums[:3] = [1, 2, 3] is finalized.',
+    formula: 'nums[3]=3 ≠ nums[1]=2 → nums[2]=3; write=3',
     highlights: [
-      { target: 'cell:2', kind: 'focus' },
+      { target: 'cell:0', kind: 'confirmed' },
+      { target: 'cell:1', kind: 'confirmed' },
+      { target: 'cell:2', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'write' },
+    ],
+  },
+  {
+    id: 'r4-dup',
+    phase: 'skip',
+    write: 3,
+    read: 4,
+    arr: [1, 2, 3, 3, 3],
+    kept: 3,
+    exp: 'read=4: nums[4]=3 == nums[2]=3. Duplicate — skip writing; read reaches the end of the array.',
+    reason: '3 is already the last accepted value in nums[:write].',
+    invariant: 'nums[:3] = [1, 2, 3]; indices >= 3 hold stale values.',
+    formula: 'nums[4]=3 == nums[2]=3 → skip; write=3',
+    highlights: [
+      { target: 'cell:2', kind: 'compare' },
       { target: 'cell:4', kind: 'discard' },
     ],
   },
   {
     id: 'done',
     phase: 'found',
-    slow: 2,
-    fast: 5,
+    write: 3,
+    read: 5,
     arr: [1, 2, 3, 3, 3],
     kept: 3,
-    exp: 'Return slow+1 = 3. The first 3 elements [1,2,3] are the unique values. O(n) time, O(1) space.',
-    reason: 'slow+1 is the count because slow is 0-indexed.',
-    invariant: 'Positions beyond index slow are ignored — they still hold old data.',
-    formula: 'return slow + 1 = 3 ✓',
+    exp: 'Scan complete. Return write = 3. The valid output is nums[:3] = [1, 2, 3]. O(n) time, O(1) extra space.',
+    reason: 'write marks both the next output slot and the exact length of the deduplicated prefix.',
+    invariant: 'Positions at index >= write are ignored by the caller.',
+    formula: 'return write = 3 ✓',
     highlights: [
       { target: 'cell:0', kind: 'confirmed' },
       { target: 'cell:1', kind: 'confirmed' },
       { target: 'cell:2', kind: 'confirmed' },
+      { target: 'kept-box', kind: 'confirmed' },
     ],
   },
 ];
 ---
 
 <rd-viz>
-  <AlgorithmPlayer title="Remove Duplicates — nums=[1,1,2,3,3]" steps={steps}>
+  <AlgorithmPlayer title="Read/Write Compaction — nums=[1,1,2,3,3]" steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="kept-box">
-        <span class="stat-label">Unique count</span>
-        <span class="stat-val rd-kept">0</span>
+        <span class="stat-label">Kept length (write)</span>
+        <span class="stat-val rd-kept">1</span>
       </div>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Array (in-place)</p>
+      <p class="anim-label">Array (green = nums[:write], W = write, R = read)</p>
       <div class="array-row">
         {nums.map((n, i) => (
-          <div class="array-cell rd-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-            <span class="cell-val rd-val">{n}</span>
-            <span class="cell-idx">{i}</span>
+          <div class="array-col">
+            <div class="array-cell rd-cell" data-idx={i} data-teach-target={`cell:${i}`}>
+              <span class="cell-val rd-val">{n}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr rd-write-ptr hidden" data-rd-ptr="write" data-idx={i}>W</span>
+              <span class="ptr rd-read-ptr hidden" data-rd-ptr="read" data-idx={i}>R</span>
+            </div>
           </div>
         ))}
-      </div>
-      <div class="rd-ptr-row">
-        <span class="rd-ptr-label rd-slow-label">slow</span>
-        <span class="rd-ptr-label rd-fast-label">fast</span>
       </div>
     </div>
   </AlgorithmPlayer>
@@ -138,46 +142,43 @@ const steps: TeachingStep[] = [
   class RdViz extends HTMLElement {
     cells!: HTMLElement[];
     vals!: HTMLElement[];
+    ptrs!: HTMLElement[];
     keptEl!: HTMLElement | null;
     keptBox!: HTMLElement | null;
-    slowLabel!: HTMLElement | null;
-    fastLabel!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.rd-cell'));
       this.vals = Array.from(this.querySelectorAll('.rd-val'));
+      this.ptrs = Array.from(this.querySelectorAll('[data-rd-ptr]'));
       this.keptEl = this.querySelector('.rd-kept');
       this.keptBox = this.querySelector('[data-teach-target="kept-box"]');
-      this.slowLabel = this.querySelector('.rd-slow-label');
-      this.fastLabel = this.querySelector('.rd-fast-label');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
-        const count = this.cells.length;
-        const cellWidth = 100 / count;
 
-        if (step.arr && this.vals.length === step.arr.length) {
-          step.arr.forEach((v, i) => { this.vals[i].textContent = String(v); });
+        if (Array.isArray(step.arr) && this.vals.length === step.arr.length) {
+          step.arr.forEach((v: number, i: number) => { this.vals[i].textContent = String(v); });
         }
 
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
           cell.className = 'array-cell rd-cell';
-          if (step.phase === 'found' && i <= step.slow) cell.classList.add('found');
-          else if (step.phase === 'found') cell.classList.add('ignored-tail');
-          else if (i === step.slow) cell.classList.add('slow-ptr');
-          else if (i === step.fast) cell.classList.add('fast-ptr');
-          else if (i > step.slow && i < step.fast) cell.classList.add('scanned');
+          if (step.phase === 'found') {
+            cell.classList.add(i < step.write ? 'found' : 'ignored-tail');
+          } else if (i < step.write) {
+            cell.classList.add('found');
+          } else if (i === step.read) {
+            cell.classList.add('read-ptr');
+          } else if (i >= step.write && i < step.read) {
+            cell.classList.add('scanned');
+          }
         });
 
-        const setPtr = (el, idx) => {
-          if (!el) return;
-          if (idx < 0 || idx >= count) { el.style.visibility = 'hidden'; return; }
-          el.style.visibility = 'visible';
-          el.style.left = `${idx * cellWidth + cellWidth / 2}%`;
-          el.style.transform = 'translateX(-50%)';
-        };
-        setPtr(this.slowLabel, step.slow ?? -1);
-        setPtr(this.fastLabel, step.fast >= count ? -1 : (step.fast ?? -1));
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.rdPtr;
+          const idx = Number(el.dataset.idx);
+          const at = which === 'write' ? step.write : step.read;
+          el.classList.toggle('hidden', at !== idx);
+        });
 
         if (this.keptEl) this.keptEl.textContent = String(step.kept ?? 0);
         this.keptBox?.classList.toggle('success-box', step.phase === 'found');
@@ -193,35 +194,26 @@ const steps: TeachingStep[] = [
 <style>
   rd-viz { display: block; }
 
-  .rd-ptr-row {
-    position: relative;
-    height: 1.6rem;
-    margin-top: 0.2rem;
-  }
+  rd-viz .ptr.hidden { display: none; }
 
-  .rd-ptr-label {
-    position: absolute;
-    font-size: var(--fs-micro);
-    font-weight: 700;
-    transition: left 0.25s ease;
-  }
-
-  .rd-slow-label { color: var(--accent); }
-  .rd-fast-label { color: var(--status-medium); }
-
-  .rd-cell.scanned .cell-val { opacity: var(--dim-soft); }
-
-  .rd-cell.slow-ptr .cell-val {
-    border-color: var(--accent);
-    color: var(--accent);
-    background: rgb(var(--accent-rgb) / 10%);
-    transform: translateY(-4px);
-  }
-
-  .rd-cell.fast-ptr .cell-val {
-    border-color: var(--status-medium);
+  .rd-write-ptr {
+    background: color-mix(in srgb, var(--status-medium) 20%, transparent);
     color: var(--status-medium);
-    background: rgba(255, 192, 30, 0.08);
+  }
+  .rd-read-ptr {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
+  }
+
+  .rd-cell.scanned .cell-val {
+    opacity: var(--dim-soft);
+    border-style: dashed;
+  }
+
+  .rd-cell.read-ptr .cell-val {
+    border-color: var(--status-info);
+    color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 12%, transparent);
     transform: translateY(-4px);
   }
 
