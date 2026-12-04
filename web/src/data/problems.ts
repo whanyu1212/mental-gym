@@ -1306,6 +1306,58 @@ Check if the input vector \`nums\` contains any duplicate elements.
 function containsDuplicate(nums::Vector{Int})::Bool
     return length(nums) != length(Set(nums))
 end`,
+      rust: `/*Bring hashset into the scope, :: seperates parts of a path */
+use std::collections::HashSet;
+
+pub struct Solution;
+
+/*
+impl Solution {
+    pub fn has_duplicate(nums: Vec<i32>) -> bool {
+        for i in 0..nums.len() {
+            for j in (i + 1)..nums.len() {
+                if nums[i] == nums[j] {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+}
+*/
+
+impl Solution {
+    pub fn has_duplicate(nums: Vec<i32>) -> bool {
+        let mut seen = HashSet::new();
+        // nums.into_iter().any(|num| !seen.insert(num))
+        for num in nums {
+            let was_new = seen.insert(num);
+            if !was_new {
+                return true;
+            }
+        }
+        false
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Solution;
+
+    #[test]
+    fn checks_for_duplicates() {
+        let cases = [
+            ("non-adjacent duplicate", vec![1, 2, 3, 2], true),
+            ("all distinct", vec![1, 2, 3], false),
+            ("single element", vec![7], false),
+            ("empty input", vec![], false),
+        ];
+
+        for (case, nums, expected) in cases {
+            assert_eq!(Solution::has_duplicate(nums), expected, "{case}");
+        }
+    }
+}`,
     },
     sourceUrl: "https://leetcode.com/problems/contains-duplicate/",
   },
@@ -1650,6 +1702,77 @@ if abspath(PROGRAM_FILE) == @__FILE__
     println(isAnagram("listen", "silent")) # true
     println(isAnagram("hello", "world"))   # false
 end`,
+      rust: `pub struct Solution;
+
+impl Solution {
+    // Sort bytes for ASCII text, where each character is one byte.
+    // String parameters take ownership of both inputs. The return type is bool.
+    pub fn is_anagram(s: String, t: String) -> bool {
+        // String::len counts bytes. Return early if the byte lengths differ.
+        if s.len() != t.len() {
+            return false;
+        }
+
+        // into_bytes consumes each string and gives us a Vec<u8> of its UTF-8 bytes.
+        // The type annotations are optional. The mut bindings let us sort in place.
+        let mut s_sort: Vec<u8> = s.into_bytes();
+        let mut t_sort: Vec<u8> = t.into_bytes();
+
+        // The order of equal bytes does not matter for this comparison.
+        s_sort.sort_unstable();
+        t_sort.sort_unstable();
+
+        // Without a trailing semicolon, the final expression returns its bool.
+        s_sort == t_sort
+    }
+
+    // &str parameters borrow text. This version compares Unicode scalar values.
+    pub fn is_anagram_chars(s: &str, t: &str) -> bool {
+        fn sorted_chars(text: &str) -> Vec<char> {
+            // chars() yields values one at a time. collect() builds the vector.
+            let mut chars: Vec<char> = text.chars().collect();
+            chars.sort_unstable();
+            chars
+        }
+
+        sorted_chars(s) == sorted_chars(t)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Solution;
+
+    #[test]
+    fn compares_ascii_anagrams() {
+        for (s, t, expected) in [
+            ("eat", "tea", true),
+            ("aab", "aba", true),
+            ("aab", "abb", false),
+            ("ab", "a", false),
+            ("", "", true),
+        ] {
+            assert_eq!(
+                Solution::is_anagram(s.to_owned(), t.to_owned()),
+                expected,
+                "byte sort for {s:?} and {t:?}"
+            );
+            assert_eq!(
+                Solution::is_anagram_chars(s, t),
+                expected,
+                "character sort for {s:?} and {t:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn compares_unicode_characters() {
+        assert!(Solution::is_anagram_chars("aé", "éa"));
+
+        // These strings have the same UTF-8 bytes in a different order.
+        assert!(!Solution::is_anagram_chars("¢é", "©â"));
+    }
+}`,
     },
     sourceUrl: "https://leetcode.com/problems/valid-anagram/",
   },
@@ -3595,72 +3718,38 @@ if __name__ == "__main__":
 
     # Expected: 0 (no window reaches the threshold)
     print(solution.numOfSubarrays([1, 1, 1, 1, 1], 5, 5))`,
-      julia: `"""
-    numOfSubarrays(arr::Vector{Int}, k::Int, threshold::Int)::Int
+      julia: `function numOfSubarrays(arr::Vector{Int}, window::Int, threshold::Int)::Int
+    # No window fits, so there is nothing to count. Without this the
+    # arr[1:window] seed below would throw a BoundsError.
+    if window > length(arr)
+        return 0
+    end
 
-Count sub-arrays of size \`k\` whose average is >= \`threshold\`.
+    # Compare sums directly against a scaled threshold. Dividing instead would
+    # mean floats, or -- with Julia's \`//\` -- allocating a Rational every
+    # iteration just to answer a yes/no question.
+    target = threshold * window
 
-Arguments:
-  arr       -- the vector of integers to search
-  k         -- the fixed sub-array length
-  threshold -- the minimum average a window must reach to count
+    # Seed the first window explicitly, then count it before the loop starts.
+    # This is the counterpart to the unified single-loop formulation in
+    # sliding_window/subarrays_with_avg_geq_threshold.jl: pay for a prologue
+    # here, and in exchange every loop iteration is a uniform slide.
+    curr_sum = sum(arr[1:window])
+    result = curr_sum >= target ? 1 : 0
 
-Returns the number of length-k windows whose average is >= threshold.
-"""
-function numOfSubarrays(arr::Vector{Int}, k::Int, threshold::Int)::Int
-    # Hint: comparing \`window_sum / k >= threshold\` drags floats (or, with
-    # \`//\`, allocating Rationals) into the loop. Scale the threshold up once
-    # instead so every comparison stays in Int.
-    target = threshold * k
-
-    window_sum = 0
-    count = 0
-
-    # \`left\` trails \`right\`; the live window is always arr[left:right], so its
-    # size is \`right - left + 1\` -- no offset arithmetic to second-guess.
-    left = 1
-
-    for right in 1:length(arr)
-        # Extend: every element enters the window exactly once.
-        window_sum += arr[right]
-
-        # Shrink: the window overgrew, so drop the trailing element. A
-        # fixed-size window can only overshoot by one per step, so this is an
-        # \`if\`; a variable-size window would need a \`while\` here instead.
-        if right - left + 1 > k
-            window_sum -= arr[left]
-            left += 1
-        end
-
-        # Count: a sibling of the shrink, not nested inside it. The first full
-        # window (right == k) is built entirely by extends with zero shrinks,
-        # so gating this on the shrink would skip it -- counting happens on
-        # n-k+1 iterations, shrinking on only n-k of them.
-        if right - left + 1 == k && window_sum >= target
-            count += 1
+    # L is the left edge of the current window, which spans L:(L + window - 1).
+    # There are length(arr) - window + 1 windows in total and the first is
+    # already counted, so the remaining left edges run from 2 to that bound.
+    for L in 2:(length(arr) - window + 1)
+        # Slide one step: the incoming element enters at the window's right
+        # edge, the outgoing one just fell off the left.
+        curr_sum += arr[L + window - 1] - arr[L - 1]
+        if curr_sum >= target
+            result += 1
         end
     end
 
-    return count
-end
-
-
-if abspath(PROGRAM_FILE) == @__FILE__
-    # Expected: 3 (qualifying windows are [2,5,5]->4, [5,5,5]->5, [5,5,8]->6;
-    # the four windows before them average 2 or 3, below the threshold of 4)
-    println(numOfSubarrays([2, 2, 2, 2, 5, 5, 5, 8], 3, 4))
-
-    # Expected: 6
-    println(numOfSubarrays([11, 13, 17, 23, 29, 31, 7, 5, 2, 3], 3, 5))
-
-    # Expected: 5 (k=1, threshold=0 -> every single-element window passes)
-    println(numOfSubarrays([1, 1, 1, 1, 1], 1, 0))
-
-    # Expected: 0 (no window reaches the threshold)
-    println(numOfSubarrays([1, 1, 1, 1, 1], 5, 5))
-
-    # Expected: 1 (single window spanning the whole array, average exactly 3)
-    println(numOfSubarrays([1, 2, 3, 4, 5], 5, 3))
+    return result
 end`,
     },
     sourceUrl: "https://leetcode.com/problems/number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold/",
