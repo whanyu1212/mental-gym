@@ -2,76 +2,108 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const nums = [2, 7, 11, 15];
-const target = 9;
+const nums = [1, 3, 4, 6, 8, 11];
+const target = 10;
 
 const steps: TeachingStep[] = [
   {
     id: 'init',
     phase: 'start',
     left: 0,
-    right: 3,
+    right: 5,
     sum: null,
     found: [],
-    exp: 'Array is sorted: [2, 7, 11, 15]. Place left at index 0, right at index 3. We converge inward — each step eliminates one element from consideration.',
-    reason: 'Sorting gives us a monotone property: moving left right increases the sum, moving right left decreases it.',
-    invariant: 'At every step, the answer (if it exists) lies within [left, right].',
-    formula: 'sum = nums[left] + nums[right]',
+    exp: 'Sorted array: [1, 3, 4, 6, 8, 11], target = 10. Start at the widest pair: L=0 (1), R=5 (11).',
+    reason: 'Sorting gives monotonic control: L++ raises the sum; R-- lowers the sum.',
+    invariant: 'If a valid pair exists, at least one answer remains inside [L, R].',
+    formula: 'total = numbers[L] + numbers[R]',
     highlights: [
-      { target: 'cell:0', kind: 'write' },
-      { target: 'cell:3', kind: 'write' },
-      { target: 'ptr-left', kind: 'write' },
-      { target: 'ptr-right', kind: 'write' },
+      { target: 'cell:0', kind: 'focus' },
+      { target: 'cell:5', kind: 'focus' },
     ],
   },
   {
-    id: 'check-2-15',
+    id: 'step-1',
     phase: 'compare',
     left: 0,
-    right: 3,
-    sum: 17,
+    right: 5,
+    sum: 12,
     found: [],
-    exp: 'sum = 2 + 15 = 17 > target 9. The sum is too large — move right inward to decrease it.',
-    reason: 'The array is sorted, so nums[right] is the largest remaining value. Shrinking right is the only way to reduce the sum.',
-    invariant: 'Moving right inward is safe: no pair involving nums[right] with any left ≤ right can equal the target.',
-    formula: '17 > 9 → right--',
+    exp: '1 + 11 = 12 > 10. Too large — 11 paired with the smallest candidate already exceeds 10, so eliminate 11 (R--).',
+    reason: 'Any interior partner for 11 is >= 1 and would also sum above 10.',
+    invariant: 'Index 5 (11) is permanently ruled out.',
+    formula: '12 > 10 → R = 4',
     highlights: [
       { target: 'cell:0', kind: 'compare' },
+      { target: 'cell:5', kind: 'discard' },
+      { target: 'sum-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'step-2',
+    phase: 'compare',
+    left: 0,
+    right: 4,
+    sum: 9,
+    found: [],
+    exp: 'L=0 (1), R=4 (8): 1 + 8 = 9 < 10. Too small — 1 paired with the largest remaining candidate still misses 10, so eliminate 1 (L++).',
+    reason: 'Every earlier right value was already ruled out; any smaller right value makes the sum even smaller.',
+    invariant: 'Index 0 (1) is permanently ruled out.',
+    formula: '9 < 10 → L = 1',
+    highlights: [
+      { target: 'cell:0', kind: 'discard' },
+      { target: 'cell:4', kind: 'compare' },
+      { target: 'sum-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'step-3',
+    phase: 'compare',
+    left: 1,
+    right: 4,
+    sum: 11,
+    found: [],
+    exp: 'L=1 (3), R=4 (8): 3 + 8 = 11 > 10. Too large — eliminate 8 (R--).',
+    reason: '3 is the smallest remaining partner; 8 cannot pair with anything in [1, 4].',
+    invariant: 'Indices 0 and 5, 4 are permanently ruled out.',
+    formula: '11 > 10 → R = 3',
+    highlights: [
+      { target: 'cell:1', kind: 'compare' },
+      { target: 'cell:4', kind: 'discard' },
+      { target: 'sum-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'step-4',
+    phase: 'compare',
+    left: 1,
+    right: 3,
+    sum: 9,
+    found: [],
+    exp: 'L=1 (3), R=3 (6): 3 + 6 = 9 < 10. Too small — eliminate 3 (L++).',
+    reason: '6 is the largest remaining partner for 3, and it is still not enough.',
+    invariant: 'Answer, if any, must lie in [2, 3].',
+    formula: '9 < 10 → L = 2',
+    highlights: [
+      { target: 'cell:1', kind: 'discard' },
       { target: 'cell:3', kind: 'compare' },
       { target: 'sum-box', kind: 'compare' },
     ],
   },
   {
-    id: 'check-2-11',
-    phase: 'compare',
-    left: 0,
-    right: 2,
-    sum: 13,
-    found: [],
-    exp: 'sum = 2 + 11 = 13 > target 9. Still too large — move right inward again.',
-    reason: 'Same reasoning: sum exceeds target, shrink right.',
-    invariant: '15 is permanently eliminated — any pair with 15 sums above target.',
-    formula: '13 > 9 → right--',
-    highlights: [
-      { target: 'cell:0', kind: 'compare' },
-      { target: 'cell:2', kind: 'compare' },
-      { target: 'sum-box', kind: 'compare' },
-    ],
-  },
-  {
-    id: 'check-2-7',
+    id: 'found',
     phase: 'found',
-    left: 0,
-    right: 1,
-    sum: 9,
-    found: [0, 1],
-    exp: 'sum = 2 + 7 = 9 = target! Return [left+1, right+1] = [1, 2] (1-indexed).',
-    reason: 'Each step eliminated one element — total work is O(n), O(1) space.',
-    invariant: 'The converging property guarantees every valid pair is checked exactly once.',
-    formula: '2 + 7 = 9 = target ✓',
+    left: 2,
+    right: 3,
+    sum: 10,
+    found: [2, 3],
+    exp: 'L=2 (4), R=3 (6): 4 + 6 = 10 == target! Return 1-indexed [L+1, R+1] = [3, 4].',
+    reason: 'Each comparison discarded one endpoint in O(1), giving O(n) time and O(1) space.',
+    invariant: 'Every discarded endpoint was proved impossible by sorted order, so the first match is found without missing any solution.',
+    formula: '4 + 6 = 10 ✓ → [3, 4]',
     highlights: [
-      { target: 'cell:0', kind: 'confirmed' },
-      { target: 'cell:1', kind: 'confirmed' },
+      { target: 'cell:2', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'confirmed' },
       { target: 'sum-box', kind: 'confirmed' },
       { target: 'answer-box', kind: 'confirmed' },
     ],
@@ -80,32 +112,33 @@ const steps: TeachingStep[] = [
 ---
 
 <oe-viz>
-  <AlgorithmPlayer title="Opposite-Ends Converging — nums=[2,7,11,15], target=9" steps={steps}>
+  <AlgorithmPlayer title={`Sorted-Pair Elimination — nums=[${nums.join(',')}], target=${target}`} steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="sum-box">
         <span class="stat-label">Sum</span>
         <span class="stat-val oe-sum">—</span>
       </div>
       <div class="stat-box" data-teach-target="answer-box">
-        <span class="stat-label">Answer</span>
+        <span class="stat-label">1-Indexed Answer</span>
         <span class="stat-val oe-answer">—</span>
       </div>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Array</p>
+      <p class="anim-label">Sorted Array (dimmed = eliminated)</p>
       <div class="array-row">
         {nums.map((n, i) => (
-          <div class="array-cell oe-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-            <span class="cell-val">{n}</span>
-            <span class="cell-idx">{i}</span>
+          <div class="array-col">
+            <div class="array-cell oe-cell" data-idx={i} data-teach-target={`cell:${i}`}>
+              <span class="cell-val">{n}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr ptr-l hidden" data-oe-ptr="left" data-idx={i}>L</span>
+              <span class="ptr ptr-r hidden" data-oe-ptr="right" data-idx={i}>R</span>
+            </div>
           </div>
         ))}
-      </div>
-      <div class="ptr-row">
-        <div class="ptr-label oe-ptr-left" data-teach-target="ptr-left">L</div>
-        <div class="ptr-spacer"></div>
-        <div class="ptr-label oe-ptr-right" data-teach-target="ptr-right">R</div>
       </div>
     </div>
   </AlgorithmPlayer>
@@ -114,25 +147,19 @@ const steps: TeachingStep[] = [
 <script>
   class OeViz extends HTMLElement {
     cells!: HTMLElement[];
+    ptrs!: HTMLElement[];
     sumEl!: HTMLElement | null;
     answerEl!: HTMLElement | null;
     answerBox!: HTMLElement | null;
-    ptrLeft!: HTMLElement | null;
-    ptrRight!: HTMLElement | null;
-    ptrRow!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.oe-cell'));
+      this.ptrs = Array.from(this.querySelectorAll('[data-oe-ptr]'));
       this.sumEl = this.querySelector('.oe-sum');
       this.answerEl = this.querySelector('.oe-answer');
       this.answerBox = this.querySelector('[data-teach-target="answer-box"]');
-      this.ptrLeft = this.querySelector('.oe-ptr-left');
-      this.ptrRight = this.querySelector('.oe-ptr-right');
-      this.ptrRow = this.querySelector('.ptr-row');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
-        const cellCount = this.cells.length;
-        const cellWidth = 100 / cellCount;
 
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
@@ -142,12 +169,12 @@ const steps: TeachingStep[] = [
           else if (i < step.left || i > step.right) cell.classList.add('visited');
         });
 
-        if (this.ptrLeft && this.ptrRight) {
-          this.ptrLeft.style.left = `${step.left * cellWidth + cellWidth / 2}%`;
-          this.ptrRight.style.left = `${step.right * cellWidth + cellWidth / 2}%`;
-          this.ptrLeft.style.transform = 'translateX(-50%)';
-          this.ptrRight.style.transform = 'translateX(-50%)';
-        }
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.oePtr;
+          const idx = Number(el.dataset.idx);
+          const at = which === 'left' ? step.left : step.right;
+          el.classList.toggle('hidden', at !== idx);
+        });
 
         if (this.sumEl) {
           this.sumEl.textContent = step.sum != null ? String(step.sum) : '—';
@@ -170,19 +197,7 @@ const steps: TeachingStep[] = [
 <style>
   oe-viz { display: block; }
 
-  .ptr-row {
-    position: relative;
-    height: 1.6rem;
-    margin-top: 0.2rem;
-  }
-
-  .ptr-label {
-    position: absolute;
-    font-size: var(--fs-eyebrow);
-    font-weight: 700;
-    color: var(--accent);
-    transition: left 0.25s ease;
-  }
+  oe-viz .ptr.hidden { display: none; }
 
   .oe-cell.visited .cell-val { opacity: var(--dim-hard); }
 

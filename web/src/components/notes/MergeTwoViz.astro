@@ -15,10 +15,10 @@ const steps: TeachingStep[] = [
     p2: 2,
     pw: 5,
     arr1: [1, 2, 3, 0, 0, 0],
-    exp: 'Merge Sorted Array. nums1=[1,2,3,_,_,_] (m=3), nums2=[2,5,6] (n=3). Pointers: p1=m−1=2, p2=n−1=2, write=m+n−1=5. Fill from the back.',
-    reason: 'Filling from the back avoids overwriting nums1 elements that haven\'t been processed yet — no extra array needed.',
-    invariant: 'write always points to the next slot to fill. Elements after write are already finalized.',
-    formula: 'compare nums1[p1] vs nums2[p2]; place larger at nums1[write]; write--',
+    exp: 'Merge Sorted Array: nums1=[1,2,3,_,_,_] (m=3), nums2=[2,5,6] (n=3). Start p1=2, p2=2, write=5 and fill from the back.',
+    reason: 'Writing from the back uses empty spare capacity first so unread nums1 values are never overwritten.',
+    invariant: 'nums1[write + 1:] is already in final sorted order.',
+    formula: 'place max(nums1[p1], nums2[p2]) at nums1[write]; write -= 1',
     highlights: [
       { target: 'a1:2', kind: 'focus' },
       { target: 'a2:2', kind: 'focus' },
@@ -32,10 +32,10 @@ const steps: TeachingStep[] = [
     p2: 1,
     pw: 4,
     arr1: [1, 2, 3, 0, 0, 6],
-    exp: 'nums1[2]=3 vs nums2[2]=6: 6 > 3 → place 6 at nums1[5]. p2=1, write=4.',
-    reason: 'Always place the larger value first — this fills the array from the largest down.',
-    invariant: 'nums1[5]=6 is finalized.',
-    formula: '6 > 3 → nums1[5]=6; p2--; write--',
+    exp: 'nums1[2]=3 vs nums2[2]=6: 6 > 3 → write 6 at nums1[5]. Move p2=1, write=4.',
+    reason: 'The largest remaining element overall belongs in the rightmost open slot.',
+    invariant: 'nums1[5:] = [6] is finalized.',
+    formula: '6 > 3 → nums1[5]=6; p2=1; write=4',
     highlights: [
       { target: 'a1:2', kind: 'compare' },
       { target: 'a2:2', kind: 'confirmed' },
@@ -49,10 +49,10 @@ const steps: TeachingStep[] = [
     p2: 0,
     pw: 3,
     arr1: [1, 2, 3, 0, 5, 6],
-    exp: 'nums1[2]=3 vs nums2[1]=5: 5 > 3 → place 5 at nums1[4]. p2=0, write=3.',
-    reason: '5 is still larger — continue filling with nums2.',
-    invariant: 'nums1[4]=5 is finalized.',
-    formula: '5 > 3 → nums1[4]=5; p2--; write--',
+    exp: 'nums1[2]=3 vs nums2[1]=5: 5 > 3 → write 5 at nums1[4]. Move p2=0, write=3.',
+    reason: '5 is still larger than nums1[2]=3, so nums2 advances again.',
+    invariant: 'nums1[4:] = [5, 6] is finalized.',
+    formula: '5 > 3 → nums1[4]=5; p2=0; write=3',
     highlights: [
       { target: 'a1:2', kind: 'compare' },
       { target: 'a2:1', kind: 'confirmed' },
@@ -66,10 +66,10 @@ const steps: TeachingStep[] = [
     p2: 0,
     pw: 2,
     arr1: [1, 2, 3, 3, 5, 6],
-    exp: 'nums1[2]=3 vs nums2[0]=2: 3 ≥ 2 → place 3 at nums1[3]. p1=1, write=2.',
-    reason: 'Now the nums1 element wins. Copy it back into the later position.',
-    invariant: 'nums1[3]=3 is finalized.',
-    formula: '3 ≥ 2 → nums1[3]=3; p1--; write--',
+    exp: 'nums1[2]=3 vs nums2[0]=2: 3 >= 2 → copy 3 into nums1[3]. Move p1=1, write=2.',
+    reason: 'nums1[2] now moves to its final slot, leaving index 2 free for a smaller value.',
+    invariant: 'nums1[3:] = [3, 5, 6] is finalized.',
+    formula: '3 >= 2 → nums1[3]=3; p1=1; write=2',
     highlights: [
       { target: 'a1:2', kind: 'confirmed' },
       { target: 'a2:0', kind: 'compare' },
@@ -83,10 +83,10 @@ const steps: TeachingStep[] = [
     p2: 0,
     pw: 1,
     arr1: [1, 2, 2, 3, 5, 6],
-    exp: 'nums1[1]=2 vs nums2[0]=2: equal → place nums1[1]=2 at nums1[2]. p1=0, write=1.',
-    reason: 'Either can go — taking from nums1 first is fine; both have value 2.',
-    invariant: 'nums1[2]=2 finalized.',
-    formula: '2 ≥ 2 → nums1[2]=2; p1--; write--',
+    exp: 'nums1[1]=2 vs nums2[0]=2: equal → place nums1[1]=2 at nums1[2]. Move p1=0, write=1.',
+    reason: 'Taking from nums1 on ties keeps p1 advancing cleanly while p2 waits.',
+    invariant: 'nums1[2:] = [2, 3, 5, 6] is finalized.',
+    formula: '2 >= 2 → nums1[2]=2; p1=0; write=1',
     highlights: [
       { target: 'a1:1', kind: 'confirmed' },
       { target: 'a2:0', kind: 'compare' },
@@ -98,12 +98,12 @@ const steps: TeachingStep[] = [
     phase: 'found',
     p1: 0,
     p2: -1,
-    pw: 0,
+    pw: -1,
     arr1: [1, 2, 2, 3, 5, 6],
-    exp: 'nums1[0]=1 vs nums2[0]=2: 2 > 1 → place 2 at nums1[1]. p2=-1, write=0. nums2 is now exhausted, and nums1[0]=1 is already in its final position. Done.',
-    reason: 'The final nums2 value must be copied before nums2 is exhausted. After that, any remaining nums1 values are already correctly positioned.',
-    invariant: 'All m+n elements merged in-place, O(m+n) time, O(1) extra space.',
-    formula: '2 > 1 → nums1[1]=2; p2--; write--; merged: [1,2,2,3,5,6] ✓',
+    exp: 'nums1[0]=1 vs nums2[0]=2: 2 > 1 → write 2 at nums1[1]. p2 becomes -1; remaining nums1[0]=1 is already in place. Done!',
+    reason: 'Once nums2 is exhausted, any prefix left in nums1 is already in sorted position.',
+    invariant: 'All m + n elements merged in place: O(m + n) time, O(1) extra space.',
+    formula: '2 > 1 → nums1[1]=2; p2=-1 → [1, 2, 2, 3, 5, 6] ✓',
     highlights: [
       { target: 'a1:0', kind: 'confirmed' },
       { target: 'a1:1', kind: 'confirmed' },
@@ -119,24 +119,35 @@ const steps: TeachingStep[] = [
 <mt-viz>
   <AlgorithmPlayer title="Merge Sorted Array — nums1=[1,2,3,_,_,_], nums2=[2,5,6]" steps={steps}>
     <div class="anim-row">
-      <p class="anim-label">nums1 (in-place)</p>
+      <p class="anim-label">nums1 (green = finalized, dashed = spare/free slot)</p>
       <div class="array-row">
-        {arr1.map((n, i) => (
-          <div class={`array-cell mt-a1-cell ${i >= m ? 'slot' : ''}`} data-idx={i} data-teach-target={`a1:${i}`}>
-            <span class="cell-val mt-a1-val">{i < m ? n : '_'}</span>
-            <span class="cell-idx">{i}</span>
+        {arr1.map((val, i) => (
+          <div class="array-col">
+            <div class={`array-cell mt-a1-cell ${i >= m ? 'slot' : ''}`} data-idx={i} data-teach-target={`a1:${i}`}>
+              <span class="cell-val mt-a1-val">{i < m ? val : '_'}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr ptr-l hidden" data-mt-ptr="p1" data-idx={i}>p1</span>
+              <span class="ptr mt-w-ptr hidden" data-mt-ptr="pw" data-idx={i}>W</span>
+            </div>
           </div>
         ))}
       </div>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">nums2</p>
+      <p class="anim-label">nums2 (dashed = consumed)</p>
       <div class="array-row">
-        {Array.from({length: n}, (_, i) => (
-          <div class="array-cell mt-a2-cell" data-idx={i} data-teach-target={`a2:${i}`}>
-            <span class="cell-val">{[2, 5, 6][i]}</span>
-            <span class="cell-idx">{i}</span>
+        {Array.from({ length: n }, (_, i) => (
+          <div class="array-col">
+            <div class="array-cell mt-a2-cell" data-idx={i} data-teach-target={`a2:${i}`}>
+              <span class="cell-val">{arr2[i]}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr ptr-r hidden" data-mt-ptr="p2" data-idx={i}>p2</span>
+            </div>
           </div>
         ))}
       </div>
@@ -149,26 +160,30 @@ const steps: TeachingStep[] = [
     a1Cells!: HTMLElement[];
     a1Vals!: HTMLElement[];
     a2Cells!: HTMLElement[];
+    ptrs!: HTMLElement[];
     connectedCallback() {
       this.a1Cells = Array.from(this.querySelectorAll('.mt-a1-cell'));
       this.a1Vals = Array.from(this.querySelectorAll('.mt-a1-val'));
       this.a2Cells = Array.from(this.querySelectorAll('.mt-a2-cell'));
+      this.ptrs = Array.from(this.querySelectorAll('[data-mt-ptr]'));
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
 
-        if (step.arr1 && this.a1Vals.length === step.arr1.length) {
-          step.arr1.forEach((v, i) => {
-            this.a1Vals[i].textContent = v === 0 && i >= 3 && step.phase === 'start' ? '_' : String(v);
+        if (Array.isArray(step.arr1) && this.a1Vals.length === step.arr1.length) {
+          step.arr1.forEach((v: number, i: number) => {
+            const isUnusedCapacity = i >= 3 && i <= step.pw && step.phase !== 'found';
+            this.a1Vals[i].textContent = isUnusedCapacity ? '_' : String(v);
           });
         }
 
         this.a1Cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
-          cell.className = 'array-cell mt-a1-cell' + (i >= 3 ? ' slot' : '');
-          if (i === step.pw) cell.classList.add('write-ptr');
+          const isOpenSlot = step.phase !== 'found' && i > step.p1 && i <= step.pw;
+          cell.className = 'array-cell mt-a1-cell' + (isOpenSlot ? ' slot' : '');
+          if (step.phase === 'found' || i > step.pw) cell.classList.add('finalized');
+          else if (i === step.pw) cell.classList.add('write-ptr');
           else if (i === step.p1) cell.classList.add('p1-ptr');
-          else if (i > step.pw) cell.classList.add('finalized');
         });
 
         this.a2Cells.forEach((cell) => {
@@ -176,6 +191,20 @@ const steps: TeachingStep[] = [
           cell.className = 'array-cell mt-a2-cell';
           if (i === step.p2) cell.classList.add('p2-ptr');
           else if (i > step.p2) cell.classList.add('consumed');
+        });
+
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.mtPtr;
+          const idx = Number(el.dataset.idx);
+          const at =
+            step.phase === 'found'
+              ? -1
+              : which === 'p1'
+                ? step.p1
+                : which === 'p2'
+                  ? step.p2
+                  : step.pw;
+          el.classList.toggle('hidden', at !== idx);
         });
       });
     }
@@ -189,7 +218,18 @@ const steps: TeachingStep[] = [
 <style>
   mt-viz { display: block; }
 
-  .mt-a1-cell.slot .cell-val { opacity: var(--dim-soft); font-style: italic; }
+  mt-viz .ptr.hidden { display: none; }
+
+  .mt-w-ptr {
+    background: color-mix(in srgb, var(--status-medium) 20%, transparent);
+    color: var(--status-medium);
+  }
+
+  .mt-a1-cell.slot .cell-val {
+    opacity: var(--dim-soft);
+    border-style: dashed;
+    font-style: italic;
+  }
 
   .mt-a1-cell.p1-ptr .cell-val,
   .mt-a2-cell.p2-ptr .cell-val {

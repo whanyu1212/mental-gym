@@ -2,7 +2,7 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const nums = [-4, -1, -1, 0, 1, 2];
+const nums = [-2, -1, -1, 0, 1, 2, 2];
 
 const steps: TeachingStep[] = [
   {
@@ -12,158 +12,125 @@ const steps: TeachingStep[] = [
     left: -1,
     right: -1,
     triplets: [],
-    exp: 'Input sorted: [-4,-1,-1,0,1,2]. 3Sum reduces to: for each pivot i, find a pair in nums[i+1..] that sums to −nums[i] using two pointers.',
-    reason: 'Sorting lets us use the converging two-pointer trick and skip duplicate values cleanly.',
-    invariant: 'After sorting, triplets appear in non-decreasing order, enabling systematic deduplication.',
-    formula: 'target_pair = −nums[pivot]; find nums[L] + nums[R] = target_pair',
+    exp: 'Sorted array: [-2, -1, -1, 0, 1, 2, 2]. Fix one anchor i, then run sorted-pair search with L and R in nums[i+1..] for target -nums[i].',
+    reason: 'Sorting gives monotonic pair elimination in the inner loop and places duplicate values side by side.',
+    invariant: 'Each triplet is discovered in non-decreasing order: nums[i] <= nums[L] <= nums[R].',
+    formula: 'find nums[L] + nums[R] == -nums[i]',
     highlights: [],
   },
   {
-    id: 'pivot-0',
-    phase: 'pivot',
-    pivot: 0,
-    left: 1,
-    right: 5,
-    triplets: [],
-    exp: 'pivot=0, nums[0]=−4. We need L+R = 4. Set L=1, R=5.',
-    reason: 'Fix the smallest element; search the rest with two pointers.',
-    invariant: 'L > pivot always, to avoid reusing the pivot element.',
-    formula: 'need: nums[L]+nums[R] = −(−4) = 4',
-    highlights: [
-      { target: 'cell:0', kind: 'focus' },
-      { target: 'cell:1', kind: 'write' },
-      { target: 'cell:5', kind: 'write' },
-    ],
-  },
-  {
-    id: 'pivot-0-miss',
+    id: 'p0-start',
     phase: 'compare',
     pivot: 0,
     left: 1,
-    right: 5,
+    right: 6,
     triplets: [],
-    exp: 'nums[1]+nums[5] = −1+2 = 1 < 4. Sum too small — move L right.',
-    reason: 'Increasing L increases the sum monotonically (array is sorted).',
-    invariant: 'R=5 is not eliminated yet — a larger L might pair with it.',
-    formula: '−1 + 2 = 1 < 4 → L++',
+    exp: 'Anchor i=0 (-2): need L + R = 2. Try L=1 (-1), R=6 (2): -1 + 2 = 1 < 2 → advance L.',
+    reason: 'Even with the largest right value (2), -1 is too small.',
+    invariant: 'Any answer for i=0 lies inside [2, 6].',
+    formula: '-1 + 2 = 1 < 2 → L = 2',
     highlights: [
       { target: 'cell:0', kind: 'focus' },
-      { target: 'cell:1', kind: 'compare' },
-      { target: 'cell:5', kind: 'compare' },
+      { target: 'cell:1', kind: 'discard' },
+      { target: 'cell:6', kind: 'compare' },
     ],
   },
   {
-    id: 'pivot-0-l2',
+    id: 'p0-l2',
     phase: 'compare',
     pivot: 0,
     left: 2,
-    right: 5,
+    right: 6,
     triplets: [],
-    exp: 'L moves one position: nums[2]+nums[5] = −1+2 = 1 < 4. The sum is still too small, so move L again.',
-    reason: 'Show every pointer increment: a small sum only eliminates the current left value.',
-    invariant: 'The answer, if any, remains in nums[2..5].',
-    formula: '−1 + 2 = 1 < 4 → L++',
+    exp: 'L=2 (-1), R=6 (2): -1 + 2 = 1 < 2 → still too small, advance L to 3.',
+    reason: 'Inner two-pointer scan still moves one step per comparison.',
+    invariant: 'Any answer for i=0 lies inside [3, 6].',
+    formula: '-1 + 2 = 1 < 2 → L = 3',
     highlights: [
       { target: 'cell:0', kind: 'focus' },
-      { target: 'cell:2', kind: 'compare' },
-      { target: 'cell:5', kind: 'compare' },
+      { target: 'cell:2', kind: 'discard' },
+      { target: 'cell:6', kind: 'compare' },
     ],
   },
   {
-    id: 'pivot-0-l3',
-    phase: 'compare',
+    id: 'p0-match',
+    phase: 'found',
     pivot: 0,
     left: 3,
-    right: 5,
-    triplets: [],
-    exp: 'L moves again: nums[3]+nums[5] = 0+2 = 2 < 4. Keep R and advance L one more time.',
-    reason: 'Do not jump past repeated pointer moves; each comparison justifies one elimination.',
-    invariant: 'The answer, if any, remains in nums[3..5].',
-    formula: '0 + 2 = 2 < 4 → L++',
+    right: 6,
+    triplets: [[-2, 0, 2]],
+    exp: 'L=3 (0), R=6 (2): 0 + 2 = 2 == target! Record [-2, 0, 2], then move both inward: L=4, R=5.',
+    reason: 'Both endpoints of the matched pair are consumed before checking for remaining pairs.',
+    invariant: '[-2, 0, 2] recorded; now skip any duplicate values of 0 or 2.',
+    formula: '0 + 2 = 2 ✓ → L = 4, R = 5',
     highlights: [
-      { target: 'cell:0', kind: 'focus' },
-      { target: 'cell:3', kind: 'compare' },
-      { target: 'cell:5', kind: 'compare' },
-    ],
-  },
-  {
-    id: 'pivot-0-l4',
-    phase: 'compare',
-    pivot: 0,
-    left: 4,
-    right: 5,
-    triplets: [],
-    exp: 'L moves again: nums[4]+nums[5] = 1+2 = 3 < 4. Advance L to 5.',
-    reason: 'The sorted order proves no smaller left value can make the sum reach 4.',
-    invariant: 'Only the final pair remains to be ruled out.',
-    formula: '1 + 2 = 3 < 4 → L++',
-    highlights: [
-      { target: 'cell:0', kind: 'focus' },
-      { target: 'cell:4', kind: 'compare' },
-      { target: 'cell:5', kind: 'compare' },
-    ],
-  },
-  {
-    id: 'pivot-0-exhaust',
-    phase: 'skip',
-    pivot: 0,
-    left: 5,
-    right: 5,
-    triplets: [],
-    exp: 'L and R converged without finding 4. No triplet with −4 exists. Move pivot to 1.',
-    reason: 'When L ≥ R, all pairs for this pivot have been checked.',
-    invariant: 'Pivot −4 is permanently eliminated.',
-    formula: 'L ≥ R → no result for pivot=0',
-    highlights: [
-      { target: 'cell:0', kind: 'discard' },
-    ],
-  },
-  {
-    id: 'pivot-1',
-    phase: 'pivot',
-    pivot: 1,
-    left: 2,
-    right: 5,
-    triplets: [],
-    exp: 'pivot=1, nums[1]=−1. Need L+R = 1. Set L=2, R=5.',
-    reason: 'New pivot, new two-pointer window starting at pivot+1.',
-    invariant: 'pivot=0 is done; we never look back.',
-    formula: 'need: nums[L]+nums[R] = 1',
-    highlights: [
-      { target: 'cell:1', kind: 'focus' },
-      { target: 'cell:2', kind: 'write' },
-      { target: 'cell:5', kind: 'write' },
-    ],
-  },
-  {
-    id: 'pivot-1-found',
-    phase: 'found',
-    pivot: 1,
-    left: 2,
-    right: 5,
-    triplets: [[-1, -1, 2]],
-    exp: 'nums[2]+nums[5] = −1+2 = 1 = target! Record [−1,−1,2]. Advance L and R inward.',
-    reason: 'Both pointers must advance after a match to search for additional triplets.',
-    invariant: 'A match is found; we must also skip duplicates.',
-    formula: '−1 + 2 = 1 ✓ → record [−1,−1,2]',
-    highlights: [
-      { target: 'cell:1', kind: 'confirmed' },
-      { target: 'cell:2', kind: 'confirmed' },
-      { target: 'cell:5', kind: 'confirmed' },
+      { target: 'cell:0', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'confirmed' },
+      { target: 'cell:6', kind: 'confirmed' },
       { target: 'triplets-box', kind: 'write' },
     ],
   },
   {
-    id: 'pivot-1-second',
+    id: 'p0-inner-skip',
+    phase: 'skip',
+    pivot: 0,
+    left: 4,
+    right: 4,
+    triplets: [[-2, 0, 2]],
+    exp: 'After moving inward to R=5, nums[5]=2 == nums[6]=2. Skip the duplicate R to R=4 → L == R, so anchor i=0 is done.',
+    reason: 'Skipping equal values of L or R after a match avoids emitting [-2, 0, 2] again.',
+    invariant: 'All unique triplets starting with -2 are found.',
+    formula: 'nums[5] == nums[6] → R = 4 (L == R)',
+    highlights: [
+      { target: 'cell:5', kind: 'discard' },
+    ],
+  },
+  {
+    id: 'p1-match1',
+    phase: 'found',
+    pivot: 1,
+    left: 2,
+    right: 6,
+    triplets: [[-2, 0, 2], [-1, -1, 2]],
+    exp: 'Anchor i=1 (-1): need L + R = 1. L=2 (-1), R=6 (2): -1 + 2 = 1 ✓! Record [-1, -1, 2] and advance L=3, R=5.',
+    reason: 'L starts at i + 1, so the second -1 at index 2 is allowed as a distinct element.',
+    invariant: 'Index 0 (-2) is completely finished.',
+    formula: '-1 + 2 = 1 ✓ → L = 3, R = 5',
+    highlights: [
+      { target: 'cell:1', kind: 'confirmed' },
+      { target: 'cell:2', kind: 'confirmed' },
+      { target: 'cell:6', kind: 'confirmed' },
+      { target: 'triplets-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'p1-inner-skip',
+    phase: 'skip',
+    pivot: 1,
+    left: 3,
+    right: 4,
+    triplets: [[-2, 0, 2], [-1, -1, 2]],
+    exp: 'At L=3 (0), R=5 (2): nums[5] == nums[6] (2), so skip duplicate R to R=4 (1).',
+    reason: 'Keeping R on a duplicate 2 could only re-pair with -1 (already skipped).',
+    invariant: 'Search window shrinks to [3, 4].',
+    formula: 'nums[5] == nums[6] → R = 4',
+    highlights: [
+      { target: 'cell:5', kind: 'discard' },
+      { target: 'cell:3', kind: 'focus' },
+      { target: 'cell:4', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'p1-match2',
     phase: 'found',
     pivot: 1,
     left: 3,
     right: 4,
-    triplets: [[-1, -1, 2], [-1, 0, 1]],
-    exp: 'L=3, R=4: nums[3]+nums[4] = 0+1 = 1 = target! Record [−1,0,1]. L and R now meet — done with pivot 1.',
-    reason: 'Two distinct triplets exist for this pivot value.',
-    invariant: 'No duplicate triplets: each unique L,R pair found once.',
-    formula: '0 + 1 = 1 ✓ → record [−1,0,1]',
+    triplets: [[-2, 0, 2], [-1, -1, 2], [-1, 0, 1]],
+    exp: 'L=3 (0), R=4 (1): 0 + 1 = 1 ✓! Record [-1, 0, 1]. Moving inward gives L=4, R=3 (L > R) — done with i=1.',
+    reason: 'Multiple distinct pairs can exist for a single anchor.',
+    invariant: 'All unique triplets starting with -1 are found.',
+    formula: '0 + 1 = 1 ✓ → L > R',
     highlights: [
       { target: 'cell:1', kind: 'confirmed' },
       { target: 'cell:3', kind: 'confirmed' },
@@ -172,48 +139,48 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    id: 'pivot-2-skip',
+    id: 'p2-skip',
     phase: 'skip',
     pivot: 2,
-    left: 3,
-    right: 5,
-    triplets: [[-1, -1, 2], [-1, 0, 1]],
-    exp: 'pivot=2, nums[2]=−1 = nums[1]. Duplicate pivot — skip entirely to avoid duplicate triplets.',
-    reason: 'Dedup rule: if nums[pivot] == nums[pivot−1] and pivot > 0, skip this pivot. Already found all −1 triplets above.',
-    invariant: 'Skipping duplicate pivots is what makes 3Sum O(n²) instead of O(n³) with a set for deduplication.',
-    formula: 'nums[2] == nums[1] → skip pivot 2',
+    left: -1,
+    right: -1,
+    triplets: [[-2, 0, 2], [-1, -1, 2], [-1, 0, 1]],
+    exp: 'Anchor i=2 (-1): nums[2] == nums[1] → skip duplicate anchor!',
+    reason: 'Two pointers reduces 3Sum from O(n³) to O(n²); skipping equal anchors and pairs keeps triplets unique in place without an extra set.',
+    invariant: 'Every triplet starting with -1 was already explored at i=1.',
+    formula: 'nums[2] == nums[1] → continue',
     highlights: [
       { target: 'cell:2', kind: 'discard' },
     ],
   },
   {
-    id: 'pivot-3',
-    phase: 'pivot',
+    id: 'p3-stop',
+    phase: 'compare',
     pivot: 3,
     left: 4,
-    right: 5,
-    triplets: [[-1, -1, 2], [-1, 0, 1]],
-    exp: 'pivot=3, nums[3]=0. Need L+R = 0. L=4, R=5: nums[4]+nums[5] = 1+2 = 3 ≠ 0. L≥R next step — no result.',
-    reason: 'No pair in the remaining window sums to 0.',
-    invariant: 'Pivot >= 0 means any triplet sum >= 0+0+0 = 0; need negative pairs which are exhausted.',
-    formula: '1 + 2 = 3 ≠ 0; L≥R → done',
+    right: 6,
+    triplets: [[-2, 0, 2], [-1, -1, 2], [-1, 0, 1]],
+    exp: 'Anchor i=3 (0): remaining values are [1, 2, 2], all positive, so no pair sums to 0. Next anchor i=4 (1) > 0 triggers early break.',
+    reason: 'In a sorted array, three numbers >= first > 0 can never sum to 0.',
+    invariant: 'No anchors at i >= 3 can produce a zero-sum triplet.',
+    formula: 'nums[4] > 0 → break',
     highlights: [
       { target: 'cell:3', kind: 'focus' },
-      { target: 'cell:4', kind: 'compare' },
-      { target: 'cell:5', kind: 'compare' },
+      { target: 'cell:4', kind: 'discard' },
+      { target: 'cell:6', kind: 'discard' },
     ],
   },
   {
     id: 'done',
     phase: 'found',
-    pivot: 3,
-    left: 5,
-    right: 5,
-    triplets: [[-1, -1, 2], [-1, 0, 1]],
-    exp: 'Final answer: [[-1,-1,2],[-1,0,1]]. O(n²) time (outer O(n) × inner O(n) two-pointer), O(1) extra space.',
-    reason: 'Each element is visited at most O(n) times total across the inner loops. Sorting is O(n log n) which is dominated.',
-    invariant: 'All triplets found, no duplicates, no element reused within a triplet.',
-    formula: 'Total: O(n log n) sort + O(n²) scan = O(n²)',
+    pivot: -1,
+    left: -1,
+    right: -1,
+    triplets: [[-2, 0, 2], [-1, -1, 2], [-1, 0, 1]],
+    exp: 'Done! Triplets: [[-2,0,2], [-1,-1,2], [-1,0,1]]. O(n²) time; sorting-dependent extra space (O(log n) to O(n)).',
+    reason: 'O(n) outer anchors × O(n) two-pointer scan dominates the O(n log n) initial sort.',
+    invariant: 'All unique zero-sum triplets found.',
+    formula: 'O(n log n) sort + O(n²) scan = O(n²)',
     highlights: [
       { target: 'triplets-box', kind: 'confirmed' },
     ],
@@ -222,7 +189,7 @@ const steps: TeachingStep[] = [
 ---
 
 <ks-viz>
-  <AlgorithmPlayer title="3Sum Reduction — nums=[-4,-1,-1,0,1,2]" steps={steps}>
+  <AlgorithmPlayer title="3Sum Reduction — nums=[-2,-1,-1,0,1,2,2]" steps={steps}>
     <div class="stats-row">
       <div class="stat-box ks-triplets-box" data-teach-target="triplets-box">
         <span class="stat-label">Triplets</span>
@@ -234,16 +201,18 @@ const steps: TeachingStep[] = [
       <p class="anim-label">Sorted Array</p>
       <div class="array-row">
         {nums.map((n, i) => (
-          <div class="array-cell ks-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-            <span class="cell-val">{n}</span>
-            <span class="cell-idx">{i}</span>
+          <div class="array-col">
+            <div class="array-cell ks-cell" data-idx={i} data-teach-target={`cell:${i}`}>
+              <span class="cell-val">{n}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row">
+              <span class="ptr ks-pivot-ptr hidden" data-ks-ptr="pivot" data-idx={i}>i</span>
+              <span class="ptr ptr-l hidden" data-ks-ptr="left" data-idx={i}>L</span>
+              <span class="ptr ptr-r hidden" data-ks-ptr="right" data-idx={i}>R</span>
+            </div>
           </div>
         ))}
-      </div>
-      <div class="ks-ptr-row">
-        <span class="ks-ptr-label ks-pivot-label">pivot</span>
-        <span class="ks-ptr-label ks-l-label">L</span>
-        <span class="ks-ptr-label ks-r-label">R</span>
       </div>
     </div>
   </AlgorithmPlayer>
@@ -252,25 +221,17 @@ const steps: TeachingStep[] = [
 <script>
   class KsViz extends HTMLElement {
     cells!: HTMLElement[];
+    ptrs!: HTMLElement[];
     tripletsEl!: HTMLElement | null;
     tripletsBox!: HTMLElement | null;
-    pivotLabel!: HTMLElement | null;
-    lLabel!: HTMLElement | null;
-    rLabel!: HTMLElement | null;
-    ptrRow!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.ks-cell'));
+      this.ptrs = Array.from(this.querySelectorAll('[data-ks-ptr]'));
       this.tripletsEl = this.querySelector('.ks-triplets');
       this.tripletsBox = this.querySelector('.ks-triplets-box');
-      this.pivotLabel = this.querySelector('.ks-pivot-label');
-      this.lLabel = this.querySelector('.ks-l-label');
-      this.rLabel = this.querySelector('.ks-r-label');
-      this.ptrRow = this.querySelector('.ks-ptr-row');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
-        const cellCount = this.cells.length;
-        const cellWidth = 100 / cellCount;
 
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
@@ -281,25 +242,23 @@ const steps: TeachingStep[] = [
           else if (step.pivot >= 0 && i < step.pivot) cell.classList.add('visited');
         });
 
-        const setPtr = (el, idx, offsetY = 0) => {
-          if (!el || idx < 0) { if (el) el.style.visibility = 'hidden'; return; }
-          el.style.visibility = 'visible';
-          el.style.left = `${idx * cellWidth + cellWidth / 2}%`;
-          el.style.transform = `translate(-50%, ${offsetY}px)`;
-        };
-        setPtr(this.pivotLabel, step.pivot, 0);
-        setPtr(this.lLabel, step.left, step.left === step.pivot ? 16 : 0);
-        setPtr(
-          this.rLabel,
-          step.right,
-          step.right === step.pivot || step.right === step.left ? 32 : 0,
-        );
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.ksPtr;
+          const idx = Number(el.dataset.idx);
+          const at =
+            which === 'pivot'
+              ? step.pivot
+              : which === 'left'
+                ? step.left
+                : step.right;
+          el.classList.toggle('hidden', at !== idx);
+        });
 
         if (this.tripletsEl) {
-          const t = step.triplets ?? [];
-          this.tripletsEl.textContent = t.length ? t.map(tr => `[${tr.join(',')}]`).join('  ') : '—';
+          const t: number[][] = step.triplets ?? [];
+          this.tripletsEl.textContent = t.length ? t.map((tr) => `[${tr.join(',')}]`).join('  ') : '—';
         }
-        this.tripletsBox?.classList.toggle('success-box', step.phase === 'found' && step.triplets?.length > 0);
+        this.tripletsBox?.classList.toggle('success-box', step.phase === 'found' && (step.triplets?.length ?? 0) > 0);
       });
     }
   }
@@ -312,22 +271,12 @@ const steps: TeachingStep[] = [
 <style>
   ks-viz { display: block; }
 
-  .ks-ptr-row {
-    position: relative;
-    height: 1.6rem;
-    margin-top: 0.2rem;
-  }
+  ks-viz .ptr.hidden { display: none; }
 
-  .ks-ptr-label {
-    position: absolute;
-    font-size: var(--fs-micro);
-    font-weight: 700;
-    transition: left 0.25s ease;
+  .ks-pivot-ptr {
+    background: var(--accent-soft);
+    color: var(--accent);
   }
-
-  .ks-pivot-label { color: var(--accent); }
-  .ks-l-label { color: var(--status-medium); }
-  .ks-r-label { color: var(--status-medium); }
 
   .ks-cell.visited .cell-val { opacity: var(--dim-hard); }
 

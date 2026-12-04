@@ -22,7 +22,10 @@ const { label } = Astro.props;
       const dialog = this.querySelector('.viz-dialog');
       const close = this.querySelector('.viz-close');
 
-      trigger?.addEventListener('click', () => (dialog as HTMLDialogElement)?.showModal());
+      trigger?.addEventListener('click', () => {
+        (dialog as HTMLDialogElement)?.showModal();
+        requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
+      });
       close?.addEventListener('click', () => (dialog as HTMLDialogElement)?.close());
 
       dialog?.addEventListener('click', (e) => {

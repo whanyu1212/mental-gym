@@ -10,119 +10,262 @@ const steps: TeachingStep[] = [
     phase: 'start',
     left: 0,
     right: 11,
+    settled: -1,
     leftMax: 0,
-    rightMax: 1,
+    rightMax: 0,
     water: 0,
-    exp: 'Two pointers start at each end. Track leftMax and rightMax — the tallest wall seen from each side so far. Water at any position is min(leftMax, rightMax) − height[i].',
-    reason: 'The water trapped at position i is bounded by the shorter of the two walls around it. We only need the running max from each side.',
-    invariant: 'leftMax = max(heights[0..left]), rightMax = max(heights[right..n-1])',
-    formula: 'water[i] = min(leftMax, rightMax) − height[i]',
+    waterArr: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'Initialize left=0, right=11, left_max=0, right_max=0, water=0. Each step settles the side with the smaller running maximum.',
+    reason: 'If left_max <= right_max, the right side already holds a wall >= left_max, so left_max caps water at left.',
+    invariant: 'left_max = max(height[0..left-1]); right_max = max(height[right+1..n-1]).',
+    formula: 'if left_max <= right_max: settle left else settle right',
     highlights: [
-      { target: 'cell:0', kind: 'write' },
-      { target: 'cell:11', kind: 'write' },
+      { target: 'cell:0', kind: 'focus' },
+      { target: 'cell:11', kind: 'focus' },
       { target: 'lmax-box', kind: 'focus' },
       { target: 'rmax-box', kind: 'focus' },
     ],
   },
   {
-    id: 'l0',
+    id: 's0',
     phase: 'advance',
     left: 1,
     right: 11,
+    settled: 0,
     leftMax: 0,
-    rightMax: 1,
+    rightMax: 0,
     water: 0,
-    exp: 'leftMax (0) < rightMax (1): process from the left. height[0]=0 → water += max(0,0)−0 = 0. Update leftMax = max(0,0) = 0. left moves to 1.',
-    reason: 'When leftMax < rightMax, the right wall is tall enough — any water at left is only limited by leftMax.',
-    invariant: 'leftMax = 0, rightMax = 1. Water so far = 0.',
-    formula: 'leftMax (0) < rightMax (1) → process left; water += 0',
+    waterArr: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (0) <= right_max (0): settle left=0 (height 0). left_max=max(0,0)=0, water += 0. Advance L=1.',
+    reason: 'Index 0 has no left wall above 0, so it traps 0 water.',
+    invariant: 'Index 0 is settled.',
+    formula: 'water[0] = 0 - 0 = 0 → L = 1',
     highlights: [
-      { target: 'cell:0', kind: 'compare' },
+      { target: 'cell:0', kind: 'confirmed' },
       { target: 'lmax-box', kind: 'compare' },
-      { target: 'water-box', kind: 'focus' },
     ],
   },
   {
-    id: 'l1',
+    id: 's1',
     phase: 'advance',
     left: 2,
     right: 11,
+    settled: 1,
     leftMax: 1,
-    rightMax: 1,
+    rightMax: 0,
     water: 0,
-    exp: 'leftMax (0) < rightMax (1): process left. height[1]=1 → water += max(0,1−1)=0. Update leftMax = 1. left=2.',
-    reason: 'height[1]=1 equals leftMax, so no water above it.',
-    invariant: 'leftMax = 1, rightMax = 1.',
-    formula: 'height[1]=1 ≥ leftMax → leftMax = 1; water += 0',
+    waterArr: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (0) <= right_max (0): settle left=1 (height 1). height[1] >= left_max → left_max becomes 1, water += 0. Advance L=2.',
+    reason: 'A new left peak traps no water regardless of what lies to the right.',
+    invariant: 'left_max = 1 now exceeds right_max = 0.',
+    formula: 'left_max = max(0, 1) = 1; water += 0 → L = 2',
     highlights: [
       { target: 'cell:1', kind: 'confirmed' },
       { target: 'lmax-box', kind: 'write' },
     ],
   },
   {
-    id: 'l2',
+    id: 's2',
+    phase: 'advance',
+    left: 2,
+    right: 10,
+    settled: 11,
+    leftMax: 1,
+    rightMax: 1,
+    water: 0,
+    waterArr: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (1) > right_max (0): settle right=11 (height 1). right_max becomes 1, water += 0. Move R=10.',
+    reason: 'right_max is smaller, so the right side is safe to finalize.',
+    invariant: 'left_max = 1, right_max = 1.',
+    formula: 'right_max = max(0, 1) = 1; water += 0 → R = 10',
+    highlights: [
+      { target: 'cell:11', kind: 'confirmed' },
+      { target: 'rmax-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 's3',
     phase: 'advance',
     left: 3,
-    right: 11,
+    right: 10,
+    settled: 2,
     leftMax: 1,
     rightMax: 1,
     water: 1,
-    exp: 'leftMax (1) = rightMax (1): process left. height[2]=0 → water += 1−0 = 1. leftMax stays 1. left=3.',
-    reason: 'height[2]=0 is below the leftMax wall of 1. The difference (1) is trapped water.',
-    invariant: 'Water accumulates when height[i] < leftMax (or rightMax).',
-    formula: 'water += leftMax − height[2] = 1 − 0 = 1',
+    waterArr: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (1) <= right_max (1): settle left=2 (height 0). Since right_max >= 1, water[2] = 1 - 0 = 1. Total water = 1. Advance L=3.',
+    reason: 'The right side guarantees a wall >= 1, so index 2 fills cleanly up to left_max=1.',
+    invariant: 'water[2] = 1 is final.',
+    formula: 'water += 1 - 0 = 1 → total = 1, L = 3',
     highlights: [
       { target: 'cell:2', kind: 'write' },
-      { target: 'lmax-box', kind: 'focus' },
       { target: 'water-box', kind: 'write' },
     ],
   },
   {
-    id: 'l3',
+    id: 's4',
     phase: 'advance',
     left: 4,
-    right: 11,
+    right: 10,
+    settled: 3,
     leftMax: 2,
     rightMax: 1,
     water: 1,
-    exp: 'leftMax (1) = rightMax (1): process left. height[3]=2 > leftMax → no water, update leftMax=2. left=4.',
-    reason: 'A new taller wall resets the leftMax ceiling.',
-    invariant: 'leftMax = 2 now dominates — future left cells are bounded by 2.',
-    formula: 'height[3]=2 > leftMax → leftMax = 2; water += 0',
+    waterArr: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (1) <= right_max (1): settle left=3 (height 2). New left peak! left_max becomes 2, water += 0. Advance L=4.',
+    reason: 'height[3]=2 raises the left boundary.',
+    invariant: 'left_max = 2 > right_max = 1.',
+    formula: 'left_max = max(1, 2) = 2; water += 0 → L = 4',
     highlights: [
       { target: 'cell:3', kind: 'confirmed' },
       { target: 'lmax-box', kind: 'write' },
     ],
   },
   {
-    id: 'r11',
+    id: 's5',
     phase: 'advance',
     left: 4,
-    right: 10,
+    right: 9,
+    settled: 10,
     leftMax: 2,
     rightMax: 2,
     water: 1,
-    exp: 'Now leftMax (2) > rightMax (1): process from the right. height[11]=1 → water += max(0,1−1)=0. Update rightMax = max(1,1) = 1. But then height[10]=2 → rightMax=2. right=10.',
-    reason: 'When leftMax exceeds rightMax, the left wall guarantees enough height — process from right side.',
-    invariant: 'rightMax = 2 after processing heights 11 and 10.',
-    formula: 'leftMax (2) > rightMax (1) → process right; rightMax = 2',
+    waterArr: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (2) > right_max (1): settle right=10 (height 2). right_max becomes 2, water += 0. Move R=9.',
+    reason: 'right_max is smaller, so settle right; height[10]=2 raises right_max to 2.',
+    invariant: 'Both sides now hold boundary walls of height 2.',
+    formula: 'right_max = max(1, 2) = 2; water += 0 → R = 9',
     highlights: [
-      { target: 'cell:11', kind: 'compare' },
       { target: 'cell:10', kind: 'confirmed' },
       { target: 'rmax-box', kind: 'write' },
     ],
   },
   {
-    id: 'done',
-    phase: 'found',
-    left: 4,
-    right: 10,
+    id: 's6',
+    phase: 'advance',
+    left: 5,
+    right: 9,
+    settled: 4,
     leftMax: 2,
     rightMax: 2,
+    water: 2,
+    waterArr: [0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (2) <= right_max (2): settle left=4 (height 1). water[4] = 2 - 1 = 1. Total water = 2. Advance L=5.',
+    reason: 'With right_max >= 2 already proven, left_max=2 fixes index 4.',
+    invariant: 'water[4] = 1 is final.',
+    formula: 'water += 2 - 1 = 1 → total = 2, L = 5',
+    highlights: [
+      { target: 'cell:4', kind: 'write' },
+      { target: 'water-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 's7',
+    phase: 'advance',
+    left: 6,
+    right: 9,
+    settled: 5,
+    leftMax: 2,
+    rightMax: 2,
+    water: 4,
+    waterArr: [0, 0, 1, 0, 1, 2, 0, 0, 0, 0, 0, 0],
+    exp: 'left_max (2) <= right_max (2): settle left=5 (height 0). water[5] = 2 - 0 = 2. Total water = 4. Advance L=6.',
+    reason: 'Deepest dip under left_max=2 adds 2 units.',
+    invariant: 'water[5] = 2 is final.',
+    formula: 'water += 2 - 0 = 2 → total = 4, L = 6',
+    highlights: [
+      { target: 'cell:5', kind: 'write' },
+      { target: 'water-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 's8',
+    phase: 'advance',
+    left: 7,
+    right: 9,
+    settled: 6,
+    leftMax: 2,
+    rightMax: 2,
+    water: 5,
+    waterArr: [0, 0, 1, 0, 1, 2, 1, 0, 0, 0, 0, 0],
+    exp: 'left_max (2) <= right_max (2): settle left=6 (height 1). water[6] = 2 - 1 = 1. Total water = 5. Advance L=7.',
+    reason: 'Again bounded by left_max=2 because right_max=2.',
+    invariant: 'water[6] = 1 is final.',
+    formula: 'water += 2 - 1 = 1 → total = 5, L = 7',
+    highlights: [
+      { target: 'cell:6', kind: 'write' },
+      { target: 'water-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 's9',
+    phase: 'advance',
+    left: 8,
+    right: 9,
+    settled: 7,
+    leftMax: 3,
+    rightMax: 2,
+    water: 5,
+    waterArr: [0, 0, 1, 0, 1, 2, 1, 0, 0, 0, 0, 0],
+    exp: 'left_max (2) <= right_max (2): settle left=7 (height 3). New peak! left_max becomes 3, water += 0. Advance L=8.',
+    reason: 'height[7]=3 becomes the new tallest wall on the left.',
+    invariant: 'left_max = 3 > right_max = 2.',
+    formula: 'left_max = max(2, 3) = 3; water += 0 → L = 8',
+    highlights: [
+      { target: 'cell:7', kind: 'confirmed' },
+      { target: 'lmax-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 's10',
+    phase: 'advance',
+    left: 8,
+    right: 8,
+    settled: 9,
+    leftMax: 3,
+    rightMax: 2,
     water: 6,
-    exp: 'After processing all positions, total trapped water = 6 units. One linear scan, O(n) time, O(1) space — no stack needed.',
-    reason: 'The key insight: leftMax and rightMax together give us the binding constraint at every position without needing to look ahead.',
-    invariant: 'Every position has been processed exactly once, contributing max(0, min(lmax,rmax)−height[i]) water.',
+    waterArr: [0, 0, 1, 0, 1, 2, 1, 0, 0, 1, 0, 0],
+    exp: 'left_max (3) > right_max (2): settle right=9 (height 1). water[9] = 2 - 1 = 1. Total water = 6. Move R=8 (L == R).',
+    reason: 'left_max=3 guarantees a tall wall on the left, so right_max=2 fixes index 9.',
+    invariant: 'water[9] = 1 is final; only index 8 remains.',
+    formula: 'water += 2 - 1 = 1 → total = 6, R = 8',
+    highlights: [
+      { target: 'cell:9', kind: 'write' },
+      { target: 'water-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 's11',
+    phase: 'advance',
+    left: 8,
+    right: 7,
+    settled: 8,
+    leftMax: 3,
+    rightMax: 2,
+    water: 6,
+    waterArr: [0, 0, 1, 0, 1, 2, 1, 0, 0, 1, 0, 0],
+    exp: 'L == R == 8, left_max (3) > right_max (2): settle right=8 (height 2). water += 2 - 2 = 0. Move R=7 → L > R, loop exits.',
+    reason: 'Using while left <= right settles the final meeting index cleanly.',
+    invariant: 'Every index 0..11 has been processed once.',
+    formula: 'water[8] = 2 - 2 = 0 → R = 7 (done)',
+    highlights: [
+      { target: 'cell:8', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'done',
+    phase: 'found',
+    left: -1,
+    right: -1,
+    settled: -1,
+    leftMax: 3,
+    rightMax: 2,
+    water: 6,
+    waterArr: [0, 0, 1, 0, 1, 2, 1, 0, 0, 1, 0, 0],
+    exp: 'Done! Total trapped water = 6 units. O(n) time, O(1) extra space.',
+    reason: 'Notice right_max finishes at 2 because index 7 (height 3) was already settled from the left.',
+    invariant: 'All 12 columns finalized.',
     formula: 'total water = 6 ✓',
     highlights: [
       { target: 'water-box', kind: 'confirmed' },
@@ -134,15 +277,15 @@ const steps: TeachingStep[] = [
 ---
 
 <tw-viz>
-  <AlgorithmPlayer title="Trapping Rain Water — heights=[0,1,0,2,1,0,1,3,2,1,2,1]" steps={steps}>
+  <AlgorithmPlayer title="Trapping Rain Water — height=[0,1,0,2,1,0,1,3,2,1,2,1]" steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="lmax-box">
-        <span class="stat-label">leftMax</span>
+        <span class="stat-label">left_max</span>
         <span class="stat-val tw-lmax">0</span>
       </div>
       <div class="stat-box" data-teach-target="rmax-box">
-        <span class="stat-label">rightMax</span>
-        <span class="stat-val tw-rmax">1</span>
+        <span class="stat-label">right_max</span>
+        <span class="stat-val tw-rmax">0</span>
       </div>
       <div class="stat-box" data-teach-target="water-box">
         <span class="stat-label">Water</span>
@@ -151,7 +294,7 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Heights</p>
+      <p class="anim-label">Heights &amp; Trapped Water</p>
       <div class="tw-bar-chart">
         {heights.map((h, i) => (
           <div class="tw-col" data-idx={i} data-teach-target={`cell:${i}`}>
@@ -161,9 +304,13 @@ const steps: TeachingStep[] = [
                 style={`bottom: ${h * 18 + 4}px`}
                 aria-hidden="true"
               ></div>
-              <div class="tw-bar" style={`height: ${h * 18 + 4}px`}>{h}</div>
+              <div class="tw-bar" style={`height: ${h * 18 + 4}px`}>{h > 0 ? h : ''}</div>
             </div>
             <span class="cell-idx">{i}</span>
+            <div class="pointers-row tw-ptr-row">
+              <span class="ptr ptr-l hidden" data-tw-ptr="left" data-idx={i}>L</span>
+              <span class="ptr ptr-r hidden" data-tw-ptr="right" data-idx={i}>R</span>
+            </div>
           </div>
         ))}
       </div>
@@ -174,34 +321,49 @@ const steps: TeachingStep[] = [
 <script>
   class TwViz extends HTMLElement {
     cols!: HTMLElement[];
+    ptrs!: HTMLElement[];
     lmaxEl!: HTMLElement | null;
     rmaxEl!: HTMLElement | null;
     waterEl!: HTMLElement | null;
     waterBox!: HTMLElement | null;
-    waterUnits!: any;
     connectedCallback() {
       this.cols = Array.from(this.querySelectorAll('.tw-col'));
+      this.ptrs = Array.from(this.querySelectorAll('[data-tw-ptr]'));
       this.lmaxEl = this.querySelector('.tw-lmax');
       this.rmaxEl = this.querySelector('.tw-rmax');
       this.waterEl = this.querySelector('.tw-water');
       this.waterBox = this.querySelector('[data-teach-target="water-box"]');
-      this.waterUnits = [0, 0, 1, 0, 1, 2, 1, 0, 0, 1, 0, 0];
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
+        const waterArr: number[] = step.waterArr ?? [];
 
         this.cols.forEach((col) => {
           const i = parseInt(col.dataset.idx ?? '0', 10);
           col.className = 'tw-col';
-          if (i === step.left || i === step.right) col.classList.add('active');
-          else if (i < step.left || i > step.right) col.classList.add('visited');
+          if (step.phase === 'found') {
+            col.classList.add('settled');
+          } else if (i === step.settled) {
+            col.classList.add('just-settled');
+          } else if (i === step.left || i === step.right) {
+            col.classList.add('active');
+          } else if (step.left >= 0 && step.right >= 0 && (i < step.left || i > step.right)) {
+            col.classList.add('visited');
+          }
 
-          const water = col.querySelector('.tw-water-overlay');
-          const units = step.phase === 'found' ? this.waterUnits[i] : 0;
+          const water = col.querySelector<HTMLElement>('.tw-water-overlay');
+          const units = waterArr[i] ?? 0;
           if (water) {
             water.style.height = `${units * 18}px`;
             water.classList.toggle('visible', units > 0);
           }
+        });
+
+        this.ptrs.forEach((el) => {
+          const which = el.dataset.twPtr;
+          const idx = Number(el.dataset.idx);
+          const at = which === 'left' ? step.left : step.right;
+          el.classList.toggle('hidden', at !== idx);
         });
 
         if (this.lmaxEl) this.lmaxEl.textContent = String(step.leftMax ?? 0);
@@ -220,15 +382,21 @@ const steps: TeachingStep[] = [
 <style>
   tw-viz { display: block; }
 
+  tw-viz .ptr.hidden { display: none; }
+
   .tw-bar-chart {
     display: flex;
     align-items: flex-end;
     gap: 3px;
     padding: 0.5rem 0;
-    min-height: 80px;
+    min-height: 92px;
+    max-width: 100%;
   }
 
   .tw-col {
+    flex: 1;
+    min-width: 0;
+    max-width: 28px;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -238,14 +406,15 @@ const steps: TeachingStep[] = [
 
   .tw-bar-stack {
     position: relative;
-    width: 22px;
-    height: 58px;
+    width: 100%;
+    height: 62px;
   }
 
   .tw-bar {
     position: absolute;
     bottom: 0;
-    width: 22px;
+    width: 100%;
+    box-sizing: border-box;
     background: var(--accent-dim);
     border: 1px solid var(--accent);
     border-radius: 3px 3px 0 0;
@@ -264,6 +433,7 @@ const steps: TeachingStep[] = [
     position: absolute;
     bottom: 0;
     width: 100%;
+    box-sizing: border-box;
     background: repeating-linear-gradient(
       135deg,
       rgb(var(--accent-rgb) / 42%) 0 4px,
@@ -283,12 +453,23 @@ const steps: TeachingStep[] = [
     color: var(--muted);
   }
 
+  .tw-ptr-row {
+    width: 100%;
+    min-height: 1.25rem;
+    flex-wrap: wrap;
+  }
+
   .tw-col.visited { opacity: var(--dim-soft); }
 
   .tw-col.active .tw-bar {
     background: var(--accent-veil);
     border-color: var(--accent);
     box-shadow: 0 0 6px rgb(var(--accent-rgb) / 30%);
+  }
+
+  .tw-col.just-settled .tw-bar {
+    border-color: var(--status-easy);
+    color: var(--status-easy);
   }
 
   .stat-box.success-box {

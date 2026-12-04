@@ -640,7 +640,7 @@ def majority_element_ii(nums: list[int]) -> list[int]:
   <WritePointerViz />
 </PatternVizModal>
 
-This pattern is covered in full depth in [Two Pointers — Read/Write Compaction](../two_pointers/#4-readwrite-compaction). The core idea is maintaining `write <= read` so you never overwrite an element you have not read yet:
+This pattern is covered in full depth in [Two Pointers — Read/Write Compaction](../two_pointers/#8-readwrite-compaction). The core idea is maintaining `write <= read` so you never overwrite an element you have not read yet:
 
 ```python
 def remove_element(nums: list[int], val: int) -> int:
