@@ -2,7 +2,7 @@
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../lib/teaching/types';
 
-const nums = [1, 3, -1, -3, 5, 3, 6, 7];
+const nums = [1, 3, 2, -1, 1, 5, 3];
 const k = 3;
 
 const steps: TeachingStep[] = [
@@ -13,11 +13,12 @@ const steps: TeachingStep[] = [
     res: [],
     window: [-1, -1],
     exp: 'We maintain a monotonic decreasing deque of indices so the front always points to the current window maximum.',
-    reason: 'Indices are more useful than values because they let us detect when an element falls out of the window.',
+    reason: 'Storing indices lets us detect when an older maximum expires at the left edge of the window.',
     invariant: [
-      'Deque values stay in decreasing order from front to back.',
-      'Deque front is always the maximum candidate for the current window.',
+      'Every index in the deque is inside the current window.',
+      'Deque values decrease from front to back; the front is the window max.',
     ],
+    formula: 'window_start = right - k + 1',
     action: 'derive',
     highlights: [
       { target: 'window-track', kind: 'compare' },
@@ -30,9 +31,10 @@ const steps: TeachingStep[] = [
     deque: [0],
     res: [],
     window: [0, 0],
-    exp: 'At i = 0, the deque is empty, so index 0 becomes the first candidate maximum.',
-    reason: 'With no previous candidates, index 0 is both the newest and the largest known value in the window.',
-    invariant: 'Deque still decreases from front to back because it has only one index.',
+    exp: 'i = 0, value 1: the deque is empty, so index 0 becomes our first candidate maximum.',
+    reason: 'With no previous candidates, index 0 is both the newest and largest value seen so far.',
+    invariant: 'Deque holds [0] (value 1) inside partial window [0..0].',
+    formula: 'deque = [0]',
     action: 'write',
     highlights: [
       { target: 'window', kind: 'compare' },
@@ -47,15 +49,15 @@ const steps: TeachingStep[] = [
     deque: [1],
     res: [],
     window: [0, 1],
-    exp: 'At i = 1, value 3 removes index 0 because 1 can never become a maximum again while 3 is in the window.',
-    reason: 'Any smaller value behind a newer larger value is permanently dominated.',
-    invariant: 'Deque remains decreasing, so the strongest maximum candidate stays at the front.',
+    exp: 'i = 1, value 3: 3 >= 1, so index 0 is popped from the back and replaced by index 1.',
+    reason: 'Any smaller or equal value behind a newer larger value can never win any current or future window.',
+    invariant: 'Back-popping keeps deque values strictly decreasing from front to back.',
+    formula: 'nums[0] = 1 <= 3  ->  pop(0), append(1)',
     action: 'discard',
     highlights: [
       { target: 'window', kind: 'compare' },
       { target: 'cell:1', kind: 'focus' },
       { target: 'cell:0', kind: 'discard' },
-      { target: 'pointer:i', kind: 'focus' },
       { target: 'deque-panel', kind: 'discard' },
     ],
   },
@@ -65,12 +67,10 @@ const steps: TeachingStep[] = [
     deque: [1, 2],
     res: [3],
     window: [0, 2],
-    exp: 'At i = 2, value -1 is smaller than the deque back, so we append it. The first full window now has maximum 3.',
-    reason: 'Smaller values can stay in the deque because they may become useful after larger values leave.',
-    invariant: [
-      'Deque values are decreasing.',
-      'Once the window size reaches k, nums[deque[0]] is the answer for that window.',
-    ],
+    exp: 'i = 2, value 2: 2 < 3, so index 2 stays behind index 1 as a backup. First full window [0..2] has max 3.',
+    reason: 'Smaller newer values stay because they outlast the current front maximum and may win later.',
+    invariant: 'Once right >= k - 1, nums[deque[0]] is the maximum for the current window.',
+    formula: '2 < 3  ->  append(2);  res.append(nums[1] = 3)',
     action: 'confirm',
     highlights: [
       { target: 'window', kind: 'confirmed' },
@@ -85,9 +85,10 @@ const steps: TeachingStep[] = [
     deque: [1, 2, 3],
     res: [3, 3],
     window: [1, 3],
-    exp: 'At i = 3, value -3 is appended. Index 1 stays at the front because it is still inside the shifted window and still the maximum.',
-    reason: 'We only remove from the front when an index falls left of the current window boundary.',
-    invariant: 'Front index is valid for the current window and remains the max candidate.',
+    exp: 'i = 3, value -1: index 1 is still inside [1..3], and -1 < 2 joins the back. Window [1..3] max is 3.',
+    reason: 'Index 1 has not expired yet (1 >= window_start = 1), so it keeps the front.',
+    invariant: 'Deque holds [1 (3), 2 (2), 3 (-1)] in decreasing value order.',
+    formula: '1 >= 1 (valid);  -1 < 2 -> append(3);  max = 3',
     action: 'expand',
     highlights: [
       { target: 'window', kind: 'compare' },
@@ -97,77 +98,81 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    id: 'pop-many',
+    id: 'expire-front-1',
     i: 4,
-    deque: [4],
-    res: [3, 3, 5],
+    deque: [2, 3],
+    res: [3, 3],
     window: [2, 4],
-    exp: 'At i = 4, value 5 removes every smaller tail candidate: -3, -1, and even the previous max 3. Index 4 takes over.',
-    reason: 'A newer larger value dominates all smaller values behind it and will outlast them in future windows.',
-    invariant: 'After all dominated indices are removed, the deque is decreasing again with the best candidate in front.',
+    exp: 'i = 4 enters window [2..4]: first check front expiry. deque[0] = 1 < 2, so popleft() removes expired 3 and promotes backup 2.',
+    reason: 'Even though 3 is the largest value in the deque, index 1 has slid out of [2..4] and cannot remain a candidate.',
+    invariant: 'Every remaining deque index satisfies index >= window_start = 2.',
+    formula: 'deque[0] = 1 < window_start (2)  ->  popleft()',
     action: 'discard',
+    callout: {
+      title: 'Why the deque stores indices, not values',
+      body: 'Value 3 is larger than every remaining value, yet index 1 < window_start (2). Comparing deque[0] < window_start lets popleft() evict it in O(1) and promotes backup index 2 (value 2).',
+      tone: 'info',
+    },
     highlights: [
       { target: 'window', kind: 'compare' },
-      { target: 'cell:4', kind: 'focus' },
       { target: 'cell:1', kind: 'discard' },
-      { target: 'cell:2', kind: 'discard' },
-      { target: 'cell:3', kind: 'discard' },
+      { target: 'cell:4', kind: 'focus' },
       { target: 'deque-panel', kind: 'discard' },
-      { target: 'result-panel', kind: 'confirmed' },
     ],
   },
   {
-    id: 'append-5',
-    i: 5,
-    deque: [4, 5],
-    res: [3, 3, 5, 5],
-    window: [3, 5],
-    exp: 'At i = 5, value 3 is smaller than the front max 5, so we append it as a backup candidate.',
-    reason: '3 cannot beat 5 right now, but it may matter once 5 slides out later.',
-    invariant: 'Deque remains decreasing and front index 4 still gives the current maximum.',
-    action: 'write',
+    id: 'dominate-and-win-2',
+    i: 4,
+    deque: [2, 4],
+    res: [3, 3, 2],
+    window: [2, 4],
+    exp: 'Still at i = 4 (value 1): back domination pops 3 (-1 <= 1), appends 4 (1). Backup index 2 (value 2) wins window [2..4].',
+    reason: 'Index 2 survived as an undominated backup while -1 was eliminated; now 2 is the maximum of [2, -1, 1].',
+    invariant: 'After expiry and back-popping, deque[0] = 2 gives the exact max of [2..4].',
+    formula: 'nums[3] = -1 <= 1 -> pop(3), append(4);  max = nums[2] = 2',
+    action: 'confirm',
     highlights: [
-      { target: 'window', kind: 'compare' },
-      { target: 'cell:5', kind: 'focus' },
+      { target: 'window', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'discard' },
+      { target: 'cell:4', kind: 'write' },
       { target: 'deque-panel', kind: 'write' },
       { target: 'result-panel', kind: 'confirmed' },
     ],
   },
   {
-    id: 'new-max-6',
-    i: 6,
-    deque: [6],
-    res: [3, 3, 5, 5, 6],
-    window: [4, 6],
-    exp: 'At i = 6, value 6 removes both trailing candidates 3 and 5. It becomes the new maximum for the current window.',
-    reason: 'Any smaller element behind 6 is dominated and can never be chosen while 6 remains in range.',
-    invariant: 'Deque front always points to the strongest remaining candidate maximum.',
+    id: 'pop-many-5',
+    i: 5,
+    deque: [5],
+    res: [3, 3, 2, 5],
+    window: [3, 5],
+    exp: 'i = 5, value 5 (window [3..5]): index 2 expires at the front (2 < 3), then 5 pops index 4 (1 <= 5) from the back. Max is 5.',
+    reason: 'Front expiry clears stale index 2; back domination clears weaker index 4.',
+    invariant: 'Only index 5 remains, and it is valid for [3..5].',
+    formula: 'popleft(2), pop(4), append(5);  max = 5',
     action: 'discard',
     highlights: [
-      { target: 'window', kind: 'compare' },
-      { target: 'cell:6', kind: 'focus' },
+      { target: 'window', kind: 'confirmed' },
+      { target: 'cell:5', kind: 'focus' },
+      { target: 'cell:2', kind: 'discard' },
       { target: 'cell:4', kind: 'discard' },
-      { target: 'cell:5', kind: 'discard' },
       { target: 'deque-panel', kind: 'discard' },
       { target: 'result-panel', kind: 'confirmed' },
     ],
   },
   {
     id: 'final-max',
-    i: 7,
-    deque: [7],
-    res: [3, 3, 5, 5, 6, 7],
-    window: [5, 7],
-    exp: 'At i = 7, value 7 removes 6 and becomes the final window maximum. The result list is complete: [3, 3, 5, 5, 6, 7].',
-    reason: 'The deque keeps only undominated candidates, so the front directly yields the answer at each full window.',
-    invariant: [
-      'Deque stays monotonic decreasing.',
-      'Each finished window contributes exactly one maximum from the deque front.',
-    ],
+    i: 6,
+    deque: [5, 6],
+    res: [3, 3, 2, 5, 5],
+    window: [4, 6],
+    exp: 'i = 6, value 3 (window [4..6]): index 5 is still in range (5 >= 4), and 3 < 5 appends behind it. Final result: [3, 3, 2, 5, 5].',
+    reason: 'Each index entered and left the deque at most once across the entire scan, giving O(n) total time.',
+    invariant: 'Deque stays monotonic decreasing; every full window recorded nums[deque[0]].',
+    formula: '3 < 5 -> append(6);  result = [3, 3, 2, 5, 5]',
     action: 'confirm',
     highlights: [
       { target: 'window', kind: 'confirmed' },
-      { target: 'cell:7', kind: 'focus' },
+      { target: 'cell:6', kind: 'focus' },
       { target: 'deque-panel', kind: 'confirmed' },
       { target: 'result-panel', kind: 'confirmed' },
     ],
@@ -175,8 +180,8 @@ const steps: TeachingStep[] = [
 ];
 ---
 
-<sliding-window-max-visuals>
-  <AlgorithmPlayer title={`nums = [1, 3, -1, -3, 5, 3, 6, 7], k = ${k}`} steps={steps}>
+<sliding-window-max-visuals data-nums={JSON.stringify(nums)}>
+  <AlgorithmPlayer title={`nums = [1, 3, 2, -1, 1, 5, 3], k = ${k}`} steps={steps}>
     <div class="anim-row swm-layout">
       <div class="swm-main">
         <p class="anim-label">Array & Sliding Window (k=3)</p>
@@ -220,22 +225,25 @@ const steps: TeachingStep[] = [
 </sliding-window-max-visuals>
 
 <script>
+  import type { TeachingStep } from '../lib/teaching/types';
+
   class SlidingWindowMaxVisuals extends HTMLElement {
     cells!: HTMLElement[];
     ptrs!: HTMLElement[];
     windowEl!: HTMLElement | null;
     dequeEl!: HTMLElement | null;
     resEl!: HTMLElement | null;
-    updateWindowHighlight!: any;
+    updateWindowHighlight!: () => void;
+    ro?: ResizeObserver;
     connectedCallback() {
+      const nums = JSON.parse(this.dataset.nums ?? "[]") as number[];
       this.cells = Array.from(this.querySelectorAll(".swm-cell"));
       this.ptrs = Array.from(this.querySelectorAll(".swm-ptr-col"));
       this.windowEl = this.querySelector(".swm-window");
       this.dequeEl = this.querySelector(".swm-deque");
       this.resEl = this.querySelector(".swm-res");
-      const nums = [1, 3, -1, -3, 5, 3, 6, 7];
 
-      let lastStep = null;
+      let lastStep: TeachingStep | null = null;
 
       this.updateWindowHighlight = () => {
         if (!lastStep || !this.windowEl || this.cells.length === 0) return;
@@ -265,6 +273,10 @@ const steps: TeachingStep[] = [
       const arrayRow = this.querySelector(".swm-chars");
       if (arrayRow) {
         arrayRow.addEventListener("scroll", this.updateWindowHighlight);
+        if (typeof ResizeObserver !== "undefined") {
+          this.ro = new ResizeObserver(() => this.updateWindowHighlight());
+          this.ro.observe(arrayRow);
+        }
       }
 
       this.addEventListener("step-change", (e) => {
@@ -285,8 +297,7 @@ const steps: TeachingStep[] = [
 
         this.ptrs.forEach((col, i) => {
           const ptr = col.querySelector(".ptr-up");
-          if (!ptr) return;
-          ptr.className = `ptr ptr-up ${i === step.i ? "" : "hidden"}`;
+          ptr?.classList.toggle("hidden", i !== step.i);
         });
 
         this.updateWindowHighlight();
@@ -297,7 +308,7 @@ const steps: TeachingStep[] = [
               "<span class='deque-empty'>Empty</span>";
           } else {
             this.dequeEl.innerHTML = step.deque
-              .map((idx, queuePos) => {
+              .map((idx: number, queuePos: number) => {
                 const val = nums[idx];
                 const isFront = queuePos === 0;
                 return `
@@ -318,7 +329,7 @@ const steps: TeachingStep[] = [
           } else {
             this.resEl.innerHTML = step.res
               .map(
-                (n) => `
+                (n: number) => `
                   <div class="array-col">
                     <div class="array-cell">
                       <span class="cell-val success-val" style="animation: pop-in 0.2s;">${n}</span>
@@ -330,6 +341,17 @@ const steps: TeachingStep[] = [
           }
         }
       });
+    }
+
+    disconnectedCallback() {
+      this.ro?.disconnect();
+      if (this.updateWindowHighlight) {
+        window.removeEventListener("resize", this.updateWindowHighlight);
+        const arrayRow = this.querySelector(".swm-chars");
+        if (arrayRow) {
+          arrayRow.removeEventListener("scroll", this.updateWindowHighlight);
+        }
+      }
     }
   }
 

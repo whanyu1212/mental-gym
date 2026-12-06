@@ -17,6 +17,9 @@ from subarrays_with_avg_geq_threshold import Solution as SubarraysWithAvg
         ("AAAA", 0, 4),
         ("ABCD", 0, 1),
         ("A", 1, 1),
+        ("ABBB", 0, 3),
+        ("ABAB", 0, 1),
+        ("BAAAB", 2, 5),
     ],
 )
 def test_character_replacement(s, k, expected):
