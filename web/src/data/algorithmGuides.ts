@@ -1475,7 +1475,7 @@ export const guides = {
 		dissection:
 			"Inside any window, the cheapest way to make all characters equal is to keep the most frequent one and replace the rest. That costs (window_length − max_frequency) replacements. While that cost stays within k the window is valid; when it exceeds k, slide the left edge in by one to restore the budget.",
 		intuition:
-			"The window only ever needs to grow to beat its record, so once max_f reflects a large window we never need to lower it — a stale max_f can only make the validity test stricter, never wrongly accept a window. That's why the code never decrements max_f when shrinking, and the answer stays correct.",
+			"The window only ever needs to grow to beat its record, so once max_f reflects a large window we never need to lower it — a stale max_f makes the validity check more permissive, yet still never inflates the max length because width only grows when a new character count exceeds max_f. That's why the code never decrements max_f when shrinking, and the answer stays correct.",
 		invariant:
 			"char_count holds the frequency of every character in the current window s[left..r], and res is the longest window for which (length − most-frequent-count) never exceeded k.",
 		bruteForce: {
@@ -1484,7 +1484,7 @@ export const guides = {
 			complexity: { time: "O(n²·26)", space: "O(26)", note: "O(n²) substrings, each re-counting up to 26 letters." },
 		},
 		constraintReasoning:
-			"n reaches ~10⁵, so the O(n²) substring scan is hopeless — the 'longest window under a budget' shape calls for a sliding window. The subtlety: a stale max-frequency is safe (it can only make the validity test stricter), which is what keeps the single pass correct without recomputing the max on every shrink.",
+			"n reaches ~10⁵, so the O(n²) substring scan is hopeless — the 'longest window under a budget' shape calls for a sliding window. The subtlety: a stale max-frequency is safe even though it underestimates replacement cost, because the window never shrinks below its best width and only beats that width when a genuine new frequency exceeds max_f.",
 		approachSteps: [
 			"Init char_count = {}, left = 0, max_f = 0, res = 0.",
 			"For each r: increment char_count[s[r]] and update max_f = max(max_f, char_count[s[r]]).",
@@ -1497,12 +1497,12 @@ export const guides = {
 			note: "Single pass; the frequency map holds at most 26 entries for uppercase letters.",
 		},
 		pitfalls: [
-			"Decrementing max_f when shrinking — unnecessary and slows it down; a stale max_f never inflates the answer.",
+			"Confusing the two valid variants: the Animation recomputes max_f with a while loop so every kept window is genuinely valid, whereas the saved Solution uses a single if with a stale max_f (safe only because we only return the maximum length).",
 			"Using an if instead of while for the shrink: since the window grows by one each step and shrinks by at most one, a single if suffices here — but understand why.",
 			"Forgetting that the replacement cost is (length − max_f), not (length − k).",
 		],
 		testCases: [
-			{ kind: "canonical", input: 's = "AABABBA", k = 1', expected: "4", note: "Window 'AABA'→'ABBA' reaches length 4 with one replacement." },
+			{ kind: "canonical", input: 's = "AABABBA", k = 1', expected: "4", note: "Windows 'AABA' and 'BABB' reach length 4 with one replacement." },
 			{ kind: "boundary", input: 's = "AAAA", k = 2', expected: "4", note: "Already all equal — zero replacements needed, whole string qualifies." },
 			{ kind: "trap", input: 's = "ABBB", k = 1', expected: "4", note: "Keep the three B's and replace the one A — cost 1 <= k, so the full length wins; do not stop early at the A." },
 		],

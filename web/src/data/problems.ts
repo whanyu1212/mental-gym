@@ -3573,8 +3573,8 @@ There may exists other ways to achieve this answer too.</pre>
             max_f = max(max_f, char_count[s[r]])
 
             if (r - left + 1) - max_f > k:
-                left += 1
                 char_count[s[left]] -= 1
+                left += 1
 
             res = max(res, r - left + 1)
 

@@ -1,7 +1,7 @@
 ---
 title: Sliding Window
 slug: sliding_window
-description: A problem-first guide to fixed and variable sliding windows, their state invariants, and the practice problems that build each one.
+description: A problem-first guide to fixed and variable sliding windows, state invariants, and study routes for NeetCode 150 core problems and NeetCode 250 extensions.
 category: Patterns
 order: 4
 status: stable
@@ -14,68 +14,91 @@ tags:
 
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import BuySellStockAnimation from '../../web/src/components/BuySellStockAnimation.astro';
-import ContainsDuplicate2Animation from '../../web/src/components/ContainsDuplicate2Animation.astro';
 import LongestSubstringAnimation from '../../web/src/components/LongestSubstringAnimation.astro';
 import CharacterReplacementAnimation from '../../web/src/components/CharacterReplacementAnimation.astro';
 import PermutationInStringAnimation from '../../web/src/components/PermutationInStringAnimation.astro';
 import SlidingWindowMaximumAnimation from '../../web/src/components/SlidingWindowMaximumAnimation.astro';
+import ContainsDuplicate2Animation from '../../web/src/components/ContainsDuplicate2Animation.astro';
+import SubarrayAvgThresholdAnimation from '../../web/src/components/SubarrayAvgThresholdAnimation.astro';
 
 # Sliding Window
 
-A sliding window maintains a **contiguous** range while it moves through an array or string. Rather than recomputing every possible range, it updates a small amount of state as one value enters from the right and, when necessary, one value leaves from the left.
+A sliding window maintains a **contiguous** range while it moves through an array or string. Rather than recomputing every possible range from scratch, it updates a small amount of state as one value enters from the right and, when necessary, one value leaves from the left.
 
 The important idea is not two variables named `left` and `right`. It is this contract:
 
-> The state describes exactly the current window, and moving `left` restores the rule that makes the window useful.
+> **The state describes exactly the current window, and moving `left` restores the rule that makes the window useful.**
 
-This note is a study path, not a catalogue. Learn the window's rule, solve its anchor problem, then change one constraint in the next problem.
+This note is split into two parts: **Part 1** is a complete study path for all **6 problems in the NeetCode 150 Sliding Window list**, and **Part 2** covers **fixed-window warmups and NeetCode 250 extensions** (nearby membership, rolling sums and the three fixed-window forms, shortest sum windows, and counting valid subarrays).
 
 ---
 
 ## How To Use This Note
 
-For each family:
-
-1. Read the recognition signal before seeing the code.
-2. Say what `left`, `right`, and the window state represent.
-3. Decide whether the window has fixed width or is allowed to grow.
-4. State the condition that makes a window valid.
-5. Predict when and why `left` must move.
-6. Solve the anchor problem, then make the single change in its follow-up.
+1. **Master Part 1 first** if you are working through NeetCode 150; start with the warmups in Part 2 (`Contains Duplicate II` and `Sub-arrays of Size K`) if fixed-width window mechanics are new.
+2. Read the **Signals** and **window invariant** before looking at the code.
+3. Open each interactive visualization and predict the next boundary move or eviction before stepping forward.
+4. State whether the window is fixed-width or variable-size, and whether the answer updates *after* repair or *inside* the shrink loop.
+5. Solve the **anchor problem** from scratch, then verify your understanding with **Check Yourself** before expanding the answers.
 
 If you get stuck, write the window invariant in one sentence. It usually tells you both what to store and when to shrink.
 
 ---
 
+## Table of Contents
+
+- [Pattern Map](#pattern-map)
+- [Suggested Study Route (NeetCode 150 Core)](#suggested-study-route-neetcode-150-core)
+- [The Window Contract](#the-window-contract)
+- [When Not To Use This](#when-not-to-use-this)
+- [Part 1: Core Patterns (NeetCode 150)](#part-1-core-patterns-neetcode-150)
+  - [1. Forward-Pair Scan (Best Time to Buy and Sell Stock)](#1-forward-pair-scan-best-time-to-buy-and-sell-stock)
+  - [2. Variable Unique Window (Longest Substring Without Repeating Characters)](#2-variable-unique-window-longest-substring-without-repeating-characters)
+  - [3. Budgeted Variable Window (Longest Repeating Character Replacement)](#3-budgeted-variable-window-longest-repeating-character-replacement)
+  - [4. Fixed-Size Frequency Window (Permutation in String)](#4-fixed-size-frequency-window-permutation-in-string)
+  - [5. Shrink-to-Qualify Window (Minimum Window Substring)](#5-shrink-to-qualify-window-minimum-window-substring)
+  - [6. Fixed-Size Extremes: Monotonic Deque (Sliding Window Maximum)](#6-fixed-size-extremes-monotonic-deque-sliding-window-maximum)
+- [Part 2: Beyond NeetCode 150 (Warmups & NeetCode 250 Extensions)](#part-2-beyond-neetcode-150-warmups--neetcode-250-extensions)
+  - [7. Fixed-Size Membership Window (Contains Duplicate II)](#7-fixed-size-membership-window-contains-duplicate-ii)
+  - [8. Fixed-Size Rolling Sum & Three Ways To Write It (Sub-arrays of Size K)](#8-fixed-size-rolling-sum--three-ways-to-write-it-sub-arrays-of-size-k)
+  - [9. Shrink-to-Qualify Sum Warmup & Counting Valid Subarrays](#9-shrink-to-qualify-sum-warmup--counting-valid-subarrays)
+- [Sliding Window vs. General Two Pointers](#sliding-window-vs-general-two-pointers)
+- [Debugging Checklist](#debugging-checklist)
+- [Complexity Reference](#complexity-reference)
+- [Final Recall](#final-recall)
+
+---
+
 ## Pattern Map
 
-Use the phrasing of the question to pick the right window family. The state is what makes each family different.
+Use the phrasing of the question to pick the right window family. The state—and the moment you record the answer—is what separates each family.
 
-| If the problem says... | Reach for... | State to maintain | Start with |
+| If the problem says... | Scope | Reach for... | State to maintain | Start with |
+|---|---|---|---|---|
+| Buy before sell; maximize later-minus-earlier value | NeetCode 150 | [Forward-pair scan](#1-forward-pair-scan-best-time-to-buy-and-sell-stock) | Best eligible earlier value | [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock) |
+| Longest valid substring / subarray with no repeats | NeetCode 150 | [Variable unique window](#2-variable-unique-window-longest-substring-without-repeating-characters) | Set or last-seen index map | [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters) |
+| Longest range after at most `k` edits or flips | NeetCode 150 | [Budgeted variable window](#3-budgeted-variable-window-longest-repeating-character-replacement) | Character counts and repair cost | [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement) |
+| Check every substring of exact length `k` | NeetCode 150 | [Fixed-size frequency window](#4-fixed-size-frequency-window-permutation-in-string) | Rolling frequency map of width `k` | [Permutation in String](../../algorithms/567-permutation-in-string) |
+| Shortest range that still covers a target | NeetCode 150 | [Shrink-to-qualify window](#5-shrink-to-qualify-window-minimum-window-substring) | Coverage counts (`have == need`) | [Minimum Window Substring](../../algorithms/76-minimum-window-substring) |
+| Max or min of every fixed-size window | NeetCode 150 | [Monotonic deque window](#6-fixed-size-extremes-monotonic-deque-sliding-window-maximum) | Monotonic deque of candidate indices | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) |
+| Nearby duplicate within index distance `k` | NeetCode 250 / Warmup | [Fixed-size membership window](#7-fixed-size-membership-window-contains-duplicate-ii) | Set of the prior `k` values | [Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) |
+| Sum or average in every block of size `k` | Warmup | [Fixed-size rolling sum](#8-fixed-size-rolling-sum--three-ways-to-write-it-sub-arrays-of-size-k) | Single running sum | [Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold) |
+| Shortest positive sum $\ge$ target, or count valid subarrays | NeetCode 250 / Warmup | [Sum warmup & counting](#9-shrink-to-qualify-sum-warmup--counting-valid-subarrays) | Running sum or product | [The Window Contract](#the-window-contract) |
+
+### Suggested Study Route (NeetCode 150 Core)
+
+This sequence starts with a single forward boundary, introduces variable grow/shrink invariants, moves to fixed-width frequency matching and shrink-to-qualify coverage, and finishes with monotonic candidate tracking.
+
+| Step | Problem | Difficulty | New idea to own |
 |---|---|---|---|
-| Buy before sell; maximize a later-minus-earlier value | Forward-pair scan | Best eligible earlier value | [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock) |
-| Nearby duplicate, or any predicate over the last `k` values | Fixed-size membership window | A set or map of the values still in range | [Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) |
-| Check every substring of exactly length `k` | Fixed-size summary window | Counts, sum, or another rolling summary | [Permutation in String](../../algorithms/567-permutation-in-string) |
-| Longest valid substring/subarray | Variable-size window | State that says whether the current range is valid | [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters) |
-| Shortest range that still satisfies a goal | Shrink-to-qualify window | The same validity state, but the answer is taken while shrinking | See [Shortest Windows Update Inside The Repair Loop](#shortest-windows-update-inside-the-repair-loop) |
-| Longest range after at most `k` changes, deletions, or replacements | Budgeted variable window | Cost needed to repair the current range | [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement) |
-| Maximum or minimum for every fixed-size window | Window plus candidate structure | A monotonic deque of undominated candidates | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) |
+| 1 | [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock) | Easy | Compress all useful past choices into the lowest earlier price |
+| 2 | [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters) | Medium | Grow right, shrink left until uniqueness is restored |
+| 3 | [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement) | Medium | Express validity as a repair budget (`length - max_freq <= k`) |
+| 4 | [Permutation in String](../../algorithms/567-permutation-in-string) | Medium | Slide a fixed-width frequency map of size `len(s1)` |
+| 5 | [Minimum Window Substring](../../algorithms/76-minimum-window-substring) | Hard | Record shortest answers *inside* the shrink loop using `have == need` |
+| 6 | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) | Hard | Maintain undominated candidates in a monotonic deque |
 
-### Suggested Study Route
-
-This sequence starts with a single forward scan, then adds exactly one kind of window state at a time.
-
-| Step | Problem | New idea to own |
-|---|---|---|
-| 1 | [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock) | Keep the best feasible left boundary while scanning right |
-| 2 | [Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) | A set that is exactly the last `k` values |
-| 3 | [Number of Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold) | A rolling sum of fixed width |
-| 4 | [Permutation in String](../../algorithms/567-permutation-in-string) | Slide a fixed-width frequency map |
-| 5 | [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters) | Grow, then shrink until the invariant is restored |
-| 6 | [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement) | Express validity as a repair budget |
-| 7 | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) | Keep only candidates that can still win |
-
-[Permutation in String](../../algorithms/567-permutation-in-string) and [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) are currently filed in the Stack section of the practice bank, but their core technique belongs in this sliding-window progression.
+**Need a gentler ramp or NeetCode 250 depth?** Start with the fixed-width warmups in Part 2—[Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) and [Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold)—before [Permutation in String](../../algorithms/567-permutation-in-string). Note also that [Permutation in String](../../algorithms/567-permutation-in-string) and [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) are currently filed under the Stack group in the practice bank, even though their core technique belongs here.
 
 ---
 
@@ -84,96 +107,100 @@ This sequence starts with a single forward scan, then adds exactly one kind of w
 For a window `items[left:right + 1]`:
 
 ```text
-left    first item still inside the current window
-right   most recently added item
+left    first index still inside the current window
+right   most recently added index
 state   summary of exactly the items from left through right
-answer  best valid window seen so far, when the task asks for one
+answer  best valid window (or count of valid windows) seen so far
 ```
 
-Most variable-window solutions follow this rhythm:
+### Three Variable-Window Answer Rhythms
+
+Every variable-size window updates state monotonically as `right` advances, but **when** you record the answer depends on the question:
+
+| Goal | Loop structure | When to update `answer` |
+|---|---|---|
+| **Longest valid range** (downward-closed) | `add(right)` $\to$ `while invalid: remove(left); left += 1` $\to$ `best = max(best, right - left + 1)` | **After** the `while` loop repairs validity |
+| **Shortest qualifying range** (upward-closed) | `add(right)` $\to$ `while valid: best = min(best, right - left + 1); remove(left); left += 1` | **Inside** the `while` loop while the range still qualifies |
+| **Count valid ranges** (downward-closed) | `add(right)` $\to$ `while invalid: remove(left); left += 1` $\to$ `count += right - left + 1` | **After** repair: every start in `[left..right]` ending at `right` is valid |
 
 ```python
+# 1. Longest (or Count) — repair first, record after
 left = 0
 state = empty_state()
-
 for right, value in enumerate(items):
     add(state, value)
-
     while window_is_invalid(state, left, right):
         remove(state, items[left])
         left += 1
+    best = max(best, right - left + 1)        # or: count += right - left + 1
 
-    update_answer(left, right)
-```
-
-The order matters:
-
-1. Add the new right value to state.
-2. Shrink until the window is valid again.
-3. Only then use the window as a candidate answer.
-
-For a fixed-size window, the rule is different: shrink whenever the width grows beyond the required size, then inspect only windows with exactly that size.
-
-### Shortest Windows Update Inside The Repair Loop
-
-The skeleton above is the **longest**-window rhythm: grow, repair until the range is valid, then take the current width as a candidate. Shortest-window prompts invert only the moment you record the answer.
-
-```python
+# 2. Shortest — record inside the shrink loop while still qualifying
 left = 0
 state = empty_state()
-best = inf
-
+best = float("inf")
 for right, value in enumerate(items):
     add(state, value)
-
     while window_meets_goal(state, left, right):
         best = min(best, right - left + 1)
         remove(state, items[left])
         left += 1
 ```
 
-The window is useful *while it still qualifies*. Each shrink asks whether a tighter range can still meet the goal. Recording after the `while` would measure a window that has already been trimmed *past* the last valid left edge.
+Why does shortest-window update *inside* the `while`? Because the loop stops only *after* `left` steps one past the tightest valid boundary—updating after the `while` would measure a range that no longer qualifies.
 
-Minimum Size Subarray Sum is the usual first example: all values are positive, so adding on the right can only help the sum and removing on the left can only hurt it. That monotonicity is what makes the inner `while` safe.
+**Why `set`-based windows shrink *before* adding:** Unlike a frequency map or running sum, a `set` cannot store two copies of the same value. In [Longest Substring Without Repeating Characters](#2-variable-unique-window-longest-substring-without-repeating-characters) and [Contains Duplicate II](#7-fixed-size-membership-window-contains-duplicate-ii), inserting the incoming value first would collapse the duplicate into one entry and lose track of what is still in the window. Evicting or shrinking *before* `seen.add(value)` preserves the exact window-membership invariant.
 
-### When Not To Use This
+For a **fixed-size** window of width `k`, the repair rule is simpler: evict once (`if`, not `while`) whenever the width exceeds `k`, then inspect the window only once it has reached width `k`.
 
-A **variable-size** sliding window whose boundary movement depends on validity needs a contiguous range whose validity is **monotonic** in the endpoints, but the direction depends on the prompt. Fixed-size windows are different: the required width determines each eviction, so their values may be negative without breaking the add/evict technique.
+---
 
-- **Longest-window constraints are downward-closed.** If a window is valid, every subwindow is valid; equivalently, once a window is invalid, every larger range containing it is also invalid. Shrinking repairs the constraint.
-- **Shortest-window goals are upward-closed.** If a window meets the goal, every larger range containing it also meets the goal; a smaller window may stop qualifying. Expanding can turn a miss into a match, and shrinking searches for the tightest match.
+## When Not To Use This
+
+A **variable-size** sliding window whose boundary movement depends on validity needs a contiguous range whose validity is **monotonic** in the endpoints:
+
+- **Longest / count constraints are downward-closed:** If a window is valid, every subwindow inside it is also valid; once a window turns invalid, every larger range containing it is invalid too, so shrinking `left` can restore validity.
+- **Shortest goals are upward-closed:** If a window meets the goal, every larger range containing it also meets the goal, so shrinking `left` tests whether a tighter range still qualifies.
+
+Fixed-size windows do not need value monotonicity at all—the required width `k` determines every eviction, so negative values do not break fixed-width sums or deques.
 
 Do **not** force a variable grow/shrink window when:
 
-| Signal | Why the window fails | Reach for |
+| Signal | Why the variable window fails | Reach for |
 |---|---|---|
-| A sum-threshold input can contain negative values | Expanding can decrease the sum and shrinking can increase it, so a threshold cannot safely decide which boundary to move. Zero is safe for the usual non-negative sum windows. | Prefix sums plus a monotonic deque (shortest range reaching a threshold), a [prefix-sum frequency map](../prefix_sum_pattern/) (count/exact-target ranges), or [Kadane](../kadane_algorithm/) (best contiguous sum) |
-| A product input violates the positivity assumptions used by the variable-window proof | Zero, negative values, or factors below one can change how multiplication responds to expansion and shrinking; derive the product-specific invariant before using a window. | A product-specific prefix/transform approach, or another method justified by the input constraints |
-| The prompt asks for a subsequence, not a substring / subarray | The answer is allowed to skip elements | Hashing, DP, or two pointers on a transformed input |
-| You must count *every* valid range, not the best one, and validity is not a simple prefix of the current window | A best-so-far scalar throws the extras away | Either a window that counts `right - left + 1` starts after each repair, or a prefix-sum frequency map |
-| The useful left partner is not “the current range,” only “the best earlier value” | There is no range invariant to restore | The forward-pair scan in [section 1](#1-forward-pair-scan-best-time-to-buy-and-sell-stock), or Kadane on daily differences |
+| Sum-threshold input can contain **negative values** | Expanding can decrease the sum and shrinking can increase it, so a threshold cannot safely decide when to move `left` (zero is safe for non-negative windows) | Prefix sums + monotonic deque (shortest range $\ge$ target), [Prefix Sum + Hash Map](../prefix_sum_pattern/) (count / exact target), or [Kadane's Algorithm](../kadane_algorithm/) (best sum) |
+| Product input has **zero, negative values, or factors $< 1$** | Sign flips or zero products break monotonic growth/shrink assumptions unless handled explicitly | Derive the exact non-negative factor proof (`nums[i] >= 1`), or use prefix/DP |
+| Prompt asks for a **subsequence**, not a substring / subarray | Answers may skip elements, so contiguous window state does not apply | Hashing, DP, or [Two Pointers](../two_pointers/) on sorted input |
+| Exact target count (`sum == k` or `distinct == k`) without monotonicity | Shrinking past a match can cross invalid states or miss overlapping prefixes | [Prefix Sum + Hash Map](../prefix_sum_pattern/), or `atMost(k) - atMost(k - 1)` when `<= k` *is* downward-closed |
+| Only the best single earlier partner matters | There is no contiguous range invariant to maintain | [Forward-pair scan](#1-forward-pair-scan-best-time-to-buy-and-sell-stock), or Kadane on daily differences |
 
 If you cannot name the property that makes the next `left += 1` safe, stop and write the invariant before coding.
 
 ---
 
-## 1. Forward-Pair Scan: Best Time To Buy And Sell Stock
+## Part 1: Core Patterns (NeetCode 150)
 
-### Recognize It
+### 1. Forward-Pair Scan (Best Time to Buy and Sell Stock)
 
-This is a useful entry point because it shares the forward-moving boundaries of sliding window, but it does not maintain a conventional range property. The question asks:
-
-- Choose an earlier buy and a later sell.
-- Maximize `sell - buy`.
-- Use one transaction only.
-
-The useful state is the best eligible **past** partner for the current day: the lowest price seen so far.
+> **Signals:** "buy before sell", "one transaction", maximize `sell - buy` over a single forward pass | **Complexity:** $O(n)$ time, $O(1)$ extra space
 
 <PatternVizModal label="Best Time to Buy and Sell Stock">
   <BuySellStockAnimation />
 </PatternVizModal>
 
-### Anchor Problem: Best Time To Buy And Sell Stock
+This is the gateway to sliding windows: you still move boundaries forward in one pass without looking back, but instead of maintaining a multi-element range, you compress all eligible earlier days into one scalar—the lowest price seen so far.
+
+**Worked trace (`prices = [7, 1, 5, 3, 6, 4]`):**
+
+```text
+price=7 -> lowest=7, profit if sold today = 7-7 = 0, best=0
+price=1 -> lowest=1, profit if sold today = 1-1 = 0, best=0
+price=5 -> lowest=1, profit if sold today = 5-1 = 4, best=4
+price=3 -> lowest=1, profit if sold today = 3-1 = 2, best=4
+price=6 -> lowest=1, profit if sold today = 6-1 = 5, best=5  (buy 1, sell 6)
+price=4 -> lowest=1, profit if sold today = 4-1 = 3, best=5
+```
+
+#### Anchor Problem: [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock)
 
 ```python
 def max_profit(prices: list[int]) -> int:
@@ -187,92 +214,228 @@ def max_profit(prices: list[int]) -> int:
     return best_profit
 ```
 
-### The Invariant
-
-After processing each price:
+#### The Invariant
 
 ```text
-lowest_price is the smallest price seen on this day or any earlier day.
-best_profit is the best legal buy-then-sell profit seen so far.
+lowest_price  smallest price seen on the current day or any earlier day
+best_profit   largest legal buy-then-sell profit seen so far (>= 0)
 ```
 
-Every day is considered as a possible sell day exactly once. The only buy price worth pairing with it is the cheapest earlier price. Any more expensive earlier buy produces less profit and can be discarded forever.
+Every day is evaluated as a candidate sell day exactly once. Any earlier buy price higher than `lowest_price` yields strictly less profit on today's sell and every future sell, so it can be discarded forever.
 
-### Why This Is Related, But Not A Standard Window
+**Contrast — Unlimited Transactions:** If you can buy and sell multiple times, you no longer track one global `lowest_price`—you collect every positive daily uptick instead. See [Greedy Daily Profit](../arrays_and_hashing/#11-greedy-daily-profit) for *Best Time to Buy and Sell Stock II* (LC 122).
 
-The code can be written with two pointers, but the key idea is a running minimum, not "make a range valid." Treat it as preparation for the broader pattern: compress all useful information from the left side into a small state instead of rescanning it.
+#### Check Yourself
 
-### Check Yourself
+1. Why must `lowest_price` come only from the current day or earlier days?
+2. Why does a lower buy price make every earlier, higher buy price irrelevant forever?
+3. Why must `best_profit` start at `0` rather than negative infinity?
 
-- Why must the minimum price come from the current day or an earlier day?
-- Why does a lower buy price make every earlier, higher buy price irrelevant?
-- Why must the answer begin at `0`, not negative infinity?
+<details>
+<summary>Show answers</summary>
+
+1. You cannot buy after you sell. Updating `lowest_price` with `price` before subtracting ensures `price - lowest_price` pairs today's sell only with today (`0` profit) or an earlier day.
+2. For every future sell day `p`, `p - new_low > p - old_low` whenever `new_low < old_low`, and `new_low` is eligible for all future days too.
+3. On a strictly decreasing price list such as `[7, 6, 4, 3, 1]`, no profitable transaction exists, so the problem asks you to do nothing and return `0`.
+
+</details>
 
 ---
 
-## 2. Fixed-Size Windows
+### 2. Variable Unique Window (Longest Substring Without Repeating Characters)
 
-### Recognize It
+> **Signals:** "longest substring without repeating characters", "all distinct", "no duplicates", downward-closed validity | **Complexity:** $O(n)$ time, $O(\min(n, \Sigma))$ extra space
 
-Use a fixed-size window when every candidate range must have the same width:
-
-- "nearby / within `k` positions"
-- "contains a permutation/anagram"
-- "every substring of length `k`"
-- "average, sum, or count in every block of `k` values"
-
-The window does not choose its own width. It advances exactly one step at a time after it reaches the required size. The state is what changes from problem to problem: a membership set, a rolling sum, or a frequency map.
-
-### First Anchor: Contains Duplicate II
-
-[Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) asks whether any value repeats inside an index distance of `k`. The window is the last `k + 1` values. Membership in that window *is* the distance constraint, so a hit is a valid nearby pair.
-
-<PatternVizModal label="Fixed-Size Membership Window">
-  <ContainsDuplicate2Animation />
+<PatternVizModal label="Variable-Size Unique Window">
+  <LongestSubstringAnimation />
 </PatternVizModal>
 
-```python
-def contains_nearby_duplicate(nums: list[int], k: int) -> bool:
-    window = set()
-    left = 0
+The right edge expands to lengthen the candidate; the left edge advances only until the duplicate blocking the incoming character is gone.
 
-    for right, value in enumerate(nums):
-        if right - left > k:
-            window.remove(nums[left])
-            left += 1
-
-        if value in window:
-            return True
-
-        window.add(value)
-
-    return False
-```
-
-### The Invariant
-
-Just before testing index `right`:
+**Worked trace (`s = "abba"`):**
 
 ```text
-window holds exactly the values at indices max(0, right - k) .. right - 1.
-If value is already in the set, a pair at distance <= k exists.
+R=0 ('a'): window "a"   L=0, seen={'a'}        best=1
+R=1 ('b'): window "ab"  L=0, seen={'a','b'}    best=2
+R=2 ('b'): 'b' in seen -> evict 'a' (L=1), evict 'b' (L=2), add 'b'
+           window "b"   L=2, seen={'b'}        best=2
+R=3 ('a'): 'a' not in seen -> window "ba" L=2  best=2
 ```
 
-Remove `nums[left]` **before** incrementing `left`. Advance first and you evict the wrong element; the truly stale value stays in the set and later reports a duplicate that is farther than `k`.
+Notice the `"abba"` trap: when the second `'b'` arrives at `R = 2`, you do **not** reset `seen` completely if earlier progress matters, nor do you stop after one `if`. You shrink just past the conflicting `'b'`, leaving `'b'` at index 2—and later at `R = 3`, `'a'` is valid because the old `'a'` at index 0 was already evicted.
 
-`k = 0` is always false: distinct indices cannot satisfy `abs(i - j) <= 0`.
+#### Anchor Problem: [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters)
 
-### Change One Rule
+```python
+def length_of_longest_substring(s: str) -> int:
+    seen = set()
+    left = 0
+    best = 0
 
-If the question asks for a rolling **sum** of every block of `k` values instead of membership, keep the same skeleton and replace the set with a running total. That is [Number of Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold), worked in [Three Ways To Write The Same Fixed Window](#three-ways-to-write-the-same-fixed-window) below.
+    for right, char in enumerate(s):
+        while char in seen:
+            seen.remove(s[left])
+            left += 1
 
-### Next Anchor: Permutation In String
+        seen.add(char)
+        best = max(best, right - left + 1)
 
-[Permutation in String](../../algorithms/567-permutation-in-string) asks whether `s2` contains a contiguous permutation of `s1`. A permutation has the same character frequencies, so only windows of length `len(s1)` can qualify.
+    return best
+```
+
+#### Why the Inner `while` Is Still $O(n)$
+
+Each character is added to `seen` once when `right` visits it. `left` never moves backward, so each character is removed from `seen` at most once across the entire scan. Total set operations are at most $2n = O(n)$.
+
+#### Change One Rule: Jump Instead of Stepping
+
+Instead of popping one character at a time, store `last_seen[char] = index` and jump `left` directly past the previous occurrence:
+
+```python
+last_seen = {}
+left = 0
+best = 0
+
+for right, char in enumerate(s):
+    if char in last_seen:
+        left = max(left, last_seen[char] + 1)
+    last_seen[char] = right
+    best = max(best, right - left + 1)
+```
+
+Look back at `s = "abba"` at `R = 3 ('a')`: `last_seen['a']` is still `0` (left over from before `L` moved to `2`), so `last_seen['a'] + 1 = 1 < left = 2`. Writing `max(left, last_seen['a'] + 1)` prevents `left` from jumping backward into a window that already contains duplicate `'b'`s.
+
+#### Check Yourself
+
+1. In the `set` version, why must `while char in seen:` use `while` rather than a single `if`?
+2. Why does `while char in seen:` run *before* `seen.add(char)` instead of after?
+3. On `"abba"`, what goes wrong in the jump version if you write `left = last_seen[char] + 1` without `max`?
+
+<details>
+<summary>Show answers</summary>
+
+1. The duplicate of `char` might sit in the middle of the window (for example `"abc" + "b"`). You must evict `'a'` first, then `'b'`, which takes multiple `left += 1` steps.
+2. A `set` holds unique keys only. Adding `char` while a duplicate is still inside would leave `{char}` unchanged and hide which character needs to be evicted, breaking the loop condition.
+3. At `R = 3` (`'a'`), `last_seen['a'] + 1` is `1`, pulling `left` backward from `2` to `1`. The window `s[1:4]` = `"bba"` then contains two `'b'`s and inflates the answer to `3`.
+
+</details>
+
+---
+
+### 3. Budgeted Variable Window (Longest Repeating Character Replacement)
+
+> **Signals:** "at most `k` replacements / flips / deletions", "longest substring achievable after limited edits" | **Complexity:** $O(n)$ time, $O(\Sigma)$ extra space
+
+<PatternVizModal label="Budgeted Character Window">
+  <CharacterReplacementAnimation />
+</PatternVizModal>
+
+Here, invalid characters are allowed inside the window *up to a budget*. To turn any window into a single repeated letter as cheaply as possible, keep its most frequent letter and replace every other letter:
+
+```text
+replacements needed = window length - max frequency in window
+```
+
+**Worked trace (`s = "AABABBA", k = 1`):**
+
+```text
+R=0..3: "AABA"   len=4, counts={A:3, B:1}, cost = 4 - 3 = 1 <= 1  -> best=4
+R=4:    "AABAB"  len=5, counts={A:3, B:2}, cost = 5 - 3 = 2 > 1   -> shrink!
+  evict s[0]='A' -> L=1 "ABAB", counts={A:2, B:2}, cost = 4 - 2 = 2 > 1 (still invalid!)
+  evict s[1]='A' -> L=2 "BAB",  counts={A:1, B:2}, cost = 3 - 2 = 1 <= 1
+R=5:    "BABB"   len=4, counts={A:1, B:3}, cost = 4 - 3 = 1 <= 1  -> best=4
+R=6:    "BABBA"  len=5, cost = 2 > 1 -> shrink to L=4 "BBA" (cost 1) -> best=4
+```
+
+#### Anchor Problem: [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement)
+
+```python
+def character_replacement(s: str, k: int) -> int:
+    counts = {}
+    left = 0
+    best = 0
+
+    for right, char in enumerate(s):
+        counts[char] = counts.get(char, 0) + 1
+
+        while (right - left + 1) - max(counts.values()) > k:
+            leaving = s[left]
+            counts[leaving] -= 1
+            left += 1
+
+        best = max(best, right - left + 1)
+
+    return best
+```
+
+Because `s` uses only 26 uppercase English letters, `max(counts.values())` scans at most 26 entries per step ($O(26 \cdot n) = O(n)$), and the window invariant stays completely exact: after the `while`, the range `s[left:right + 1]` is always genuinely valid.
+
+#### Why the Non-Shrinking `if` + Stale `max_f` Optimization Works (And When It Doesn't)
+
+The saved LC 424 Python solution (`character_replacement.py`) keeps a non-decreasing `max_f` and replaces `while` with a single `if`:
+
+```python
+max_f = max(max_f, counts[char])
+if (right - left + 1) - max_f > k:
+    counts[s[left]] -= 1
+    left += 1
+```
+
+Why doesn't a stale `max_f` inflate `best`? Once `best` reaches `4`, we only care about beating `4`—a window of width `5` can only be valid if some character actually reaches count $\ge 5 - k$. Watch `s = "AAABCD", k = 1`:
+
+```text
+R=0..3: "AAAB"   max_f=3, len=4, cost=4-3=1 <= 1  -> best=4  (genuinely valid!)
+R=4:    "AAABC"  max_f=3, len=5, cost=5-3=2 > 1   -> if shrinks once to "AABC" (len=4)
+R=5:    "AABCD"  max_f=3 (stale; true max is 2), len=5, cost=5-3=2 > 1 -> shrinks to "ABCD" (len=4)
+```
+
+Notice `"ABCD"` is invalid (cost $4 - 1 = 3 > 1$), yet `best` stays `4`—which was already achieved by `"AAAB"`. The window width never shrinks below `best`, and `best` can only grow to `5` when `max_f` itself climbs to a brand-new real high (meaning a valid width-`5` window really exists).
+
+**When NOT to use this shortcut:** Never replace `while` with `if` when later logic needs `s[left:right + 1]` to be genuinely valid—for example, if you must **return the substring itself**, **count all valid substrings**, or find the **shortest** valid range. Default to `while` unless you only return the maximum length.
+
+#### Change One Rule: Binary Flips (*Max Consecutive Ones III*)
+
+If the array contains only `0`s and `1`s and you may flip at most `k` zeros (*Max Consecutive Ones III*, LC 1004), you don't need a 26-letter frequency map or `max(counts.values())`—you already know `1` is the only character worth keeping, so `zeros_in_window > k` is the entire shrink condition.
+
+#### Check Yourself
+
+1. Why is the number of replacements needed equal to `window_length - max_freq`?
+2. What goes wrong if you write `left += 1` *before* `counts[s[left]] -= 1`?
+3. Why is the `if` + stale `max_f` optimization unsafe if the prompt asks you to count *all* valid substrings rather than return the maximum length?
+
+<details>
+<summary>Show answers</summary>
+
+1. Keeping the single most frequent character preserves as many characters as possible, so replacing every other character in the window uses the minimum possible edits.
+2. You decrement the character that just became the new `left` instead of the character that actually left the window, leaving a stale count in `counts` and losing the count of a character still inside.
+3. With `if`, `s[left:right + 1]` can remain temporarily invalid (like `"ABCD"` in the trace above). Adding `right - left + 1` on an invalid window counts invalid substrings.
+
+</details>
+
+---
+
+### 4. Fixed-Size Frequency Window (Permutation in String)
+
+> **Signals:** "contains a permutation / anagram", "every substring of length `len(s1)`", exact multiset match | **Complexity:** $O(n)$ time for bounded alphabet, $O(\Sigma)$ space
 
 <PatternVizModal label="Fixed-Size Frequency Window">
   <PermutationInStringAnimation />
 </PatternVizModal>
+
+A permutation of `pattern` must have the exact same length and character counts as `pattern`. That fixes the window width at `k = len(pattern)` and turns the problem into sliding a rolling frequency map across `text`.
+
+**Worked trace (`pattern = "ab", text = "eidbaooo"`):**
+
+```text
+needed = {'a': 1, 'b': 1}, k = 2
+R=0 ('e'): window={'e':1}           width 1 < 2
+R=1 ('i'): window={'e':1, 'i':1}    width 2 == 2 -> != needed
+R=2 ('d'): add 'd', evict 'e' (L=1) window={'i':1, 'd':1} != needed
+R=3 ('b'): add 'b', evict 'i' (L=2) window={'d':1, 'b':1} != needed
+R=4 ('a'): add 'a', evict 'd' (L=3) window={'b':1, 'a':1} == needed -> True!
+```
+
+#### Anchor Problem: [Permutation in String](../../algorithms/567-permutation-in-string)
 
 ```python
 def check_inclusion(pattern: str, text: str) -> bool:
@@ -302,35 +465,288 @@ def check_inclusion(pattern: str, text: str) -> bool:
     return False
 ```
 
-### The Invariant
-
-After the optional shrink step:
+#### The Invariant and Two Key Details
 
 ```text
-text[left:right + 1] has width at most len(pattern).
-window stores exactly that range's character frequencies.
-When the width equals len(pattern), it is one complete permutation candidate.
+After the optional fixed-width eviction:
+- text[left:right + 1] has width at most len(pattern).
+- window holds the exact non-zero character counts of text[left:right + 1].
 ```
 
-Deleting a key whose count becomes zero matters. `{ "a": 1 }` and `{ "a": 1, "b": 0 }` describe the same characters but are not equal dictionaries.
+1. **Delete zero-count keys:** In Python, `{'a': 1}` and `{'a': 1, 'b': 0}` have the same positive letters but are **not** equal dictionaries (`window == needed` evaluates to `False`).
+2. **Bounded vs. unbounded alphabets:** With lowercase English letters (`<= 26` keys), `window == needed` is $O(26) = O(1)$ per slide, giving $O(n)$ total time. On an arbitrary Unicode alphabet where `len(needed)` can grow with `n`, track a `matches` counter (how many keys currently have `window[c] == needed[c]`) or `have == need` as in [Minimum Window Substring](#5-shrink-to-qualify-window-minimum-window-substring) below for strict $O(1)$ per slide.
 
-### Why This Is O(n)
+#### Change One Rule: Collect All Matches (*Find All Anagrams in a String*)
 
-Each slide performs constant rolling work: add one character and, once full, remove one character. It never recounts an entire substring. With the lowercase-English alphabet in this problem, map comparison is bounded by 26 keys, so it is constant per window.
+If the prompt asks for **every** starting index of an anagram (*Find All Anagrams in a String*, LC 438) instead of a boolean, keep the exact same loop and append `left` instead of returning `True` on a match.
 
-### Change One Rule
+#### Check Yourself
 
-If the question asks for **all** matching positions rather than a boolean, append `left` when the maps match instead of returning. The fixed-width invariant stays unchanged.
+1. Why can no substring shorter or longer than `len(pattern)` be a permutation?
+2. Why does forgetting `del window[leaving]` when `window[leaving] == 0` cause false negatives?
+3. What changes if you need all matching start indices instead of `True`/`False`?
 
-Comparing whole maps is fine while the alphabet is a small constant. For a true O(1) check per slide, keep a `matches` counter: how many distinct characters currently have the exact needed frequency. Adding or removing a character then updates `matches` in constant time, and the window is an anagram exactly when `matches == len(needed)`.
+<details>
+<summary>Show answers</summary>
 
-### Three Ways To Write The Same Fixed Window
+1. A permutation uses every character of `pattern` with the exact same multiplicity, so its length must equal `len(pattern)`.
+2. Leftover keys with count `0` stay in `window`, so `window == needed` compares different key sets and returns `False` even when every positive count matches.
+3. Replace `return True` with `result.append(left)` and return `result` after the loop ends.
 
-A fixed-size window is the one case where `left` is *predictable*: it is always exactly `max(0, right - k + 1)`. The clamp matters — during the first `k - 1` steps the window is still filling up and `left` stays at `0`, which is where the warm-up guards in the code below come from. Once the window is full, the `max` never binds again and the left edge is simply `right - k + 1`. That closed form means the left edge can be written down explicitly, computed on the fly, or dropped entirely. All three forms below are the same algorithm — same O(n) time, same O(1) extra state, same number of additions and subtractions. They differ only in how much of the window's position is stored versus re-derived.
+</details>
 
-Using [Number of Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold) as the example, where `target = threshold * k` so the comparison stays in integers:
+---
 
-**Form A — explicit two pointers.** `left` is a real variable; `right - left + 1` is the window width.
+### 5. Shrink-to-Qualify Window (Minimum Window Substring)
+
+> **Signals:** "minimum / shortest window substring containing all characters of `t`", target may contain duplicates, upward-closed goal | **Complexity:** $O(|s| + |t|)$ time, $O(|s| + |t|)$ space
+
+Unlike the longest-window problems above, a larger range here is always *easier* to satisfy than a smaller one. Once the current window covers every required character of `t`, try to **shrink `left` as far as possible while it still qualifies**, recording the tightest valid slice *inside* that `while` loop.
+
+**Worked trace (`s = "ADOBECODEBANC", t = "ABC"`):**
+
+```text
+needed = {'A':1, 'B':1, 'C':1}, need = 3
+expand R=0..5 ("ADOBEC"): have becomes 3 == need
+  -> record "ADOBEC" (len 6), evict 'A' (L=1, have drops to 2 -> stop shrinking)
+expand R=6..10 ("DOBECODEBA"): have hits 3 again at 'A' (R=10)
+  -> shrink L=1..5 ("CODEBA", len 6 -> "ODEBA" loses 'C' at L=5 -> stop at L=6)
+expand R=11..12 ("ODEBANC"): have hits 3 at 'C' (R=12)
+  -> shrink L=6..9: "BANC" (len 4) still has have=3! Record "BANC" (len 4).
+  -> evict 'B' at L=9 -> L=10, have=2 -> stop. Answer: "BANC".
+```
+
+#### Anchor Problem: [Minimum Window Substring](../../algorithms/76-minimum-window-substring)
+
+*(The repo's saved solution for LC 76 is written in Julia (`MinWindow.jl`); the Python implementation below uses the same `have == need` contract.)*
+
+```python
+def min_window(s: str, t: str) -> str:
+    if not t or len(s) < len(t):
+        return ""
+
+    needed = {}
+    for ch in t:
+        needed[ch] = needed.get(ch, 0) + 1
+
+    window = {}
+    have = 0
+    need = len(needed)
+    best_len = float("inf")
+    best_range = (0, 0)
+    left = 0
+
+    for right, ch in enumerate(s):
+        window[ch] = window.get(ch, 0) + 1
+        if ch in needed and window[ch] == needed[ch]:
+            have += 1
+
+        while have == need:
+            if right - left + 1 < best_len:
+                best_len = right - left + 1
+                best_range = (left, right)
+
+            leaving = s[left]
+            window[leaving] -= 1
+            if leaving in needed and window[leaving] < needed[leaving]:
+                have -= 1
+            left += 1
+
+    if best_len == float("inf"):
+        return ""
+    start, end = best_range
+    return s[start:end + 1]
+```
+
+#### The Two Details That Break Shortest-Window Code
+
+1. **Count *distinct satisfied requirements* (`have == need`), not raw character counts:** Extra copies of `'A'` in `"AAAB"` must not count toward satisfying `'B'`. Increment `have` only at the exact crossing `window[ch] == needed[ch]` (not `>=`), and decrement `have` only when `window[leaving]` drops strictly below `needed[leaving]` (`<`).
+2. **Record the best slice *inside* the `while`, before shrinking `left`:** Once the loop exits, `have < need`—so `s[left:right + 1]` is no longer a valid window.
+
+#### Check Yourself
+
+1. Why do we check `window[ch] == needed[ch]` instead of `window[ch] >= needed[ch]` when updating `have`?
+2. Why is `best_range` updated inside `while have == need:` rather than after it?
+3. What happens on `s = "a", t = "aa"`?
+
+<details>
+<summary>Show answers</summary>
+
+1. Suppose `t = "ABC"` (`needed['A'] = 1`). If `'A'` appears twice in `s` (`"AA"`), `>=` would increment `have` twice for `'A'` and falsely reach `have == 3` without seeing `'B'` or `'C'`. Checking `==` triggers once per distinct satisfied key.
+2. Inside the `while`, `s[left:right + 1]` still covers `t`. As soon as the loop terminates, the last eviction broke coverage (`have < need`), so the post-loop range is invalid.
+3. The early guard `if not t or len(s) < len(t): return ""` returns `""` immediately in $O(1)$ time.
+
+</details>
+
+---
+
+### 6. Fixed-Size Extremes: Monotonic Deque (Sliding Window Maximum)
+
+> **Signals:** "maximum / minimum of every window of size `k`", "repeated extreme queries as a fixed window slides" | **Complexity:** $O(n)$ time, $O(k)$ extra space
+
+<PatternVizModal label="Monotonic Deque Window">
+  <SlidingWindowMaximumAnimation />
+</PatternVizModal>
+
+A rolling sum can subtract the leaving element directly, but a rolling maximum cannot "subtract" the old maximum—when the current largest element leaves the window, you need the **next largest element still inside the window**. A **monotonic decreasing deque of indices** keeps only candidates that could still win a current or future window.
+
+**Worked trace (`nums = [1, 3, 2, -1, 1, 5, 3], k = 3`):**
+
+```text
+i=0 (1):  deque=[0(1)]                           window [0..0]
+i=1 (3):  3 >= 1 -> pop back 0; deque=[1(3)]     window [0..1]
+i=2 (2):  2 < 3  -> append 2;   deque=[1(3),2(2)]     -> max 3
+i=3 (-1): -1 < 2 -> append 3;   deque=[1(3),2(2),3(-1)] -> max 3
+i=4 (1):  window [2..4]: 1 < 2 so popleft 1! (3 expires; backup 2 promoted)
+          then 1 >= -1 so pop back 3, append 4; deque=[2(2),4(1)] -> max 2
+i=5 (5):  window [3..5]: popleft 2 (< 3), pop back 4 (<= 5); deque=[5(5)] -> max 5
+i=6 (3):  window [4..6]: 3 < 5 -> append 6; deque=[5(5),6(3)] -> max 5
+```
+
+Look closely at `i = 4`: index `1` (value `3`) is the largest number in the deque, yet it **must** be evicted from the front because `1 < window_start = 2`. That immediately promotes index `2` (value `2`), which survived as a backup because `2` entered *after* `3`.
+
+#### Anchor Problem: [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum)
+
+```python
+from collections import deque
+
+
+def max_sliding_window(nums: list[int], k: int) -> list[int]:
+    candidates = deque()  # indices; nums[idx] strictly decreases front -> back
+    result = []
+
+    for right, value in enumerate(nums):
+        window_start = right - k + 1
+
+        if candidates and candidates[0] < window_start:
+            candidates.popleft()
+
+        while candidates and nums[candidates[-1]] <= value:
+            candidates.pop()
+
+        candidates.append(right)
+
+        if right >= k - 1:
+            result.append(nums[candidates[0]])
+
+    return result
+```
+
+#### The Invariant
+
+```text
+After processing right:
+1. Every index in candidates lies in [max(0, right - k + 1), right].
+2. Values nums[candidates[0]], nums[candidates[1]], ... strictly decrease.
+3. Therefore, when right >= k - 1, nums[candidates[0]] is the current window maximum.
+```
+
+Because `right` advances by `1` per step, at most one index can expire per step, so `if` and `while` on the front eviction are equivalent (the [Stack note](../stack/#5-monotonic-deque-sliding-window-maximum) checks front expiry right after appending, which is also equivalent because the newly appended `right` is never `< window_start`). Each index enters the deque once and leaves at most once (either expired at the front or dominated at the back), so total time is $O(n)$.
+
+#### A Useful Progression
+
+| Approach | Time | Extra space | What it teaches |
+|---|---|---|---|
+| Recompute `max(window)` | $O(n \cdot k)$ | $O(1)$ | The brute-force baseline to beat |
+| Max-heap with lazy eviction | $O(n \log n)$ | $O(n)$ | Store `(-val, idx)` and pop expired tops lazily |
+| Monotonic deque | $O(n)$ | $O(k)$ | Discard permanently dominated candidates in $O(1)$ amortized |
+
+*(The repo's saved solution (`max_sliding_window.py`, under the Stack topic) uses the heap with lazy eviction; master the monotonic deque above as the $O(n)$ / $O(k)$ upgrade.)*
+
+#### Check Yourself
+
+1. Why must the deque store **indices** instead of values?
+2. Why can a newer value pop a smaller **or equal** value (`<=`) from the back permanently?
+3. Why must expired indices be evicted from the front before reading `nums[candidates[0]]`?
+
+<details>
+<summary>Show answers</summary>
+
+1. Value comparisons alone cannot tell whether the front maximum has slid past `right - k + 1`. Comparing `candidates[0] < window_start` requires knowing the element's index.
+2. The newer value is at least as large and stays in the window strictly longer than the older candidate, so the older one can never beat it in any current or future window.
+3. Without front expiry, an outdated maximum (like `3` at index `1` when the window moves to `[2..4]`) remains at the front and gets reported for windows it no longer belongs to.
+
+</details>
+
+---
+
+## Part 2: Beyond NeetCode 150 (Warmups & NeetCode 250 Extensions)
+
+Use Sections 7–8 as gentle warmups before tackling [Permutation in String](#4-fixed-size-frequency-window-permutation-in-string), and Section 9 to round out shortest-sum and subarray-counting variants.
+
+### 7. Fixed-Size Membership Window (Contains Duplicate II)
+
+> **Signals:** "duplicate within `k` positions", "`abs(i - j) <= k`", any predicate over the last `k` neighbors | **Complexity:** $O(n)$ time, $O(\min(n, k))$ extra space
+
+<PatternVizModal label="Fixed-Size Membership Window">
+  <ContainsDuplicate2Animation />
+</PatternVizModal>
+
+[Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) asks whether any equal pair satisfies `abs(i - j) <= k`. At index `right`, the eligible prior partners are indices `max(0, right - k) .. right - 1`—that is **`k` prior neighbors** (forming a span of up to **`k + 1` inclusive indices** once `nums[right]` is included).
+
+**Worked trace (`nums = [1, 2, 3, 1, 2, 3], k = 2`):**
+
+```text
+R=0 (1): set={}      -> add 1 -> {1}
+R=1 (2): set={1}     -> add 2 -> {1, 2}
+R=2 (3): set={1, 2}  -> add 3 -> {1, 2, 3}   (R-L = 2 <= 2)
+R=3 (1): R-L = 3 > 2 -> evict nums[0]=1 FIRST, L=1 -> check 1 in {2,3} (False) -> add 1 -> {2, 3, 1}
+```
+
+#### Anchor Problem: [Contains Duplicate II](../../algorithms/219-contains-duplicate-ii)
+
+```python
+def contains_nearby_duplicate(nums: list[int], k: int) -> bool:
+    window = set()
+    left = 0
+
+    for right, value in enumerate(nums):
+        if right - left > k:
+            window.remove(nums[left])
+            left += 1
+
+        if value in window:
+            return True
+
+        window.add(value)
+
+    return False
+```
+
+#### Why Order Matters Here
+
+1. **Evict `nums[left]` *before* incrementing `left`:** Increment first and you remove `nums[left + 1]` instead; the stale value at `left` stays in `window` and causes a false `True` on a pair farther apart than `k`.
+2. **Test `value in window` *before* `window.add(value)`:** Eviction trims the prior window down to the `k` valid neighbors `[right - k .. right - 1]`. Checking membership before adding ensures a match means `nums[right]` appeared within distance `k`, not that `nums[right]` matched itself.
+3. **`k = 0` is always `False`:** Two distinct indices cannot satisfy `abs(i - j) <= 0`. Here `right - left > 0` evicts immediately whenever `right >= 1`, keeping `window` empty before each check.
+
+#### Check Yourself
+
+1. Why does `right - left > k` correspond to `k` elements in `window` before adding `nums[right]`, yet `k + 1` inclusive endpoints?
+2. On `[1, 2, 3, 1], k = 2`, what bug happens if you run `left += 1` before `window.remove(nums[left])`?
+
+<details>
+<summary>Show answers</summary>
+
+1. Because `window` has not added `nums[right]` yet when the check runs. Once `right - left == k`, `window` holds the `k` prior indices `[right - k .. right - 1]`; pairing `right` with `left = right - k` spans `k + 1` elements inclusive (`right - left + 1 = k + 1`) at distance `k`.
+2. At `R = 3`, `L` becomes `1`, so `window.remove(nums[1])` removes `2` instead of `1`. The stale `1` from index `0` remains in `window`, and `1 in window` falsely returns `True` even though `3 - 0 = 3 > 2`.
+
+</details>
+
+---
+
+### 8. Fixed-Size Rolling Sum & Three Ways To Write It (Sub-arrays of Size K)
+
+> **Signals:** "every block of size `k`", "rolling sum or average over fixed width `k`" | **Complexity:** $O(n)$ time, $O(1)$ extra space
+
+<PatternVizModal label="Fixed-Size Rolling Sum">
+  <SubarrayAvgThresholdAnimation />
+</PatternVizModal>
+
+When the question asks for a rolling sum or average over every block of `k` elements instead of set membership, keep the fixed-width skeleton and replace the set with an integer `window_sum`. Using [Number of Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold), rewrite `window_sum / k >= threshold` as `window_sum >= threshold * k` (`target`) to avoid floating-point division.
+
+A fixed-size window is the one case where `left` is **predictable**: `left = max(0, right - k + 1)`. That closed form gives three equivalent ways to write the exact same $O(n)$ time, $O(1)$ space algorithm:
+
+**Form A — explicit two pointers (default):**
 
 ```python
 left = 0
@@ -348,7 +764,7 @@ for right in range(len(arr)):
         count += 1
 ```
 
-**Form B — implicit left.** `left` is never stored; the element leaving is `arr[right - k]`, derived from the closed form.
+**Form B — implicit left (`left` substituted away):**
 
 ```python
 window_sum = 0
@@ -357,20 +773,20 @@ count = 0
 for right in range(len(arr)):
     window_sum += arr[right]
 
-    if right >= k:                    # same test as `right - left + 1 > k`
+    if right >= k:                    # Form A's `right - left + 1 > k` before eviction
         window_sum -= arr[right - k]
 
-    if right >= k - 1 and window_sum >= target:
+    if right >= k - 1 and window_sum >= target:   # Form A's `== k` after eviction
         count += 1
 ```
 
-**Form C — left as the loop variable.** Seed the first window, then each step swaps one element for another.
+**Form C — seed first window, then swap one in / one out:**
 
 ```python
-if len(arr) < k:                             # mandatory here — see below
+if len(arr) < k:                             # mandatory guard: seed assumes k items exist
     return 0
 
-window_sum = sum(arr[i] for i in range(k))   # not sum(arr[:k]) — see below
+window_sum = sum(arr[i] for i in range(k))   # generator, not sum(arr[:k]) which allocates O(k)
 count = 1 if window_sum >= target else 0
 
 for left in range(len(arr) - k):
@@ -379,320 +795,158 @@ for left in range(len(arr) - k):
         count += 1
 ```
 
-Two details in that seed are deliberate. The generator expression avoids `sum(arr[:k])`, which reads better but allocates a fresh `k`-element list first — O(k) auxiliary space, which would quietly break the O(1) claim whenever `k` grows with the input. And the length guard is not optional: seeding assumes `k` elements exist, so without it the generator walks off the end and raises `IndexError`. Forms A and B need no such guard because their loops simply never reach a full window.
+#### Substituting `left` Carefully in Form B
 
-### Which To Reach For
-
-| | Form A: explicit | Form B: implicit | Form C: left-driven |
-|---|---|---|---|
-| Branches in the loop | 2 — evict + qualify | 2 — evict + qualify | 1 — qualify only |
-| Setup before the loop | none | none | seed the first window |
-| Handles `k > len(arr)` | yes, for free — no window ever reaches width `k` | yes, for free — `right` never reaches `k - 1` | **only with the explicit guard**; without it the seed raises `IndexError` |
-| Generalizes to variable windows | yes | no | no |
-
-Every form pays for the qualification check; what Form C avoids is the *warm-up* branch, because seeding the first window means it never runs on a partial one.
-
-Form B's two guards, `right >= k` and `right >= k - 1`, are Form A's two conditions with `left` substituted away: `right - left + 1 > k` becomes the first, `right - left + 1 == k` becomes the second. Neither guard disappears in the translation — they map one-to-one at every step.
-
-The substitution needs care, because `left` changes value *within* an iteration and each guard reads it at a different moment:
+Why is the first guard `right >= k` while the second is `right >= k - 1`? Because `left` changes *inside* the iteration, so each guard reads `left` at a different moment:
 
 | Guard in Form A | When it reads `left` | `left` equals | Reduces to |
 |---|---|---|---|
-| `right - left + 1 > k` | before the eviction | `max(0, right - k)` | `right >= k` |
-| `right - left + 1 == k` | after the eviction | `max(0, right - k + 1)` | `right >= k - 1` |
+| `right - left + 1 > k` | Before eviction | `max(0, right - k)` | `right >= k` |
+| `right - left + 1 == k` | After eviction | `max(0, right - k + 1)` | `right >= k - 1` |
 
-Using the post-eviction formula for both is the tempting mistake: it caps the width at `k`, so `> k` could never fire and the eviction branch would look like dead code. The eviction guard is asking about the window *before* it has been trimmed. Once each guard is paired with the right formula the substitution is mechanical, which is why the off-by-one between `>= k` and `>= k - 1` looks arbitrary until you write `left` back in and see the two different moments it came from.
+**Which to reach for:** Default to **Form A**—it is the only one whose structure carries straight into variable-size windows. Form B (used by the saved 1343 solution) is a clean compression once fixed windows are automatic. Form C saves the warm-up branch but fails with `IndexError` without an explicit `len(arr) < k` guard, and `sum(arr[:k])` would quietly spend $O(k)$ slice memory.
 
-Prefer **Form A** as the default. It is the only one that survives contact with a variable-size window, so learning it once means the skeleton in [The Window Contract](#the-window-contract) covers every problem in this note. Form B is a legitimate compression once the pattern is automatic, and it is what the saved solution for problem 1343 uses. Form C reads cleanly for a pure rolling sum but is the most fragile: it needs an explicit `if len(arr) < k: return 0` guard that the other two get for free.
+#### Check Yourself
 
-### Check Yourself
+1. In Form A, why must eviction (`> k`) run before the qualification check (`== k`)?
+2. Why does `sum(arr[i] for i in range(k))` keep Form C at $O(1)$ extra space while `sum(arr[:k])` does not?
 
-- Why can no window shorter or longer than `len(pattern)` be a permutation?
-- Why must the leaving character be removed before `left` moves?
-- What changes if the input alphabet is not bounded to a small constant?
-- In Form A, why is a single `if` enough to evict, when the variable-size families need a `while`?
-- In Form A, why must the eviction happen before the `== k` check, not after?
+<details>
+<summary>Show answers</summary>
+
+1. Adding `arr[right]` to a full window temporarily widens it to `k + 1`. Evicting first trims it back to width `k` so the `== k` check inspects the new shifted block rather than skipping every window after the first.
+2. In Python, `arr[:k]` creates a brand-new list copy of length `k` ($O(k)$ space). A generator expression adds one element at a time without allocating a slice.
+
+</details>
 
 ---
 
-## 3. Variable Windows: Longest Unique Substring
+### 9. Shrink-to-Qualify Sum Warmup & Counting Valid Subarrays
 
-### Recognize It
+Two common variable-window variations appear across NeetCode 250 and interview follow-ups:
 
-Use a variable-size window for prompts such as:
+#### A. Shortest Positive-Array Sum (*Minimum Size Subarray Sum*, LC 209)
 
-- "longest substring/subarray such that..."
-- "at most `k` distinct values"
-- "no duplicates"
-- "shortest range that contains..."
-
-The right edge tries to grow the answer. The left edge moves only when the new value breaks the validity rule.
-
-### Anchor Problem: Longest Substring Without Repeating Characters
-
-For [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters), the rule is simple: every character in the window must be unique.
-
-<PatternVizModal label="Variable-Size Unique Window">
-  <LongestSubstringAnimation />
-</PatternVizModal>
+When all values are positive, adding on `right` strictly increases the sum and removing on `left` strictly decreases it. That makes LC 209 the cleanest warmup for the **shrink-to-qualify** pattern before LC 76, using only an integer `window_sum` ($O(1)$ space):
 
 ```python
-def length_of_longest_substring(s: str) -> int:
-    seen = set()
+def min_subarray_len(target: int, nums: list[int]) -> int:
     left = 0
-    best = 0
-
-    for right, char in enumerate(s):
-        while char in seen:
-            seen.remove(s[left])
-            left += 1
-
-        seen.add(char)
-        best = max(best, right - left + 1)
-
-    return best
-```
-
-### The Invariant
-
-At the end of every iteration:
-
-```text
-s[left:right + 1] contains no duplicate characters.
-seen contains exactly the characters in that window.
-best is the length of the longest valid window seen so far.
-```
-
-The new `char` is not inserted until old characters have been removed far enough to make room for it. This keeps the set and the window in agreement.
-
-### Why The Inner Loop Is Still Linear
-
-The nested `while` does not make the algorithm O(n^2). `right` visits each character once. `left` only moves forward, and it removes each character at most once. Across the whole scan, there are at most `n` additions and `n` removals.
-
-### Do Not Reset The Window
-
-For `"abba"`, a duplicate does not mean discard everything and start over. When the second `b` arrives, shrink from the left just enough to remove the older `b`; the valid window is then `"ba"`. Resetting loses valid progress and breaks the invariant.
-
-### Change One Rule: Jump Instead Of Stepping
-
-The `while` is honest, but it is not required. Store `last_seen[char] = index` and, when a repeat arrives, jump:
-
-```python
-left = max(left, last_seen[char] + 1)
-```
-
-The `max` is the `"abba"` lesson in one expression: a later last-seen index must not pull `left` backward over a shrink you have already paid for.
-
-### Check Yourself
-
-- Why must the invalidity repair use `while`, not one `if`?
-- Why update `best` only after the duplicate is gone?
-- What state would let you jump `left` directly to the last seen position?
-
----
-
-## 4. Budgeted Windows: Character Replacement
-
-### Recognize It
-
-This family allows a limited number of repairs inside the window:
-
-- at most `k` replacements
-- at most `k` deletions or flips
-- longest range that can become valid after limited edits
-
-The central question becomes: **how many changes would make this window acceptable?**
-
-### Anchor Problem: Longest Repeating Character Replacement
-
-In [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement), the cheapest way to make a window uniform is to preserve its most frequent character and replace every other character.
-
-```text
-replacements needed = window length - highest frequency in the window
-```
-
-<PatternVizModal label="Budgeted Character Window">
-  <CharacterReplacementAnimation />
-</PatternVizModal>
-
-```python
-def character_replacement(s: str, k: int) -> int:
-    counts = {}
-    left = 0
-    best = 0
-
-    for right, char in enumerate(s):
-        counts[char] = counts.get(char, 0) + 1
-
-        while (right - left + 1) - max(counts.values()) > k:
-            leaving = s[left]
-            counts[leaving] -= 1
-            left += 1
-
-        best = max(best, right - left + 1)
-
-    return best
-```
-
-### The Invariant
-
-After shrinking:
-
-```text
-window length - max frequency in counts <= k.
-The current window can be made entirely one character using at most k replacements.
-best is the largest such window seen so far.
-```
-
-The code recomputes the maximum frequency from the map so the invariant directly describes the actual current window. Because this problem has only 26 uppercase letters, that is still O(n). A common optimization keeps a non-decreasing historical maximum frequency, but learn the direct proof before using that shortcut.
-
-A single `if` can replace the `while` only when you have a problem-specific **non-shrinking best-width proof**; the optimization is not unique to this problem. Some longest, downward-closed windows support it when each step adds one right value, can evict one left value, and any temporarily invalid maintained range cannot increase the recorded answer beyond an attainable valid width. It is unsafe when later logic needs the maintained range or left boundary to be exactly valid—such as many shortest, counting, or enumeration problems—or whenever no proof rules out an invalid range inflating the answer. Default to `while` until those conditions are proved.
-
-A non-decreasing historical `max_f` needs a different proof. Once stale, it is at least the current window's true maximum, so it **underestimates** the replacement cost and makes the validity test more permissive. The shortcut is still safe for the maximum length: the algorithm never shrinks a previously achieved candidate width merely to restore exact validity, and that width can grow only when a newly observed frequency provides enough real matching characters to justify the larger candidate. The maintained range may therefore be temporarily invalid, even though the recorded best width remains attainable. Use the recomputed maximum and `while` form until that non-shrinking best-width argument is obvious; the saved 424 solution uses the optimized `if` form.
-
-### Why Shrink Instead Of Restarting
-
-When a window costs too many replacements, removing its leftmost value is the only way to reduce its width while preserving the newest right value. Keeping the right edge matters because it may belong to the next longest valid window.
-
-### Check Yourself
-
-- Why is the number of replacements `length - most_frequent_count`?
-- Why is a window with cost exactly `k` still valid?
-- What goes wrong if you decrement the count after incrementing `left`?
-
----
-
-## 5. Fixed-Size Extremes: Sliding Window Maximum
-
-### Recognize It
-
-The normal fixed-size recipe is not enough when every window asks for an extreme value:
-
-- maximum or minimum of every window of width `k`
-- repeated max/min queries as the window slides
-- recomputing each window's extreme would cost O(n * k)
-
-[Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) adds a monotonic deque that stores only candidates that could still become a future maximum.
-
-<PatternVizModal label="Monotonic Deque Window">
-  <SlidingWindowMaximumAnimation />
-</PatternVizModal>
-
-### The Candidate Rule
-
-Store indices in a deque so the values decrease from front to back:
-
-```text
-front                                            back
-largest candidate -> smaller backup candidates -> smallest candidate
-```
-
-When a new value arrives, remove smaller or equal values from the back. The new value is at least as good and is newer, so it will remain in every future window that the smaller value could occupy.
-
-```python
-from collections import deque
-
-
-def max_sliding_window(nums: list[int], k: int) -> list[int]:
-    candidates = deque()
-    result = []
+    window_sum = 0
+    best = float("inf")
 
     for right, value in enumerate(nums):
-        window_start = right - k + 1
+        window_sum += value
 
-        while candidates and candidates[0] < window_start:
-            candidates.popleft()
+        while window_sum >= target:
+            best = min(best, right - left + 1)
+            window_sum -= nums[left]
+            left += 1
 
-        while candidates and nums[candidates[-1]] <= value:
-            candidates.pop()
-
-        candidates.append(right)
-
-        if right >= k - 1:
-            result.append(nums[candidates[0]])
-
-    return result
+    return 0 if best == float("inf") else best
 ```
 
-### The Invariant
+#### B. Counting Valid Subarrays (*Subarray Product Less Than K*, LC 713)
 
-After processing index `right`:
+When a constraint is **downward-closed** (here `nums[i] >= 1` and `k > 1`, so any subwindow of a valid product `< k` is also `< k`), repairing `[left..right]` means **every subarray ending at `right` and starting anywhere in `[left..right]` is valid**. There are `right - left + 1` such subarrays:
 
-```text
-Every deque index is inside the current window.
-Deque values decrease from front to back.
-The front index therefore points to the current window maximum.
+```python
+def num_subarray_product_less_than_k(nums: list[int], k: int) -> int:
+    if k <= 1:
+        return 0
+
+    left = 0
+    product = 1
+    count = 0
+
+    for right, value in enumerate(nums):
+        product *= value
+
+        while product >= k:
+            product //= nums[left]
+            left += 1
+
+        count += right - left + 1  # subarrays ending at `right`: [left..right], [left+1..right], ..., [right..right]
+
+    return count
 ```
 
-Each index enters the deque once and leaves it once, either because it expires at the front or a newer value dominates it at the back. That makes the total time O(n), not O(n * k).
+**Exact-`k` counting trick (`atMost(k) - atMost(k - 1)`):** If a prompt asks for the count of subarrays with *exactly* `k` distinct integers (or sum `k` with non-negative values), neither longest nor a single `while` directly preserves every valid prefix. Instead, notice `exact(k) = atMost(k) - atMost(k - 1)`, and each `atMost` call is a downward-closed counting window using `count += right - left + 1`. *(For exact sums when negative numbers are allowed, use [Prefix Sum + Hash Map](../prefix_sum_pattern/) instead.)*
 
-### A Useful Progression
+#### Check Yourself
 
-| Approach | Time | What it teaches |
-|---|---|---|
-| Recompute `max(window)` | O(n * k) | The baseline cost to beat |
-| Heap with lazy eviction | O(n log n) | Track indices so stale values can be rejected |
-| Monotonic deque | O(n) | Discard permanently dominated candidates |
+1. Why does `num_subarray_product_less_than_k` guard `if k <= 1: return 0` up front?
+2. Why does adding `right - left + 1` count every valid subarray without duplicates?
 
-The saved implementation for this problem currently uses the heap approach. The deque above is the next optimization to master; its animation already shows the candidate invariant.
+<details>
+<summary>Show answers</summary>
 
-### Check Yourself
+1. Because every input element is at least `1`, the minimum possible product is `1`. When `k <= 1`, `product >= k` stays true even after shrinking past `right`, driving `left` past `right`—which produces negative `right - left + 1` counts or raises `IndexError` when `left` reaches `len(nums)`.
+2. Each iteration fixes a unique right endpoint `right` and counts only subarrays ending at `right` (`[left..right]` through `[right..right]`). Because `right` takes every index `0..n-1` once, no `(start, end)` pair can be counted twice.
 
-- Why store indices instead of values in the deque?
-- Why can a newer value remove a smaller value from the back permanently?
-- Why must expired indices be removed from the front before reading the maximum?
+</details>
 
 ---
 
-## Sliding Window Vs. General Two Pointers
+## Sliding Window vs. General Two Pointers
 
-Both techniques use boundaries that move forward, but they answer different questions.
+Both techniques use boundaries that move forward, but they answer different questions. See [Two Pointers](../two_pointers/) for the full elimination proofs.
 
 | Sliding window | General two pointers |
 |---|---|
-| Maintains state for every value in one contiguous range | Eliminates candidates, compares endpoints, merges inputs, or builds output |
-| `right` usually expands; `left` restores a window rule or fixed width | Movement follows a sorted-order proof, greedy bound, mirror rule, or output invariant |
+| Maintains state for every value in one **contiguous** range | Eliminates pairs, settles mirrored positions, merges inputs, or compacts output |
+| `right` expands; `left` restores a window rule or fixed width | Movement follows a sorted-order proof, greedy bound, mirror rule, or write invariant |
 | Signals: longest, shortest, at most, substring, subarray, every block of `k` | Signals: pair, symmetry, sorted endpoints, two inputs, in-place filtering |
-| State might be counts, sum, a set, or a deque | State might be none beyond the pointers, or a small problem-specific summary |
+| State is counts, sum, product, a set, or a monotonic deque | State is usually none beyond the pointers, or running boundary maxima |
 
-If the task asks about a **contiguous range** and a condition that can be updated as endpoints move, investigate sliding window first. If the range is contiguous but the next shrink is not a safe repair, start with [Prefix Sum](../prefix_sum_pattern/) or [Kadane](../kadane_algorithm/) instead. For the Python helper that usually implements a window maximum, see [Python DSA Toolkit](../python-dsa-toolkit/).
+If the task asks about a **contiguous range** whose condition updates incrementally as endpoints move, investigate sliding window first. If the range is contiguous but shrinking `left` cannot safely repair or qualify the condition (for instance, negative values in a sum target), start with [Prefix Sum](../prefix_sum_pattern/) or [Kadane's Algorithm](../kadane_algorithm/) instead. For Python's `deque` and `heapq` quick reference, see [Python DSA Toolkit](../python-dsa-toolkit/).
 
 ---
 
 ## Debugging Checklist
 
-When a window solution is wrong, inspect these contracts before changing conditions at random:
+When a window solution is wrong, inspect these contracts before tweaking inequalities at random:
 
 | Symptom | Question to ask |
 |---|---|
-| The map or set disagrees with the displayed window | Did I remove `items[left]` from state before advancing `left`? |
-| A nearby-duplicate check fires too late or too early | Is the eviction test `right - left > k`, and did I evict `nums[left]` before incrementing? |
-| The window grows past a fixed width | Did I shrink whenever `right - left + 1 > k`? |
-| An invalid window updates the answer | Am I updating after validity is restored? |
-| A shortest-window answer is one step too long | Did I record the width *inside* the shrink loop, while the window still qualified? |
-| A duplicate still remains | Does this problem require a `while` loop rather than a single `if`? |
-| Frequency maps never match | Did I delete a key after its count reached zero? |
-| Character Replacement is off by one | Is validity `window length - max frequency <= k`? |
-| Sliding Window Maximum reports an expired value | Are deque entries indices, and do I evict entries before the current window start? |
-| A stock answer buys after it sells | Does the tracked minimum come only from current or earlier days? |
+| Map or set disagrees with the displayed window | Did I remove `items[left]` from state **before** advancing `left`? |
+| Nearby-duplicate check fires too late or too early | Is the eviction test `right - left > k`, and do I evict before testing `value in window`? |
+| Fixed window grows past width `k` | Did I shrink whenever `right - left + 1 > k` before testing `== k`? |
+| Invalid window updates the longest answer | Am I updating `best` only *after* the `while` repair finishes? |
+| Shortest-window answer is one step too long or wrong | Did I record the best range **inside** the `while` loop, before shrinking `left`? |
+| Minimum Window Substring matches too early | Did I increment `have` only on exact equality (`window[c] == needed[c]`), not `>=`? |
+| Duplicate still remains in unique window | Does this problem require a `while` loop (or `max(left, last_seen[c] + 1)`) rather than a single `if`? |
+| Frequency maps never match | Did I delete a key after its count reached `0`? |
+| Character Replacement is off by one | Is validity `(right - left + 1) - max_freq <= k`? |
+| Sliding Window Maximum reports an expired value | Does the deque store indices, and do I `popleft()` when `candidates[0] < right - k + 1`? |
+| Stock answer buys after it sells | Does `lowest_price` come only from the current day or earlier days? |
 
 ---
 
 ## Complexity Reference
 
-| Family | Time | Extra space | Main reason |
-|---|---|---|---|
-| Best Time to Buy and Sell Stock | O(n) | O(1) | Keep only the best prior buy price |
-| Fixed-size membership window | O(n) | O(min(n, k)) | Each value enters and leaves the set at most once |
-| Fixed-size sum window | O(n) | O(1) | One addition and one subtraction per slide |
-| Fixed-size frequency window | O(n) for a bounded alphabet | O(alphabet) | One value enters and leaves per slide |
-| Longest unique substring | O(n) | O(min(n, alphabet)) | Each character enters and leaves the set at most once |
-| Shortest qualifying window | O(n) | O(1) or O(alphabet) | `left` still only moves forward |
-| Budgeted character window | O(n) for a bounded alphabet | O(alphabet) | Window state changes incrementally; alphabet has 26 letters |
-| Sliding Window Maximum with heap | O(n log n) | O(n) | Heap operations and lazy stale entries |
-| Sliding Window Maximum with deque | O(n) | O(k) | Each index enters and leaves the deque once |
+### Core — NeetCode 150
 
-For arbitrary, unbounded alphabets, comparing whole frequency maps can cost O(alphabet) per comparison. Use a match counter when strict O(n) behavior is required.
+| Problem | Time | Extra space | Main reason |
+|---|---|---|---|
+| [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock) | $O(n)$ | $O(1)$ | Keep only the best prior buy price |
+| [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters) | $O(n)$ | $O(\min(n, \Sigma))$ | Each character enters and leaves the set/map at most once |
+| [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement) | $O(n)$ | $O(\Sigma)$ | Bounded 26-letter alphabet; incremental map updates |
+| [Permutation in String](../../algorithms/567-permutation-in-string) | $O(n)$ (bounded $\Sigma$) | $O(\Sigma)$ | Fixed-width rolling counts; 26-key dict comparison per slide |
+| [Minimum Window Substring](../../algorithms/76-minimum-window-substring) | $O(\lvert s \rvert + \lvert t \rvert)$ | $O(\min(\lvert s \rvert, \Sigma) + \lvert t \rvert)$ | `have == need` checks satisfaction in $O(1)$ per slide |
+| [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) (deque) | $O(n)$ | $O(k)$ | Each index enters and leaves the deque at most once |
+| [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) (heap) | $O(n \log n)$ | $O(n)$ | Heap pushes plus lazy eviction of stale entries |
+
+### Extensions — NeetCode 250 & Warmups
+
+| Problem / Variant | Time | Extra space | Main reason |
+|---|---|---|---|
+| [Contains Duplicate II](../../algorithms/219-contains-duplicate-ii) | $O(n)$ | $O(\min(n, k))$ | Set holds at most the last `k` prior values |
+| [Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold) | $O(n)$ | $O(1)$ | One addition and one subtraction per slide |
+| Minimum Size Subarray Sum (LC 209) | $O(n)$ | $O(1)$ | `left` and `right` each advance at most `n` times |
+| Subarray Product Less Than K (LC 713) | $O(n)$ | $O(1)$ | Positive factors $\ge 1$; count `right - left + 1` per step |
+
+Here $\Sigma$ denotes the alphabet size. For arbitrary, unbounded alphabets, comparing whole frequency maps costs $O(\min(k, \Sigma))$ per slide; switch to a `have == need` counter when strict $O(n)$ time is required.
 
 ---
 
@@ -702,10 +956,10 @@ Before coding a sliding-window problem, say these answers out loud:
 
 1. Is the window fixed-size or variable-size?
 2. What does the state represent exactly?
-3. What makes a window valid, and how do I repair invalidity?
-4. When is it safe to update the answer — after the repair, or while shrinking?
+3. What makes a window valid (or qualifying), and how does moving `left` restore or test it?
+4. When is it safe to update the answer—after the repair (`max` / `count`), or inside the shrink loop (`min`)?
 5. Does each item enter and leave the state at most once?
-6. Do I need all window values, or only undominated candidates?
-7. Is the validity rule actually monotonic, or should this be prefix sums / Kadane?
+6. Do I need all window values, or only undominated candidates in a deque?
+7. Is the validity rule actually monotonic, or should this be [Prefix Sum](../prefix_sum_pattern/) / [Kadane's Algorithm](../kadane_algorithm/)?
 
 If those answers are clear, the implementation is usually a short loop. If not, solve the earlier problem in the same family before moving on.
