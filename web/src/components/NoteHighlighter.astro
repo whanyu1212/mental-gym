@@ -77,6 +77,7 @@ const { noteId } = Astro.props;
      * destroys and recreates every <mark>, so a stale element reference
      * would already be detached from the document by the time it mattered. */
     private returnFocusToId: string | null = null;
+    private renderGeneration = 0;
 
     async connectedCallback() {
       this.noteId = this.dataset.noteId ?? "";
@@ -100,6 +101,16 @@ const { noteId } = Astro.props;
     }
 
     private bindEvents() {
+      // Keep the browser's text selection intact when clicking popover buttons
+      // (swatches, Note, Save, Cancel, Remove) so selectionchange doesn't fire
+      // mid-click and discard pendingRange before the click handler runs.
+      this.popover.addEventListener("mousedown", (event) => {
+        if ((event.target as HTMLElement | null)?.closest?.("textarea, input")) {
+          return;
+        }
+        event.preventDefault();
+      });
+
       // Selecting text opens the create popover.
       document.addEventListener("selectionchange", () => this.onSelectionChange());
 
@@ -191,6 +202,11 @@ const { noteId } = Astro.props;
     // ── Selection → popover ────────────────────────────────────
 
     private onSelectionChange() {
+      // Interacting with the popover (e.g. focusing or selecting inside the
+      // note textarea) moves selection/focus out of the note body and must not
+      // discard pendingRange.
+      if (this.popover.contains(document.activeElement)) return;
+
       const selection = document.getSelection();
       if (!selection || selection.isCollapsed || !this.root) {
         if (this.pendingRange !== null && !this.popover.hidden) this.close();
@@ -198,6 +214,13 @@ const { noteId } = Astro.props;
       }
 
       const range = selection.getRangeAt(0);
+      if (
+        this.popover.contains(range.startContainer) ||
+        this.popover.contains(range.endContainer)
+      ) {
+        return;
+      }
+
       // Ignore selections that start or end outside the note body.
       if (
         !this.root.contains(range.startContainer) ||
@@ -462,9 +485,11 @@ const { noteId } = Astro.props;
 
     private async renderStored() {
       if (!this.root) return;
+      const generation = ++this.renderGeneration;
       this.clearMarks();
 
       const highlights = await getHighlightsForNote(this.noteId);
+      if (generation !== this.renderGeneration) return;
       this.orphanCount = 0;
 
       // Resolve and migrate every anchor against the clean DOM before painting
@@ -496,6 +521,7 @@ const { noteId } = Astro.props;
               textSnippet,
             };
             await putHighlight(updated);
+            if (generation !== this.renderGeneration) return;
             resolved.push({ highlight: updated, startOffset, endOffset });
             continue;
           }
@@ -510,12 +536,17 @@ const { noteId } = Astro.props;
           const updated = { ...highlight, startOffset, endOffset };
           // Persist the repaired anchor so the next load is a clean hit.
           await putHighlight(updated);
+          if (generation !== this.renderGeneration) return;
           resolved.push({ highlight: updated, startOffset, endOffset });
           continue;
         }
 
         resolved.push({ highlight, startOffset, endOffset });
       }
+
+      // Clear again right before painting synchronously so an overlapping
+      // async render can never nest marks.
+      this.clearMarks();
 
       // Paint from the end backwards so earlier offsets stay valid while the
       // DOM is being split by wrapRange.
@@ -588,6 +619,18 @@ const { noteId } = Astro.props;
           range.setEnd(piece.node, piece.endOffset);
           try {
             range.surroundContents(mark);
+            const code = mark.parentElement;
+            if (code && code.tagName === "CODE" && !code.closest("pre")) {
+              const coversWholeCode = Array.from(code.childNodes).every(
+                (node) =>
+                  node === mark ||
+                  (node.nodeType === Node.TEXT_NODE &&
+                    (node.nodeValue ?? "").length === 0)
+              );
+              if (coversWholeCode) {
+                mark.classList.add("hl-code-full");
+              }
+            }
           } catch {
             // surroundContents throws on partially-selected non-text nodes;
             // those pieces are skipped rather than corrupting the DOM.
@@ -653,32 +696,33 @@ const { noteId } = Astro.props;
   }
 
   /* Inline code: move a full-pill highlight onto the <code> surface so
-     prose.css's 0.1em 0.4em padding does not draw a nested pill. */
+     prose.css's 0.1em 0.4em padding does not draw a nested pill. Partial
+     highlights stay shaded only on the selected substring. */
   .prose :not(pre) > code > mark.hl {
     padding: 0;
   }
-  .prose :not(pre) > code:has(> mark.hl:only-child) {
+  .prose :not(pre) > code:has(> mark.hl-code-full) {
     transition: background 0.15s ease, filter 0.15s ease;
   }
-  .prose :not(pre) > code:has(> mark.hl-yellow:only-child) {
+  .prose :not(pre) > code:has(> mark.hl-yellow.hl-code-full) {
     background: color-mix(in srgb, #f6c945 38%, transparent);
   }
-  .prose :not(pre) > code:has(> mark.hl-green:only-child) {
+  .prose :not(pre) > code:has(> mark.hl-green.hl-code-full) {
     background: color-mix(in srgb, #4ac97e 32%, transparent);
   }
-  .prose :not(pre) > code:has(> mark.hl-blue:only-child) {
+  .prose :not(pre) > code:has(> mark.hl-blue.hl-code-full) {
     background: color-mix(in srgb, #4aa8f0 32%, transparent);
   }
-  .prose :not(pre) > code:has(> mark.hl-pink:only-child) {
+  .prose :not(pre) > code:has(> mark.hl-pink.hl-code-full) {
     background: color-mix(in srgb, #f07aa8 32%, transparent);
   }
-  .prose :not(pre) > code:has(> mark.hl:only-child):hover {
+  .prose :not(pre) > code:has(> mark.hl-code-full):hover {
     filter: brightness(1.15);
   }
-  .prose :not(pre) > code:has(> mark.hl:only-child) > mark.hl {
+  .prose :not(pre) > code:has(> mark.hl-code-full) > mark.hl {
     background: transparent;
   }
-  .prose :not(pre) > code:has(> mark.hl:only-child) > mark.hl:hover {
+  .prose :not(pre) > code:has(> mark.hl-code-full) > mark.hl:hover {
     background: transparent;
     filter: none;
   }
@@ -708,13 +752,26 @@ const { noteId } = Astro.props;
     padding: 0.05em 0.15em;
     vertical-align: baseline;
   }
-  .prose .katex-display > mark.hl-math {
-    max-width: 100%;
-  }
   .prose .katex-display > mark.hl-math > .katex {
     display: block;
     text-align: center;
     white-space: nowrap;
+  }
+  .prose .katex-display > mark.hl-math > .katex > .katex-html {
+    display: block;
+    position: relative;
+  }
+  .prose .katex-display > mark.hl-math > .katex > .katex-html > .tag {
+    position: absolute;
+    right: 0;
+  }
+  .prose .katex-display.leqno > mark.hl-math > .katex > .katex-html > .tag {
+    left: 0;
+    right: auto;
+  }
+  .prose .katex-display.fleqn > mark.hl-math > .katex {
+    padding-left: 2em;
+    text-align: left;
   }
 </style>
 

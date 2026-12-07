@@ -210,6 +210,69 @@ test("code tabs keep offsets invariant", () => {
   assert.deepEqual(afterSwitch, beforeSwitch);
 });
 
+test("skips hidden trailing code panels", () => {
+  const html =
+    "<p>before</p>" +
+    '<div class="code-tabs" data-code-tabs>' +
+    '<div role="tabpanel" class="code-tabs__panel"><pre><code>x = 1</code></pre></div>' +
+    '<div role="tabpanel" class="code-tabs__panel" hidden><pre><code>let x = 1;</code></pre></div>' +
+    "</div><p>after</p>";
+  const root = mount(html);
+  const pyCode = root.querySelector(".code-tabs__panel:not([hidden]) code")!.firstChild!;
+  const afterP = root.querySelectorAll("p")[1];
+  const range = root.ownerDocument.createRange();
+  range.setStart(pyCode, 0);
+  range.setEnd(afterP, 0);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 6,
+    endOffset: 11,
+    textSnippet: "x = 1",
+  });
+});
+
+test("skips hidden leading code panels", () => {
+  const html =
+    "<p>before</p>" +
+    '<div class="code-tabs" data-code-tabs>' +
+    '<div role="tabpanel" class="code-tabs__panel" hidden><pre><code>x = 1</code></pre></div>' +
+    '<div role="tabpanel" class="code-tabs__panel"><pre><code>let x = 1;</code></pre></div>' +
+    "</div><p>after</p>";
+  const root = mount(html);
+  const beforeText = root.querySelectorAll("p")[0].firstChild!;
+  const rustCode = root.querySelector(".code-tabs__panel:not([hidden]) code")!.firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(beforeText, 6);
+  range.setEnd(rustCode, 10);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 11,
+    endOffset: 21,
+    textSnippet: "let x = 1;",
+  });
+});
+
+test("cross-tabs drag stops at hidden panel", () => {
+  const html =
+    "<p>before</p>" +
+    '<div class="code-tabs" data-code-tabs>' +
+    '<div role="tabpanel" class="code-tabs__panel"><pre><code>x = 1</code></pre></div>' +
+    '<div role="tabpanel" class="code-tabs__panel" hidden><pre><code>let x = 1;</code></pre></div>' +
+    "</div><p>after</p>";
+  const root = mount(html);
+  const beforeText = root.querySelectorAll("p")[0].firstChild!;
+  const afterText = root.querySelectorAll("p")[1].firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(beforeText, 0);
+  range.setEnd(afterText, 5);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 0,
+    endOffset: 11,
+    textSnippet: "beforex = 1",
+  });
+});
+
 test("selects standalone inline KaTeX math", () => {
   const root = mount(
     `<p>Cost is ${katexHtml("O(n \\log n)", '<span class="base">O(n log n)</span>')} total</p>`
@@ -260,6 +323,33 @@ test("skips KaTeX on leading edge", () => {
   range.setEnd(mathStart, 0);
 
   assert.deepEqual(serializeRange(root, range), {
+    startOffset: 0,
+    endOffset: 5,
+    textSnippet: "Cost ",
+  });
+});
+
+test("skips KaTeX at MathML boundary", () => {
+  const root = mount(
+    `<p>Cost ${katexHtml("n^2", '<span class="base">n2</span>')} here</p>`
+  );
+  const before = root.querySelector("p")!.firstChild!;
+  const katexEl = root.querySelector(".katex")!;
+  const mathmlText = root.querySelector(".katex-mathml mi")!.firstChild!;
+
+  const atSlotOne = root.ownerDocument.createRange();
+  atSlotOne.setStart(before, 0);
+  atSlotOne.setEnd(katexEl, 1);
+  assert.deepEqual(serializeRange(root, atSlotOne), {
+    startOffset: 0,
+    endOffset: 5,
+    textSnippet: "Cost ",
+  });
+
+  const inMathml = root.ownerDocument.createRange();
+  inMathml.setStart(before, 0);
+  inMathml.setEnd(mathmlText, 1);
+  assert.deepEqual(serializeRange(root, inMathml), {
     startOffset: 0,
     endOffset: 5,
     textSnippet: "Cost ",
@@ -544,6 +634,21 @@ test("allows selection with no highlights", () => {
   const text = (ctx.doc.querySelector("p") as HTMLElement).firstChild as Text;
   assert.equal(
     rangeTouchesHighlight(ctx.root, ctx.range(text, 0, text, 10)),
+    false
+  );
+});
+
+test("ignores marks inside hidden panels", () => {
+  const ctx = mountWithDoc(
+    '<div class="code-tabs">' +
+      '<div class="code-tabs__panel"><pre><code>x = 1</code></pre></div>' +
+      '<div class="code-tabs__panel" hidden><pre><code><mark data-highlight-id="h1">let x = 1;</mark></code></pre></div>' +
+      "</div><p>after</p>"
+  );
+  const pyCode = ctx.doc.querySelector(".code-tabs__panel:not([hidden]) code")!.firstChild!;
+  const afterP = ctx.doc.querySelector("p")!;
+  assert.equal(
+    rangeTouchesHighlight(ctx.root, ctx.range(pyCode, 0, afterP, 0)),
     false
   );
 });

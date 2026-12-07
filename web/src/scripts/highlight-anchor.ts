@@ -153,11 +153,20 @@ function maxNodeOffset(node: Node): number {
     : node.childNodes.length;
 }
 
+function isInHiddenCodePanel(node: Node): boolean {
+  const element =
+    node.nodeType === Node.ELEMENT_NODE
+      ? (node as Element)
+      : node.parentElement;
+  return Boolean(element?.closest?.(".code-tabs__panel[hidden]"));
+}
+
 /**
  * Whether `(container, offset)` sits at the leading visual edge of `katexEl`
- * with no visible math characters before it. Used to avoid grabbing an entire
- * `.katex` expression when a drag from preceding prose merely ends at offset 0
- * inside `.katex-html` (or `.katex`).
+ * with no visible math characters before it (including positions inside the
+ * visually-hidden `.katex-mathml` subtree or at `(katexEl, 1)` right before
+ * `.katex-html`). Used to avoid grabbing an entire `.katex` expression when a
+ * drag from preceding prose merely ends at the leading edge.
  */
 function isAtStartOfKatex(
   katexEl: HTMLElement,
@@ -168,10 +177,27 @@ function isAtStartOfKatex(
   if (!katexEl.contains(container)) return false;
   if (container === katexEl && offset === 0) return true;
 
-  const targetRoot = visualRoot.contains(container) ? visualRoot : katexEl;
-  const probe = katexEl.ownerDocument.createRange();
-  probe.setStart(targetRoot, 0);
-  probe.setEnd(container, Math.min(offset, maxNodeOffset(container)));
+  const doc = katexEl.ownerDocument;
+  const clampedOffset = Math.min(offset, maxNodeOffset(container));
+
+  if (visualRoot !== katexEl) {
+    const point = doc.createRange();
+    point.setStart(container, clampedOffset);
+    point.collapse(true);
+
+    const visualStart = doc.createRange();
+    visualStart.setStart(visualRoot, 0);
+    visualStart.collapse(true);
+
+    if (point.compareBoundaryPoints(point.START_TO_START, visualStart) <= 0) {
+      return true;
+    }
+    if (!visualRoot.contains(container)) return false;
+  }
+
+  const probe = doc.createRange();
+  probe.setStart(visualRoot, 0);
+  probe.setEnd(container, clampedOffset);
   return probe.toString().length === 0;
 }
 
@@ -187,10 +213,27 @@ function isAtEndOfKatex(
 ): boolean {
   if (!katexEl.contains(container)) return false;
 
-  const targetRoot = visualRoot.contains(container) ? visualRoot : katexEl;
-  const probe = katexEl.ownerDocument.createRange();
-  probe.setStart(container, Math.min(offset, maxNodeOffset(container)));
-  probe.setEnd(targetRoot, targetRoot.childNodes.length);
+  const doc = katexEl.ownerDocument;
+  const clampedOffset = Math.min(offset, maxNodeOffset(container));
+
+  if (visualRoot !== katexEl) {
+    const point = doc.createRange();
+    point.setStart(container, clampedOffset);
+    point.collapse(true);
+
+    const visualEnd = doc.createRange();
+    visualEnd.setStart(visualRoot, visualRoot.childNodes.length);
+    visualEnd.collapse(true);
+
+    if (point.compareBoundaryPoints(point.START_TO_START, visualEnd) >= 0) {
+      return true;
+    }
+    if (!visualRoot.contains(container)) return false;
+  }
+
+  const probe = doc.createRange();
+  probe.setStart(container, clampedOffset);
+  probe.setEnd(visualRoot, visualRoot.childNodes.length);
   return probe.toString().length === 0;
 }
 
@@ -287,6 +330,13 @@ export function serializeRange(
       continue;
     }
 
+    const unitNode = unit.kind === "text" ? unit.node : unit.element;
+    if (isInHiddenCodePanel(unitNode)) {
+      // Never capture or bridge across inactive code-tab panels.
+      if (startOffset !== null) break;
+      continue;
+    }
+
     const span = unitSpanInRange(unit, range, unitRange);
     if (!span) continue;
     if (startOffset === null) startOffset = span[0];
@@ -371,6 +421,7 @@ export function rangeTouchesHighlight(root: HTMLElement, range: Range): boolean 
   }
 
   for (const mark of root.querySelectorAll("mark[data-highlight-id]")) {
+    if (mark.closest(".code-tabs__panel[hidden]")) continue;
     if (range.intersectsNode?.(mark)) return true;
   }
   return false;
