@@ -22,7 +22,7 @@ Use this note when you know the algorithm and need the Rust spelling. It gives o
 > - Looking up syntax and APIs → [Rust Standard Library for DSA](../rust-standard-library/)
 > - Checking operation costs → [Rust Big O Cheatsheet](../rust-big-o-cheatsheet/)
 
-Baseline: Rust 1.93, edition 2021, `std` only. LeetCode does not let you add crates, so everything here is in the standard library.
+Baseline: `std` only (Rust 2021/2024 editions; repository crates use edition 2024). LeetCode does not let you add crates, so everything here is in the standard library.
 
 ---
 
@@ -258,7 +258,7 @@ fn kth_largest(nums: &[i32], k: usize) -> i32 {
 Tuples compare field by field, so `Reverse((dist, node))` orders by distance first. That's all Dijkstra needs:
 
 ```rust
-fn dijkstra(adj: &Vec<Vec<(usize, i64)>>, src: usize) -> Vec<i64> {
+fn dijkstra(adj: &[Vec<(usize, i64)>], src: usize) -> Vec<i64> {
     let mut dist = vec![i64::MAX; adj.len()];
     let mut heap = BinaryHeap::new();
     dist[src] = 0;
@@ -507,4 +507,5 @@ The helper is not the algorithm.
 - [Rust Standard Library for DSA](../rust-standard-library/): full APIs by type
 - [Rust Big O Cheatsheet](../rust-big-o-cheatsheet/): operation costs
 - [Python DSA Quick Reference](../python-dsa-toolkit/): the same job in Python
+- [Julia DSA Quick Reference](../julia-dsa-toolkit/): the same job in Julia
 - [TypeScript DSA Quick Reference](../typescript-dsa-toolkit/): the same job in TypeScript

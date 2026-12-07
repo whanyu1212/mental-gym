@@ -17,7 +17,7 @@ const notes = new Map((await getCollection('notes')).map(note => [note.id, note]
       {languageTracks.map(track => <a class="track-card" href={withBase(`/learn/${track.id}/`)}>
         <div class="card-top"><span class="language-mark" aria-hidden="true">{track.mark}</span><span>2 starter lessons available</span></div>
         <h3>{track.name}</h3><p class="focus">{track.focus}</p><p>{track.description}</p>
-        <div class="card-bottom"><span>{track.references.length ? `${track.references.length} reference notes` : 'Reference notes coming next'}{track.practice.length ? ` · ${track.practice.length} practice links` : ' · Guided practice coming next'}</span><strong>Explore {track.name} <span aria-hidden="true">→</span></strong></div>
+        <div class="card-bottom"><span>{track.references.length ? `${track.references.length} reference ${track.references.length === 1 ? 'note' : 'notes'}` : 'Reference notes coming next'}{track.practice.length ? ` · ${track.practice.length} practice ${track.practice.length === 1 ? 'link' : 'links'}` : ' · Guided practice coming next'}</span><strong>Explore {track.name} <span aria-hidden="true">→</span></strong></div>
       </a>)}
     </div>
   </section>

@@ -11,6 +11,7 @@
   "scripts": {
     "leetcode": "bun",
     "typecheck": "tsc --noEmit",
+    "typecheck:file": "tsc --ignoreConfig --strict --noEmit --target ES2022 --lib ES2022 --module ESNext --moduleResolution bundler --allowImportingTsExtensions --types bun --typeRoots ./node_modules/@types --skipLibCheck",
     "web:dev": "bun run --cwd web dev",
     "web:test": "bun run --cwd web test",
     "web:build": "bun run --cwd web build"

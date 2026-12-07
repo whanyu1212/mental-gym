@@ -29,7 +29,7 @@ notes/
 ├── foundations/            # complexity analysis and interview questions
 ├── patterns/               # DSA patterns: arrays & hashing, two pointers, sliding window, …
 ├── languages/             # setup and essentials for Python, Julia, TypeScript, Rust
-├── toolkits/               # language references (Python, TypeScript, Rust)
+├── toolkits/               # language references (Python, Julia, TypeScript, Rust)
 ├── ml/                     # model foundations and from-scratch implementations
 ├── system-design/          # architecture case studies
 ├── recommendation-system/  # experimentation and metrics collection

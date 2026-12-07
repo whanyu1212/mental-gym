@@ -21,7 +21,7 @@ Use this note to check what a Rust operation costs. It is the performance refere
 > - Looking up syntax and APIs → [Rust Standard Library for DSA](../rust-standard-library/)
 > - Checking operation costs → **Rust Big O Cheatsheet** (this note)
 
-Baseline: Rust 1.93, edition 2021. The collection costs come from the table in the [`std::collections` docs](https://doc.rust-lang.org/std/collections/index.html#performance) and from each method's own documentation. When a figure describes the current implementation rather than a documented guarantee, the note says so.
+Baseline: `std` only (Rust 2021/2024 editions; repository crates use edition 2024). The collection costs come from the table in the [`std::collections` docs](https://doc.rust-lang.org/std/collections/index.html#performance) and from each method's own documentation. When a figure describes the current implementation rather than a documented guarantee, the note says so.
 
 ## How to Read the Labels
 

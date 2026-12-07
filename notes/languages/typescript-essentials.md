@@ -15,7 +15,7 @@ tags:
 
 TypeScript checks JavaScript code before it runs. The useful habit is to ask two questions separately: **what values can this type contain?** and **what will JavaScript do with the value at runtime?**
 
-Save the main example as `/tmp/mental-gym-typescript-essentials.ts`. Run it with `bun run /tmp/mental-gym-typescript-essentials.ts`, then strictly check it with the standalone `tsc` command from [TypeScript — Start Here](../typescript-start-here/), replacing the two greeting paths with this file.
+Save the main example as `build/scratch/ts_essentials.ts`. Run it with `bun run build/scratch/ts_essentials.ts`, then strictly check it with `bun run typecheck:file build/scratch/ts_essentials.ts` (defined in the repository's root `package.json`, as introduced in [TypeScript — Start Here](../typescript-start-here/)).
 
 ## A complete example
 
@@ -101,9 +101,37 @@ function clamp(value: number, low: number, high: number): number {
 
 Prefer a union such as `string | number[]` when a value really has multiple valid shapes. Avoid `any`: it turns off useful checking. `unknown` accepts any value but forces you to inspect it before use.
 
-TypeScript narrows a union after checks such as `input === null`, `typeof input === "string"`, `Array.isArray(input)`, or a discriminant field. In `parseScores`, each return removes one case; the last branch can only be the array case. The [official narrowing chapter](https://www.typescriptlang.org/docs/handbook/2/narrowing.html) develops this control-flow reasoning.
+TypeScript narrows a union after checks such as `input === null`, `typeof input === "string"`, `Array.isArray(input)`, or a discriminant field. In `parseScores`, each return removes one case; the last branch can only be the array case. For domain states, pair a literal tag field with `switch`:
 
-`for...of` iterates values. A classic `for (let i = 0; i < xs.length; i++)` loop gives an index. `break`, `continue`, and early `return` work as in many C-like languages.
+```ts
+type LookupResult =
+  | { kind: "ok"; value: number }
+  | { kind: "empty" };
+
+function describeLookup(res: LookupResult): string {
+  switch (res.kind) {
+    case "ok":
+      return `found ${res.value}`;
+    case "empty":
+      return "none";
+  }
+}
+assert(describeLookup({ kind: "ok", value: 4 }) === "found 4", "narrows ok branch");
+```
+
+The [official narrowing chapter](https://www.typescriptlang.org/docs/handbook/2/narrowing.html) develops this control-flow reasoning.
+
+`for...of` iterates values, a classic `for (let i = 0; i < xs.length; i++)` loop gives an index, and `while` repeats until a condition turns false (`break`, `continue`, and early `return` work as in many C-like languages):
+
+```ts
+let left = 0;
+let right = 4;
+while (left < right) {
+  left += 1;
+  right -= 1;
+}
+assert(left === 2 && right === 2, "pointers meet in the middle");
+```
 
 ## `undefined` and `null` are explicit cases
 
@@ -193,6 +221,49 @@ assert(limit + 1 === limit + 2, "distinct integers can collapse");
 
 Use `bigint` for integer arithmetic beyond the safe range, and do not mix `number` and `bigint` operands. Decimal arithmetic such as `0.1 + 0.2` can also round. MDN's [`Number` reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number) documents the runtime limits.
 
+## Interfaces and classes
+
+Both `interface` and `type` describe object shapes. Prefer `type` for unions, primitives, and tuples; use `interface` when describing an extensible object contract. Use a `class` when bundling state with methods (or implementing node structures like `ListNode`):
+
+```ts
+interface Scored {
+  score: number;
+}
+
+class ListNode {
+  val: number;
+  next: ListNode | null;
+
+  constructor(val = 0, next: ListNode | null = null) {
+    this.val = val;
+    this.next = next;
+  }
+}
+
+const item: Scored = { score: 10 };
+const head = new ListNode(item.score, new ListNode(20));
+assert(head.next?.val === 20, "linked node holds next reference");
+```
+
+## Errors are part of the function contract
+
+Throw an `Error` when a function cannot uphold its contract. In a `catch (error)` block under strict TypeScript, `error` has type `unknown`, so check `error instanceof Error` before reading `.message`:
+
+```ts
+function requirePositive(n: number): number {
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`expected positive number, got ${n}`);
+  return n;
+}
+
+let caughtMessage = "";
+try {
+  requirePositive(0);
+} catch (error) {
+  caughtMessage = error instanceof Error ? error.message : String(error);
+}
+assert(caughtMessage.includes("expected positive"), "caught thrown Error");
+```
+
 ## Modules connect files
 
 Any file with a top-level `import` or `export` is a module. Export the smallest public surface and import it by name.
@@ -214,14 +285,14 @@ if (clamp(12, 0, 10) !== 10) throw new Error("clamp failed");
 console.log("module check passed");
 ```
 
-Run `bun run main.ts`. From the repository root, strictly check both files by passing their paths to the standalone command from the setup lesson. Use `import type { Name } from "..."` when an import is used only as a type under the repository's `verbatimModuleSyntax` setting. The [TypeScript modules guide](https://www.typescriptlang.org/docs/handbook/modules.html) explains the module model; the runtime or bundler still decides how files are found and executed.
+Run `bun run main.ts`. From the repository root, strictly check both files with `bun run typecheck:file math.ts main.ts` (passing their paths from the repository root, e.g. under `build/scratch/`). Use `import type { Name } from "..."` when an import is used only as a type under the repository's `verbatimModuleSyntax` setting. The [TypeScript modules guide](https://www.typescriptlang.org/docs/handbook/modules.html) explains the module model; the runtime or bundler still decides how files are found and executed.
 
 ## Practice
 
 1. **Normalize an optional tag.** Write `normalizeTag(tag: string | null): string` that trims and lowercases a tag, returning `"untagged"` for `null` or an empty result. Check `"  TS "`, `"   "`, and `null`. **Answer guidance:** narrow `null` first, then compute one trimmed value and use an explicit empty-string check.
 2. **Count words.** Write `wordCounts(words: readonly string[]): Map<string, number>`. Check repeated words and an empty list. **Answer guidance:** for each word, set `(counts.get(word) ?? 0) + 1`; do not use object property syntax on a `Map`.
 3. **Preserve the caller's array.** Return ascending unique numbers without changing the input. Check both the result and the original. **Answer guidance:** combine `new Set(values)`, spread, and numeric `sort` in that order.
-4. **Split a module.** Export one practice function from `practice.ts`, import it into `practice.test.ts`, and test it with `bun:test`. **Check:** run both `bun test /absolute/path/practice.test.ts` and the focused strict compiler command.
+4. **Split a module.** Export one practice function from `practice.ts`, import it into `practice.test.ts`, and test it with `bun:test`. **Check:** save both files in `build/scratch/`, then run `bun test build/scratch/practice.test.ts` and `bun run typecheck:file build/scratch/practice.ts build/scratch/practice.test.ts`.
 
 When your checks pass, compare the choices above with the [TypeScript DSA toolkit](../typescript-dsa-toolkit/), then return to the [TypeScript learning track](../../learn/typescript/).
 
