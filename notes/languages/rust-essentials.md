@@ -1,7 +1,7 @@
 ---
 title: Rust Essentials
 slug: rust-essentials
-description: Ownership, borrowing, slices, strings, explicit absence and errors, iterators, and collections in one runnable Rust example.
+description: Ownership, borrowing, slices, strings, structs and enums, explicit absence and errors, iterators, and collections in runnable Rust examples.
 category: Languages
 order: -1
 status: stable
@@ -15,7 +15,7 @@ tags:
 
 Rust asks you to make ownership and failure visible. Once you can answer “who owns this value, who is borrowing it, and what can fail?”, the rest of the syntax becomes much easier to read.
 
-Use the scratch Cargo package from [Rust — Start Here](../rust-start-here/). Replace its `src/main.rs` with the complete example below, then run `cargo run` and `cargo test` from the directory containing the scratch `Cargo.toml`.
+Use the scratch Cargo package in `build/scratch/rust_first` from [Rust — Start Here](../rust-start-here/). Replace its `src/main.rs` with any snippet below (wrapped in `fn main()` or called from `main`), then run `cargo run` and `cargo test` inside `build/scratch/rust_first`.
 
 ## Bindings, functions, and control flow
 
@@ -47,7 +47,184 @@ fn main() {
 
 The final `result` has no semicolon, so it is the function's return expression. `if` can also produce a value when every branch has the same type. `for` visits each array element. Use `while` for condition-driven repetition and `loop` for a loop that exits with `break`.
 
-## A complete example
+Indices in Rust use `usize`, which cannot be negative. Subtracting `1` from `0usize` panics in debug builds and wraps in release builds, so start reverse/neighbor loops from `1` or use `i.checked_sub(1)`.
+
+## Ownership comes first
+
+Every value has an owner. When the owner leaves scope, Rust drops the value. Assignment or a by-value function call usually **moves** a non-`Copy` value such as `String`:
+
+```rust
+fn check_move() {
+    let first = String::from("warm-up");
+    let second = first;
+    assert_eq!(second, "warm-up");
+    // println!("{first}"); // would not compile: ownership moved to second
+}
+```
+
+Small scalar types such as `i32` implement `Copy`, so assigning them copies the bits rather than invalidating the original. For owned heap data, use `.clone()` only when you truly need another owned copy. Cloning merely to satisfy the compiler often hides a borrowing design that would be clearer.
+
+The Rust Book's [ownership chapter](https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html) explains how these rules provide memory safety without a garbage collector.
+
+## Borrow with references
+
+`&T` temporarily shares a value without taking ownership. `&mut T` permits mutation, but Rust allows only one active mutable borrow of a value at a time and will not combine it with active shared borrows:
+
+```rust
+fn add_bonus(values: &mut Vec<i32>, bonus: i32) {
+    for value in values.iter_mut() {
+        *value += bonus;
+    }
+}
+
+fn total(values: &[i32]) -> i32 {
+    values.iter().sum()
+}
+
+fn check_borrows() {
+    let mut nums = vec![10, 20];
+    add_bonus(&mut nums, 5);
+    assert_eq!(total(&nums), 40);
+    assert_eq!(nums, vec![15, 25]); // caller still owns nums
+}
+```
+
+Use borrowing in function parameters when the function only needs to read or briefly modify a caller-owned value. Use an owned parameter when the function should store, consume, or transform ownership of that value.
+
+## Slices are borrowed views
+
+`&[T]` is a borrowed view over zero or more contiguous `T` values. It accepts a `Vec<T>`, an array, or another slice without allocating:
+
+```rust
+fn first(values: &[i32]) -> Option<i32> {
+    values.first().copied()
+}
+
+fn check_slices() {
+    let array = [4, 8, 15];
+    let vector = vec![16, 23, 42];
+    assert_eq!(first(&array), Some(4));
+    assert_eq!(first(&vector[1..]), Some(23));
+}
+```
+
+Prefer `&[T]` over `&Vec<T>` for read-only sequence parameters. The standard [slice reference](https://doc.rust-lang.org/reference/types/slice.html) describes slices as dynamically sized borrowed views with bounds-checked safe access.
+
+## `String`, `&str`, and UTF-8
+
+`String` owns a growable UTF-8 buffer. `&str` borrows UTF-8 text, whether from a `String`, a literal, or a substring. A function that only reads text usually accepts `&str`.
+
+String indexing such as `word[0]` is forbidden because one user-perceived character can occupy multiple bytes and a byte index may land inside a UTF-8 encoding:
+
+```rust
+fn check_utf8() {
+    let word = String::from("café");
+    assert_eq!(word.len(), 5);           // UTF-8 bytes
+    assert_eq!(word.chars().count(), 4); // Unicode scalar values
+}
+```
+
+Choose the unit you mean:
+
+- `text.len()` counts bytes.
+- `text.chars()` iterates Unicode scalar values.
+- `text.bytes()` iterates raw bytes.
+- `text.graphemes(...)` needs an external Unicode segmentation crate; it is not in `std`.
+
+The official [`String` module](https://doc.rust-lang.org/std/string/) defines it as UTF-8 encoded and growable.
+
+## Structs, `impl`, and custom enums
+
+`struct` groups named fields, and `impl` attaches methods that borrow `&self`, mutate `&mut self`, or construct values without `self` (like `new`). Custom `enum` types model mutually exclusive states, and `match` forces you to handle every variant:
+
+```rust
+enum Band {
+    Strong,
+    Building,
+}
+
+struct Tally {
+    count: usize,
+    total: i32,
+}
+
+impl Tally {
+    fn new() -> Self {
+        Self { count: 0, total: 0 }
+    }
+
+    fn add(&mut self, score: i32) {
+        self.count += 1;
+        self.total += score;
+    }
+
+    fn band(&self) -> Band {
+        if self.total >= 10 { Band::Strong } else { Band::Building }
+    }
+}
+```
+
+In `match band { Band::Strong => ..., Band::Building => ... }`, omitting a variant is a compile error. On LeetCode, Rust problem stubs use this same `impl Solution { pub fn ... }` syntax for your entry function.
+
+## `Option` and `Result` make branches explicit
+
+Rust has no general-purpose null value. `Option<T>` represents `Some(T)` or `None` when absence is an expected outcome. `Result<T, E>` represents `Ok(T)` or `Err(E)` when an operation can fail and the caller needs the reason.
+
+Handle these enums with `match`, `if let`, combinators like `map`, or the `?` operator to propagate errors early:
+
+```rust
+fn parse_positive(text: &str) -> Result<i32, String> {
+    let value = text
+        .trim()
+        .parse::<i32>()
+        .map_err(|_| format!("invalid integer: {text}"))?;
+    if value <= 0 {
+        return Err(String::from("value must be positive"));
+    }
+    Ok(value)
+}
+```
+
+Reserve `unwrap` and `expect` for tests, quick experiments, or cases where a violated invariant should stop the program. The official [error-handling chapter](https://doc.rust-lang.org/book/ch09-00-error-handling.html) distinguishes recoverable `Result` errors from unrecoverable panics.
+
+## Iterators express a data pipeline
+
+Calling `.iter()` borrows collection elements, and `.iter_mut()` mutably borrows them. Calling `.into_iter()` on an owned collection consumes it; calling it on a reference follows that reference's `IntoIterator` implementation and borrows instead. Iterator adapters are lazy until a consumer such as `collect`, `sum`, `find`, or a `for` loop drives them:
+
+```rust
+fn sum_even_squares(nums: &[i32]) -> i32 {
+    nums.iter().copied().filter(|x| x % 2 == 0).map(|x| x * x).sum()
+}
+```
+
+Use a `for` loop when control flow or mutation is clearer. Use iterator chains when each stage is a simple transformation. The standard [`Iterator` documentation](https://doc.rust-lang.org/std/iter/trait.Iterator.html) lists adapters and consumers.
+
+## Collections encode intent
+
+Three standard collections cover most everyday problems:
+
+- `Vec<T>`: ordered, growable sequence; also a stack with `push` and `pop`.
+- `HashSet<T>`: unique membership.
+- `HashMap<K, V>`: key-to-value lookup; `get` returns `Option<&V>`.
+
+```rust
+use std::collections::{HashMap, HashSet};
+
+fn count_unique_and_freq(nums: &[i32]) -> (usize, HashMap<i32, usize>) {
+    let unique: HashSet<i32> = nums.iter().copied().collect();
+    let mut freq = HashMap::new();
+    for &x in nums {
+        *freq.entry(x).or_insert(0) += 1;
+    }
+    (unique.len(), freq)
+}
+```
+
+Other useful choices include `VecDeque<T>` for a queue, `BTreeMap<K, V>` for sorted keys, and `BinaryHeap<T>` for a max-priority queue. The official [`std::collections` guide](https://doc.rust-lang.org/std/collections/) gives selection guidance.
+
+## Putting it together: a complete example
+
+This complete `src/main.rs` combines borrowing, slices, structs, enums, `Option`, `Result`, iterators, collections, and unit tests. Run `cargo run` and `cargo test` inside `build/scratch/rust_first`:
 
 ```rust
 use std::collections::{HashMap, HashSet};
@@ -107,10 +284,6 @@ fn main() -> Result<(), String> {
         println!("label: {label}");
     }
 
-    let word = String::from("café");
-    assert_eq!(word.len(), 5);          // UTF-8 bytes
-    assert_eq!(word.chars().count(), 4); // Unicode scalar values
-
     println!("summary: {summary:?}");
     Ok(())
 }
@@ -147,101 +320,7 @@ label: strong
 summary: Summary { total: 27, unique: 2 }
 ```
 
-`cargo test` should report `2 passed` and `0 failed`.
-
-## Ownership comes first
-
-Every value has an owner. When the owner leaves scope, Rust drops the value. Assignment or a by-value function call usually **moves** a non-`Copy` value such as `String`. The following helper is self-contained; paste it above `main` and call `check_move()` from `main` if you want its assertion to run:
-
-```rust
-fn check_move() {
-    let first = String::from("warm-up");
-    let second = first;
-    assert_eq!(second, "warm-up");
-    // println!("{first}"); // would not compile: ownership moved to second
-}
-```
-
-Small scalar types such as `i32` implement `Copy`, so assigning them copies the bits rather than invalidating the original. For owned heap data, use `.clone()` only when you truly need another owned copy. Cloning merely to satisfy the compiler often hides a borrowing design that would be clearer.
-
-The Rust Book's [ownership chapter](https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html) explains how these rules provide memory safety without a garbage collector.
-
-## Borrow with references
-
-`&T` temporarily shares a value without taking ownership. `&mut T` permits mutation, but Rust allows only one active mutable borrow of a value at a time and will not combine it with active shared borrows.
-
-In the example:
-
-- `parse_scores(&input)` borrows the `String` as `&str`, so `main` still owns `input` afterward.
-- `summarize(&scores)` borrows the vector as an integer slice.
-- `label_for(&labels, 10)` borrows the map and returns a borrowed `&str` tied to the map's data.
-
-Use borrowing in function parameters when the function only needs to read or briefly modify a caller-owned value. Use an owned parameter when the function should store, consume, or transform ownership of that value.
-
-## Slices are borrowed views
-
-`&[T]` is a borrowed view over zero or more contiguous `T` values. It accepts a `Vec<T>`, an array, or another slice without allocating. Paste both helpers above `main` and call `check_slices()` from `main` to run the assertions:
-
-```rust
-fn first(values: &[i32]) -> Option<i32> {
-    values.first().copied()
-}
-
-fn check_slices() {
-    let array = [4, 8, 15];
-    let vector = vec![16, 23, 42];
-    assert_eq!(first(&array), Some(4));
-    assert_eq!(first(&vector[1..]), Some(23));
-}
-```
-
-Prefer `&[T]` over `&Vec<T>` for read-only sequence parameters. The standard [slice reference](https://doc.rust-lang.org/reference/types/slice.html) describes slices as dynamically sized borrowed views with bounds-checked safe access.
-
-## `String`, `&str`, and UTF-8
-
-`String` owns a growable UTF-8 buffer. `&str` borrows UTF-8 text, whether from a `String`, a literal, or a substring. A function that only reads text usually accepts `&str`.
-
-String indexing such as `word[0]` is forbidden because one user-perceived character can occupy multiple bytes and a byte index may land inside a UTF-8 encoding. Choose the unit you mean:
-
-- `text.len()` counts bytes.
-- `text.chars()` iterates Unicode scalar values.
-- `text.bytes()` iterates raw bytes.
-- `text.graphemes(...)` needs an external Unicode segmentation crate; it is not in `std`.
-
-The official [`String` module](https://doc.rust-lang.org/std/string/) defines it as UTF-8 encoded and growable. The example's `"café"` has five bytes and four `char` values.
-
-## `Option` and `Result` make branches explicit
-
-Rust has no general-purpose null value. `Option<T>` represents `Some(T)` or `None`. Use it when absence is an expected outcome, as `first_positive` does.
-
-`Result<T, E>` represents `Ok(T)` or `Err(E)`. Use it when an operation can fail and the caller needs the reason. `parse_scores` preserves a useful message instead of panicking.
-
-Handle these enums with `match`, `if let`, methods such as `map`, or the `?` operator. In `main`, `parse_scores(&input)?` extracts the `Vec` on success and returns the `String` error from `main` on failure. The return type `Result<(), String>` makes that propagation legal.
-
-Reserve `unwrap` and `expect` for tests, quick experiments, or cases where a violated invariant should stop the program. The official [error-handling chapter](https://doc.rust-lang.org/book/ch09-00-error-handling.html) distinguishes recoverable `Result` errors from unrecoverable panics.
-
-## Iterators express a data pipeline
-
-Calling `.iter()` borrows collection elements, and `.iter_mut()` mutably borrows them. Calling `.into_iter()` on an owned collection consumes it; calling it on a reference follows that reference's `IntoIterator` implementation and borrows instead. Iterator adapters are lazy until a consumer such as `collect`, `sum`, `find`, or a `for` loop drives them.
-
-`parse_scores` is a pipeline:
-
-1. `split` yields borrowed `&str` pieces.
-2. `map(str::trim)` removes surrounding whitespace.
-3. The second `map` parses each piece into a `Result<i32, String>`.
-4. `collect` turns an iterator of results into one `Result<Vec<i32>, String>`, stopping at the first error.
-
-Use a `for` loop when control flow or mutation is clearer. Use iterator chains when each stage is a simple transformation. The standard [`Iterator` documentation](https://doc.rust-lang.org/std/iter/trait.Iterator.html) lists adapters and consumers.
-
-## Collections encode intent
-
-The example uses three common standard collections:
-
-- `Vec<T>`: ordered, growable sequence; also a stack with `push` and `pop`.
-- `HashSet<T>`: unique membership, used to count distinct scores.
-- `HashMap<K, V>`: key-to-value lookup; `get` returns `Option<&V>`.
-
-Other useful choices include `VecDeque<T>` for a queue, `BTreeMap<K, V>` for sorted keys, and `BinaryHeap<T>` for a max-priority queue. The official [`std::collections` guide](https://doc.rust-lang.org/std/collections/) gives selection guidance.
+`cargo test` should report `2 passed` and `0 failed`. Notice how `parse_scores(&input)?` borrows `input` as `&str`, `summarize(&scores)` borrows the vector as a slice, and `label_for(&labels, 10)` returns an `Option<&str>` tied to `labels`.
 
 ## Practice
 

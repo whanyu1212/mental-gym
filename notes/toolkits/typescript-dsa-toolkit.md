@@ -424,6 +424,7 @@ The helper is not the algorithm.
 - [TypeScript Standard Library for DSA](../typescript-standard-library/) — full API behavior, plus heap, queue, and binary-search substitutes
 - [TypeScript Big O Cheatsheet](../typescript-big-o-cheatsheet/) — operation costs and engine differences
 - [Python DSA Quick Reference](../python-dsa-toolkit/) — the same job in Python
+- [Julia DSA Quick Reference](../julia-dsa-toolkit/) — the same job in Julia
 - [Rust DSA Quick Reference](../rust-dsa-toolkit/) — the same job in Rust
 - [Sliding Window](../sliding_window/)
 - [Two Pointers](../two_pointers/)

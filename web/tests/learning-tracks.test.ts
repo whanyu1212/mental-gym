@@ -6,9 +6,13 @@ import { noteFiles } from "./note-files.ts";
 
 const notes = new Map(noteFiles(new URL("../../notes/", import.meta.url)).map(note => [note.id, note]));
 
-test("each supported language has one learning track", () => {
+test("each supported language has one learning track with references and practice links", () => {
   assert.deepEqual(languageTracks.map(track => track.id), learningLanguages.map(language => language.id));
   assert.equal(new Set(languageTracks.map(track => track.id)).size, languageTracks.length);
+  for (const track of languageTracks) {
+    assert.ok(track.references.length > 0, `${track.id} is missing reference notes`);
+    assert.ok(track.practice.length > 0, `${track.id} is missing practice links`);
+  }
 });
 
 test("learning paths resolve published notes without duplicate references", () => {
@@ -35,9 +39,9 @@ test("track practice links have a solution in that language", () => {
 });
 
 
-test("starter lessons appear in their language's notes filter", () => {
+test("track lessons and references appear in their language's notes filter", () => {
   for (const track of languageTracks) {
-    for (const lesson of [track.setup, track.essentials]) {
+    for (const lesson of [track.setup, track.essentials, ...track.references]) {
       const note = notes.get(lesson.noteId);
       assert.ok(note, `missing lesson ${lesson.noteId}`);
       assert.match(note.frontmatter, new RegExp(`^  - ${track.id}$`, "m"), `${lesson.noteId} is missing its language tag`);
