@@ -38,6 +38,7 @@ const { noteId } = Astro.props;
 <script>
   import {
     isAnchorValid,
+    migrateLegacyAnchor,
     rangePieces,
     rangeTouchesHighlight,
     recoverAnchor,
@@ -48,7 +49,11 @@ const { noteId } = Astro.props;
     getHighlightsForNote,
     putHighlight,
   } from "../scripts/highlight-db";
-  import type { Highlight, HighlightColor } from "../scripts/highlight-types";
+  import {
+    CURRENT_ANCHOR_VERSION,
+    type Highlight,
+    type HighlightColor,
+  } from "../scripts/highlight-types";
 
   class NoteHighlighter extends HTMLElement {
     orphanCount!: number;
@@ -76,6 +81,7 @@ const { noteId } = Astro.props;
      * destroys and recreates every <mark>, so a stale element reference
      * would already be detached from the document by the time it mattered. */
     private returnFocusToId: string | null = null;
+    private renderGeneration = 0;
 
     async connectedCallback() {
       this.noteId = this.dataset.noteId ?? "";
@@ -99,6 +105,16 @@ const { noteId } = Astro.props;
     }
 
     private bindEvents() {
+      // Keep the browser's text selection intact when clicking popover buttons
+      // (swatches, Note, Save, Cancel, Remove) so selectionchange doesn't fire
+      // mid-click and discard pendingRange before the click handler runs.
+      this.popover.addEventListener("mousedown", (event) => {
+        if ((event.target as HTMLElement | null)?.closest?.("textarea, input")) {
+          return;
+        }
+        event.preventDefault();
+      });
+
       // Selecting text opens the create popover.
       document.addEventListener("selectionchange", () => this.onSelectionChange());
 
@@ -190,15 +206,31 @@ const { noteId } = Astro.props;
     // ── Selection → popover ────────────────────────────────────
 
     private onSelectionChange() {
+      // Interacting with the popover (e.g. focusing or selecting inside the
+      // note textarea) moves selection/focus out of the note body and must not
+      // discard pendingRange.
+      if (this.popover.contains(document.activeElement)) return;
+
       const selection = document.getSelection();
-      if (!selection || selection.isCollapsed || !this.root) return;
+      if (!selection || selection.isCollapsed || !this.root) {
+        if (this.pendingRange !== null && !this.popover.hidden) this.close();
+        return;
+      }
 
       const range = selection.getRangeAt(0);
+      if (
+        this.popover.contains(range.startContainer) ||
+        this.popover.contains(range.endContainer)
+      ) {
+        return;
+      }
+
       // Ignore selections that start or end outside the note body.
       if (
         !this.root.contains(range.startContainer) ||
         !this.root.contains(range.endContainer)
       ) {
+        if (this.pendingRange !== null && !this.popover.hidden) this.close();
         return;
       }
       // Don't hijack a click on an existing highlight, and don't let a new
@@ -221,14 +253,38 @@ const { noteId } = Astro.props;
       }
 
       const serialized = serializeRange(this.root, range);
-      if (!serialized) return;
+      if (!serialized) {
+        if (this.pendingRange !== null && !this.popover.hidden) this.close();
+        return;
+      }
 
       this.pendingRange = serialized;
       this.activeId = null;
       this.removeButton.hidden = true;
       this.noteEditor.hidden = true;
       this.noteInput.value = "";
-      this.showPopoverAt(range.getBoundingClientRect());
+      this.showPopoverAt(
+        this.selectionRect(range, serialized.startOffset, serialized.endOffset)
+      );
+    }
+
+    private selectionRect(
+      range: Range,
+      startOffset: number,
+      endOffset: number
+    ): DOMRect {
+      const rect = range.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0) return rect;
+      if (!this.root) return rect;
+
+      const first = rangePieces(this.root, startOffset, endOffset)[0];
+      if (!first) return rect;
+      if (first.kind === "katex") return first.element.getBoundingClientRect();
+
+      const fallback = this.root.ownerDocument.createRange();
+      fallback.setStart(first.node, first.startOffset);
+      fallback.setEnd(first.node, first.endOffset);
+      return fallback.getBoundingClientRect();
     }
 
     private async openForExisting(
@@ -363,6 +419,7 @@ const { noteId } = Astro.props;
           textSnippet: this.pendingRange.textSnippet,
           color,
           createdAt: new Date().toISOString(),
+          anchorVersion: CURRENT_ANCHOR_VERSION,
         };
         await putHighlight(highlight);
         document.getSelection()?.removeAllRanges();
@@ -395,6 +452,7 @@ const { noteId } = Astro.props;
           textSnippet: this.pendingRange.textSnippet,
           color: "yellow",
           createdAt: new Date().toISOString(),
+          anchorVersion: CURRENT_ANCHOR_VERSION,
           ...(text ? { note: text } : {}),
         };
         await putHighlight(highlight);
@@ -433,61 +491,133 @@ const { noteId } = Astro.props;
 
     private async renderStored() {
       if (!this.root) return;
+      const generation = ++this.renderGeneration;
       this.clearMarks();
 
       const highlights = await getHighlightsForNote(this.noteId);
+      if (generation !== this.renderGeneration) return;
       this.orphanCount = 0;
 
-      // Paint from the end backwards so earlier offsets stay valid while the
-      // DOM is being split by wrapRange.
-      const ordered = [...highlights].sort(
-        (a, b) => b.startOffset - a.startOffset
-      );
+      // Resolve and migrate every anchor against the clean DOM before painting
+      // any <mark> elements.
+      const resolved: Array<{
+        highlight: Highlight;
+        startOffset: number;
+        endOffset: number;
+      }> = [];
 
-      for (const highlight of ordered) {
-        let { startOffset, endOffset } = highlight;
+      for (const highlight of highlights) {
+        const isLegacyAnchor =
+          (highlight.anchorVersion ?? 1) < CURRENT_ANCHOR_VERSION;
 
-        if (
-          !isAnchorValid(
+        if (isLegacyAnchor) {
+          const migrated = migrateLegacyAnchor(
             this.root,
-            startOffset,
-            endOffset,
+            highlight.startOffset,
+            highlight.endOffset,
             highlight.textSnippet
-          )
-        ) {
+          );
+          if (migrated) {
+            const updated: Highlight = {
+              ...highlight,
+              startOffset: migrated.startOffset,
+              endOffset: migrated.endOffset,
+              textSnippet: migrated.textSnippet,
+              anchorVersion: CURRENT_ANCHOR_VERSION,
+            };
+            await putHighlight(updated);
+            if (generation !== this.renderGeneration) return;
+            resolved.push({
+              highlight: updated,
+              startOffset: migrated.startOffset,
+              endOffset: migrated.endOffset,
+            });
+            continue;
+          }
+
           const recovered = recoverAnchor(this.root, highlight.textSnippet);
           if (!recovered) {
             this.orphanCount += 1;
             continue;
           }
-          startOffset = recovered.startOffset;
-          endOffset = recovered.endOffset;
-          // Persist the repaired anchor so the next load is a clean hit.
-          await putHighlight({ ...highlight, startOffset, endOffset });
+          const updated: Highlight = {
+            ...highlight,
+            startOffset: recovered.startOffset,
+            endOffset: recovered.endOffset,
+            anchorVersion: CURRENT_ANCHOR_VERSION,
+          };
+          await putHighlight(updated);
+          if (generation !== this.renderGeneration) return;
+          resolved.push({
+            highlight: updated,
+            startOffset: recovered.startOffset,
+            endOffset: recovered.endOffset,
+          });
+          continue;
         }
 
-        this.paint(highlight, startOffset, endOffset);
+        if (
+          isAnchorValid(
+            this.root,
+            highlight.startOffset,
+            highlight.endOffset,
+            highlight.textSnippet
+          )
+        ) {
+          resolved.push({
+            highlight,
+            startOffset: highlight.startOffset,
+            endOffset: highlight.endOffset,
+          });
+          continue;
+        }
+
+        const recovered = recoverAnchor(this.root, highlight.textSnippet);
+        if (!recovered) {
+          this.orphanCount += 1;
+          continue;
+        }
+        const updated: Highlight = {
+          ...highlight,
+          startOffset: recovered.startOffset,
+          endOffset: recovered.endOffset,
+        };
+        // Persist the repaired anchor so the next load is a clean hit.
+        await putHighlight(updated);
+        if (generation !== this.renderGeneration) return;
+        resolved.push({
+          highlight: updated,
+          startOffset: recovered.startOffset,
+          endOffset: recovered.endOffset,
+        });
+      }
+
+      // Clear again right before painting synchronously so an overlapping
+      // async render can never nest marks.
+      this.clearMarks();
+
+      // Paint from the end backwards so earlier offsets stay valid while the
+      // DOM is being split by wrapRange.
+      resolved.sort((a, b) => b.startOffset - a.startOffset);
+      for (const item of resolved) {
+        this.paint(item.highlight, item.startOffset, item.endOffset);
       }
 
       this.reportOrphans();
     }
 
-    /** Wrap each text-node piece of the highlight in its own <mark>. */
+    /** Wrap each text-node or atomic math piece of the highlight in its own <mark>. */
     private paint(highlight: Highlight, start: number, end: number) {
       if (!this.root) return;
       const pieces = rangePieces(this.root, start, end);
       // A highlight crossing paragraphs or inline formatting paints as
-      // several <mark> pieces (one per text node), but it is one logical
-      // highlight -- only the first eligible piece becomes a tab stop, or a
-      // keyboard/screen-reader user would hit the same highlight, and hear
+      // several <mark> pieces (one per text node or math block), but it is one
+      // logical highlight -- only the first eligible piece becomes a tab stop,
+      // or a keyboard/screen-reader user would hit the same highlight, and hear
       // the same full snippet read out, once per piece.
       let tabStopAssigned = false;
 
       for (const piece of pieces) {
-        const range = document.createRange();
-        range.setStart(piece.node, piece.startOffset);
-        range.setEnd(piece.node, piece.endOffset);
-
         // A mark inside a link or button is already keyboard-reachable via
         // that control, and its own click handler already lets the control's
         // default action through (see the click listener above) rather than
@@ -496,13 +626,20 @@ const { noteId } = Astro.props;
         // interactive role inside another, which assistive tech disallows.
         // Such a piece is also not eligible to carry the highlight's single
         // tab stop, since the link already provides one.
-        const insideControl = piece.node.parentElement?.closest(
+        const parentElement =
+          piece.kind === "text"
+            ? piece.node.parentElement
+            : piece.element.parentElement;
+        const insideControl = parentElement?.closest(
           "a[href], button, [role='button']"
         );
 
         const mark = document.createElement("mark");
         mark.dataset.highlightId = highlight.id;
         mark.className = `hl hl-${highlight.color}`;
+        if (piece.kind === "katex") {
+          mark.classList.add("hl-math");
+        }
         if (highlight.note) {
           mark.classList.add("hl-has-note");
           mark.title = highlight.note;
@@ -518,11 +655,34 @@ const { noteId } = Astro.props;
               : `Highlighted: "${highlight.textSnippet}". Activate to edit.`
           );
         }
-        try {
-          range.surroundContents(mark);
-        } catch {
-          // surroundContents throws on partially-selected non-text nodes;
-          // those pieces are skipped rather than corrupting the DOM.
+
+        if (piece.kind === "katex") {
+          const parent = piece.element.parentNode;
+          if (!parent) continue;
+          parent.insertBefore(mark, piece.element);
+          mark.appendChild(piece.element);
+        } else {
+          const range = document.createRange();
+          range.setStart(piece.node, piece.startOffset);
+          range.setEnd(piece.node, piece.endOffset);
+          try {
+            range.surroundContents(mark);
+            const code = mark.parentElement;
+            if (code && code.tagName === "CODE" && !code.closest("pre")) {
+              const coversWholeCode = Array.from(code.childNodes).every(
+                (node) =>
+                  node === mark ||
+                  (node.nodeType === Node.TEXT_NODE &&
+                    (node.nodeValue ?? "").length === 0)
+              );
+              if (coversWholeCode) {
+                mark.classList.add("hl-code-full");
+              }
+            }
+          } catch {
+            // surroundContents throws on partially-selected non-text nodes;
+            // those pieces are skipped rather than corrupting the DOM.
+          }
         }
       }
     }
@@ -581,6 +741,85 @@ const { noteId } = Astro.props;
   /* A highlight carrying a note gets a subtle underline marker. */
   .prose mark.hl-has-note {
     border-bottom: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+
+  /* Inline code: move a full-pill highlight onto the <code> surface so
+     prose.css's 0.1em 0.4em padding does not draw a nested pill. Partial
+     highlights stay shaded only on the selected substring. */
+  .prose :not(pre) > code > mark.hl {
+    padding: 0;
+  }
+  .prose :not(pre) > code:has(> mark.hl-code-full) {
+    transition: background 0.15s ease, filter 0.15s ease;
+  }
+  .prose :not(pre) > code:has(> mark.hl-yellow.hl-code-full) {
+    background: color-mix(in srgb, #f6c945 38%, transparent);
+  }
+  .prose :not(pre) > code:has(> mark.hl-green.hl-code-full) {
+    background: color-mix(in srgb, #4ac97e 32%, transparent);
+  }
+  .prose :not(pre) > code:has(> mark.hl-blue.hl-code-full) {
+    background: color-mix(in srgb, #4aa8f0 32%, transparent);
+  }
+  .prose :not(pre) > code:has(> mark.hl-pink.hl-code-full) {
+    background: color-mix(in srgb, #f07aa8 32%, transparent);
+  }
+  .prose :not(pre) > code:has(> mark.hl-code-full):hover {
+    filter: brightness(1.15);
+  }
+  .prose :not(pre) > code:has(> mark.hl-code-full) > mark.hl {
+    background: transparent;
+  }
+  .prose :not(pre) > code:has(> mark.hl-code-full) > mark.hl:hover {
+    background: transparent;
+    filter: none;
+  }
+
+  /* Fenced code blocks use Shiki's dark surface (#24292e); zero padding
+     preserves line height while keeping token foreground colours intact. */
+  .prose pre mark.hl {
+    padding: 0;
+    border-radius: 2px;
+  }
+  .prose pre mark.hl-yellow {
+    --hl-fill: color-mix(in srgb, #f6c945 34%, transparent);
+  }
+  .prose pre mark.hl-green {
+    --hl-fill: color-mix(in srgb, #4ac97e 32%, transparent);
+  }
+  .prose pre mark.hl-blue {
+    --hl-fill: color-mix(in srgb, #4aa8f0 34%, transparent);
+  }
+  .prose pre mark.hl-pink {
+    --hl-fill: color-mix(in srgb, #f07aa8 34%, transparent);
+  }
+
+  /* Atomic KaTeX math expressions highlight as a single clean box. */
+  .prose mark.hl-math {
+    display: inline-block;
+    padding: 0.05em 0.15em;
+    vertical-align: baseline;
+  }
+  .prose .katex-display > mark.hl-math > .katex {
+    display: block;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .prose .katex-display > mark.hl-math > .katex > .katex-html {
+    display: block;
+    position: relative;
+  }
+  .prose .katex-display > mark.hl-math > .katex > .katex-html > .tag {
+    position: absolute;
+    right: 0;
+  }
+  .prose .katex-display.leqno > mark.hl-math > .katex > .katex-html > .tag {
+    left: 0;
+    right: auto;
+  }
+  .prose .katex-display.fleqn > mark.hl-math > .katex {
+    padding-left: 2em;
+    text-align: left;
   }
 </style>
 
