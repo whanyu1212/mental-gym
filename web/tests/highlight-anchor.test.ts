@@ -5,6 +5,7 @@ import { JSDOM } from "jsdom";
 import {
   highlightableText,
   isAnchorValid,
+  migrateLegacyAnchor,
   rangePieces,
   rangeTouchesHighlight,
   recoverAnchor,
@@ -24,29 +25,42 @@ function mount(html: string): HTMLElement {
   return dom.window.document.querySelector(".prose") as HTMLElement;
 }
 
-test("text-space concatenates paragraphs in document order", () => {
+function katexHtml(tex: string, visualHtml: string): string {
+  return (
+    `<span class="katex">` +
+    `<span class="katex-mathml"><math><semantics><mrow><mi>${tex}</mi></mrow>` +
+    `<annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span>` +
+    `<span class="katex-html" aria-hidden="true">${visualHtml}</span>` +
+    `</span>`
+  );
+}
+
+test("concatenates paragraphs in order", () => {
   const root = mount("<p>Hello </p><p>world</p>");
   assert.equal(highlightableText(root), "Hello world");
 });
 
-test("code, math, and viz subtrees are excluded from text-space", () => {
+test("excludes interactive and opt-out subtrees", () => {
   const root = mount(
-    '<p>before </p><pre>ignored</pre><span class="katex">x^2</span>' +
+    '<p>before </p><div data-no-highlight>ignored</div>' +
+      '<div class="code-tabs__list"><button>Python</button></div>' +
       "<algo-player>steps</algo-player><p> after</p>"
   );
   assert.equal(highlightableText(root), "before  after");
 });
 
-test("any custom element is excluded, not just algo-player by name", () => {
+test("excludes any unlisted custom element", () => {
   // ~25 interactive viz components are embedded across the notes and new
   // ones are added regularly; excluding them by convention (hyphenated tag
   // name, the platform's own rule for custom elements) rather than an
   // enumerated list means a brand-new, never-listed tag is still excluded.
-  const root = mount("<p>before</p><totally-unlisted-widget>hidden</totally-unlisted-widget><p>after</p>");
+  const root = mount(
+    "<p>before</p><totally-unlisted-widget>hidden</totally-unlisted-widget><p>after</p>"
+  );
   assert.equal(highlightableText(root), "beforeafter");
 });
 
-test("interactive controls nested inside a custom element stay excluded", () => {
+test("excludes controls inside custom elements", () => {
   // Mirrors <pattern-viz-modal><button>...</button><dialog>...</dialog></pattern-viz-modal>:
   // a trigger label and a close button, both plain HTML, inside a component
   // that manages its own subtree. Their text must not leak into highlights.
@@ -59,7 +73,7 @@ test("interactive controls nested inside a custom element stay excluded", () => 
   assert.equal(highlightableText(root), "beforeafter");
 });
 
-test("a selection inside one paragraph serializes to its offsets", () => {
+test("serializes selection inside one paragraph", () => {
   const root = mount("<p>Big-O hides constants</p>");
   const textNode = root.querySelector("p")!.firstChild!;
   const range = root.ownerDocument.createRange();
@@ -73,7 +87,7 @@ test("a selection inside one paragraph serializes to its offsets", () => {
   });
 });
 
-test("an end boundary on an element does not swallow following content", () => {
+test("element end boundary stays bounded", () => {
   // Browsers routinely report a multi-paragraph selection as ending at
   // (parentElement, childIndex). Resolving that to the *start* of the child's
   // subtree used to extend the highlight across every later block.
@@ -88,7 +102,7 @@ test("an end boundary on an element does not swallow following content", () => {
   assert.equal(serialized?.textSnippet, "firstsecond");
 });
 
-test("a start boundary on an element resolves forward, not backward", () => {
+test("element start boundary resolves forward", () => {
   const root = mount("<p>alpha</p><p>beta</p><p>gamma</p>");
   const range = root.ownerDocument.createRange();
   // Start before the second <p>, end at the close of the third.
@@ -99,56 +113,189 @@ test("a start boundary on an element resolves forward, not backward", () => {
   assert.equal(serialized?.textSnippet, "betagamma");
 });
 
-test("a selection ending inside inline code clamps to the prose before it", () => {
-  // A drag that starts in ordinary prose but overshoots into inline code
-  // must not be rejected outright — the valid prose portion is still real.
-  const root = mount("<p>before <code>inline</code> after</p>");
-  const p = root.querySelector("p")!;
-  const beforeText = p.firstChild!;
-  const codeText = p.querySelector("code")!.firstChild!;
-
+test("selects standalone inline code", () => {
+  const root = mount("<p>before <code>two_sum</code> after</p>");
+  const codeText = root.querySelector("code")!.firstChild!;
   const range = root.ownerDocument.createRange();
-  range.setStart(beforeText, 0);
-  range.setEnd(codeText, 3); // three characters into "inline"
+  range.setStart(codeText, 0);
+  range.setEnd(codeText, 7);
 
-  // Text-space is "before  after" — the space before <code> is real prose.
-  assert.deepEqual(serializeRange(root, range), {
-    startOffset: 0,
-    endOffset: 7,
-    textSnippet: "before ",
-  });
-});
-
-test("a selection starting inside inline code clamps to the prose after it", () => {
-  const root = mount("<p>before <code>inline</code> after</p>");
-  const p = root.querySelector("p")!;
-  const codeText = p.querySelector("code")!.firstChild!;
-  const afterText = p.lastChild!;
-
-  const range = root.ownerDocument.createRange();
-  range.setStart(codeText, 2); // two characters into "inline"
-  range.setEnd(afterText, afterText.nodeValue!.length); // through " after"
-
-  // Text-space is "before  after" — clamps forward to the space + "after".
   assert.deepEqual(serializeRange(root, range), {
     startOffset: 7,
-    endOffset: 13,
-    textSnippet: " after",
+    endOffset: 14,
+    textSnippet: "two_sum",
   });
 });
 
-test("a selection overshooting into a nested pre>code block still clamps", () => {
-  // <pre><code> is two excluded ancestors deep. closest() alone stops at the
-  // inner <code>, and resolving from there lands back inside the outer
-  // <pre> with nothing highlightable — so the outermost excluded ancestor
-  // must be used, not just the nearest one.
-  const root = mount("<p>before</p><pre><code>fenced text</code></pre><p>after</p>");
-  const beforeText = root.querySelectorAll("p")[0].firstChild!;
+test("selects inline code inside bold", () => {
+  const root = mount("<p>Use <strong><code>O(n)</code></strong> time</p>");
+  const startText = root.querySelector("p")!.firstChild!;
+  const endText = root.querySelector("p")!.lastChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(startText, 0);
+  range.setEnd(endText, 5);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 0,
+    endOffset: 13,
+    textSnippet: "Use O(n) time",
+  });
+});
+
+test("selects inline code inside table", () => {
+  const root = mount(
+    "<table><tbody><tr><td><code>dp[i]</code></td><td>value</td></tr></tbody></table>"
+  );
   const codeText = root.querySelector("code")!.firstChild!;
+  const tdText = root.querySelectorAll("td")[1].firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(codeText, 0);
+  range.setEnd(tdText, 5);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 0,
+    endOffset: 10,
+    textSnippet: "dp[i]value",
+  });
+});
+
+test("selects Shiki fenced code lines", () => {
+  const root = mount(
+    "<p>Code:</p>" +
+      '<pre class="astro-code"><code><span class="line"><span>for</span><span> i in range(n):</span></span></code></pre>' +
+      "<p>Done</p>"
+  );
+  const pre = root.querySelector("pre")!;
+  const firstToken = pre.querySelectorAll("span > span")[0].firstChild!;
+  const secondToken = pre.querySelectorAll("span > span")[1].firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(firstToken, 0);
+  range.setEnd(secondToken, 15);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 5,
+    endOffset: 23,
+    textSnippet: "for i in range(n):",
+  });
+});
+
+test("code tabs keep offsets invariant", () => {
+  const html =
+    '<div class="code-tabs" data-code-tabs>' +
+    '<div role="tablist" class="code-tabs__list">' +
+    '<button type="button" role="tab">Python</button>' +
+    '<button type="button" role="tab">Rust</button>' +
+    "</div>" +
+    '<div role="tabpanel" class="code-tabs__panel"><pre><code>x = 1</code></pre></div>' +
+    '<div role="tabpanel" class="code-tabs__panel" hidden><pre><code>let x = 1;</code></pre></div>' +
+    "</div><p>after</p>";
+  const root = mount(html);
+  const afterText = root.querySelector("p")!.firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(afterText, 0);
+  range.setEnd(afterText, 5);
+
+  const beforeSwitch = serializeRange(root, range);
+  // Simulate switching tabs by toggling [hidden] on panels.
+  const panels = root.querySelectorAll<HTMLElement>(".code-tabs__panel");
+  panels[0].hidden = true;
+  panels[1].hidden = false;
+  const afterSwitch = serializeRange(root, range);
+
+  assert.deepEqual(beforeSwitch, {
+    startOffset: 15,
+    endOffset: 20,
+    textSnippet: "after",
+  });
+  assert.deepEqual(afterSwitch, beforeSwitch);
+});
+
+test("selects standalone inline KaTeX math", () => {
+  const root = mount(
+    `<p>Cost is ${katexHtml("O(n \\log n)", '<span class="base">O(n log n)</span>')} total</p>`
+  );
+  const mathVisual = root.querySelector(".katex-html .base")!.firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(mathVisual, 0);
+  range.setEnd(mathVisual, 10);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 8,
+    endOffset: 19,
+    textSnippet: "O(n \\log n)",
+  });
+});
+
+test("selects prose across display KaTeX", () => {
+  const root = mount(
+    `<p>Given </p><span class="katex-display">${katexHtml(
+      "\\frac{n^2}{2}",
+      '<span class="base">2n2</span>'
+    )}</span><p> steps</p>`
+  );
+  const startText = root.querySelectorAll("p")[0].firstChild!;
+  const endText = root.querySelectorAll("p")[1].firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(startText, 0);
+  range.setEnd(endText, 6);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 0,
+    endOffset: 25,
+    textSnippet: "Given \\frac{n^2}{2} steps",
+  });
+  const pieces = rangePieces(root, 0, 25);
+  assert.equal(pieces.length, 3);
+  assert.equal(pieces[1].kind, "katex");
+});
+
+test("skips KaTeX on leading edge", () => {
+  const root = mount(
+    `<p>Cost ${katexHtml("n^2", '<span class="strut"></span><span class="base">n2</span>')} here</p>`
+  );
+  const before = root.querySelector("p")!.firstChild!;
+  const mathStart = root.querySelector(".katex-html .base")!.firstChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(before, 0);
+  range.setEnd(mathStart, 0);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 0,
+    endOffset: 5,
+    textSnippet: "Cost ",
+  });
+});
+
+test("skips KaTeX on trailing edge", () => {
+  const root = mount(
+    `<p>Cost ${katexHtml("n^2", '<span class="base">n2</span>')} here</p>`
+  );
+  const mathEnd = root.querySelector(".katex-html .base")!.firstChild!;
+  const after = root.querySelector("p")!.lastChild!;
+  const range = root.ownerDocument.createRange();
+  range.setStart(mathEnd, 2);
+  range.setEnd(after, 5);
+
+  assert.deepEqual(serializeRange(root, range), {
+    startOffset: 8,
+    endOffset: 13,
+    textSnippet: " here",
+  });
+});
+
+test("clamps overshoots into excluded elements", () => {
+  const root = mount(
+    "<p>before</p>" +
+      '<div class="wrapper"><pattern-viz-modal><div class="inner"><button>Two Pointers</button></div></pattern-viz-modal></div>' +
+      "<p>after</p>"
+  );
+  const beforeText = root.querySelectorAll("p")[0].firstChild!;
+  const innerDiv = root.querySelector(".inner")!;
 
   const range = root.ownerDocument.createRange();
   range.setStart(beforeText, 0);
-  range.setEnd(codeText, 3);
+  // Element-node endpoint inside a single-child wrapper around an excluded widget.
+  range.setEnd(innerDiv, 1);
 
   assert.deepEqual(serializeRange(root, range), {
     startOffset: 0,
@@ -157,14 +304,16 @@ test("a selection overshooting into a nested pre>code block still clamps", () =>
   });
 });
 
-test("a selection starting inside a nested pre>code block clamps forward", () => {
-  const root = mount("<p>before</p><pre><code>fenced text</code></pre><p>after</p>");
-  const codeText = root.querySelector("code")!.firstChild!;
+test("clamps start inside excluded element", () => {
+  const root = mount(
+    "<p>before</p><div data-no-highlight><span>ignored</span></div><p>after</p>"
+  );
+  const ignoredText = root.querySelector("[data-no-highlight] span")!.firstChild!;
   const afterText = root.querySelectorAll("p")[1].firstChild!;
 
   const range = root.ownerDocument.createRange();
-  range.setStart(codeText, 2);
-  range.setEnd(afterText, afterText.nodeValue!.length);
+  range.setStart(ignoredText, 2);
+  range.setEnd(afterText, 5);
 
   assert.deepEqual(serializeRange(root, range), {
     startOffset: 6,
@@ -173,36 +322,20 @@ test("a selection starting inside a nested pre>code block clamps forward", () =>
   });
 });
 
-test("a selection overshooting into a custom element's button clamps to the prose before it", () => {
+test("rejects fully excluded selection", () => {
   const root = mount(
-    '<p>before</p><pattern-viz-modal><button>Two Pointers</button></pattern-viz-modal><p>after</p>'
+    "<p>before </p><pattern-viz-modal><button>Two Pointers</button></pattern-viz-modal><p> after</p>"
   );
-  const beforeText = root.querySelectorAll("p")[0].firstChild!;
   const buttonText = root.querySelector("button")!.firstChild!;
 
   const range = root.ownerDocument.createRange();
-  range.setStart(beforeText, 0);
-  range.setEnd(buttonText, 3);
-
-  assert.deepEqual(serializeRange(root, range), {
-    startOffset: 0,
-    endOffset: 6,
-    textSnippet: "before",
-  });
-});
-
-test("a selection entirely inside an excluded zone is still rejected", () => {
-  const root = mount("<p>before <code>inline</code> after</p>");
-  const codeText = root.querySelector("code")!.firstChild!;
-
-  const range = root.ownerDocument.createRange();
-  range.setStart(codeText, 0);
-  range.setEnd(codeText, 6);
+  range.setStart(buttonText, 0);
+  range.setEnd(buttonText, 12);
 
   assert.equal(serializeRange(root, range), null);
 });
 
-test("a whitespace-only selection is rejected", () => {
+test("rejects whitespace-only selection", () => {
   const root = mount("<p>a   b</p>");
   const textNode = root.querySelector("p")!.firstChild!;
   const range = root.ownerDocument.createRange();
@@ -212,60 +345,101 @@ test("a whitespace-only selection is rejected", () => {
   assert.equal(serializeRange(root, range), null);
 });
 
-test("a highlight spanning two paragraphs splits into one piece per node", () => {
+test("splits highlight across paragraphs", () => {
   const root = mount("<p>alpha</p><p>beta</p>");
   // "pha" + "be" — crosses the paragraph boundary.
   const pieces = rangePieces(root, 2, 7);
 
   assert.equal(pieces.length, 2);
-  assert.equal(pieces[0].node.nodeValue, "alpha");
-  assert.deepEqual(
-    [pieces[0].startOffset, pieces[0].endOffset],
-    [2, 5]
-  );
-  assert.equal(pieces[1].node.nodeValue, "beta");
-  assert.deepEqual(
-    [pieces[1].startOffset, pieces[1].endOffset],
-    [0, 2]
-  );
+  assert.equal(pieces[0].kind, "text");
+  assert.equal(pieces[1].kind, "text");
+  if (pieces[0].kind === "text" && pieces[1].kind === "text") {
+    assert.equal(pieces[0].node.nodeValue, "alpha");
+    assert.deepEqual(
+      [pieces[0].startOffset, pieces[0].endOffset],
+      [2, 5]
+    );
+    assert.equal(pieces[1].node.nodeValue, "beta");
+    assert.deepEqual(
+      [pieces[1].startOffset, pieces[1].endOffset],
+      [0, 2]
+    );
+  }
 });
 
-test("pieces skip excluded zones that fall inside the span", () => {
-  const root = mount("<p>keep</p><pre>DROP</pre><p>keep2</p>");
+test("skips excluded zones in pieces", () => {
+  const root = mount("<p>keep</p><algo-player>DROP</algo-player><p>keep2</p>");
   // Text-space is "keepkeep2"; offsets 2..6 cover "ep" + "ke".
   const pieces = rangePieces(root, 2, 6);
 
   assert.equal(pieces.length, 2);
-  assert.equal(pieces[0].node.nodeValue, "keep");
-  assert.equal(pieces[1].node.nodeValue, "keep2");
+  assert.equal(pieces[0].kind, "text");
+  assert.equal(pieces[1].kind, "text");
+  if (pieces[0].kind === "text" && pieces[1].kind === "text") {
+    assert.equal(pieces[0].node.nodeValue, "keep");
+    assert.equal(pieces[1].node.nodeValue, "keep2");
+  }
 });
 
-test("link text stays highlightable", () => {
+test("keeps link text highlightable", () => {
   // Notes cross-link to problem pages, so anchor text must remain selectable.
   // The click handler is what protects navigation, not an exclusion here.
   const root = mount('<p>see <a href="/x">Maximum Subarray</a> next</p>');
   assert.equal(highlightableText(root), "see Maximum Subarray next");
 
   const pieces = rangePieces(root, 4, 20);
-  assert.equal(pieces.map((p) => p.node.nodeValue).join(""), "Maximum Subarray");
+  const joined = pieces
+    .map((piece) => (piece.kind === "text" ? piece.node.nodeValue : ""))
+    .join("");
+  assert.equal(joined, "Maximum Subarray");
 });
 
-test("an anchor is valid while the underlying text is unchanged", () => {
+test("validates unchanged anchor", () => {
   const root = mount("<p>constant factors drop out</p>");
   assert.equal(isAnchorValid(root, 0, 8, "constant"), true);
 });
 
-test("an anchor is invalid once the text shifts", () => {
+test("invalidates shifted anchor", () => {
   const root = mount("<p>the constant factors drop out</p>");
   assert.equal(isAnchorValid(root, 0, 8, "constant"), false);
 });
 
-test("an anchor past the end of the note is invalid", () => {
+test("invalidates out-of-bounds anchor", () => {
   const root = mount("<p>short</p>");
   assert.equal(isAnchorValid(root, 0, 500, "short"), false);
 });
 
-test("a drifted highlight re-anchors to a unique snippet", () => {
+test("migrates repeated legacy prose anchor", () => {
+  // "step" appears twice; recoverAnchor() would bail as ambiguous, while
+  // legacy migration anchors to the exact legacy occurrence after <code>.
+  const root = mount("<p>step <code>foo</code> then step</p>");
+  assert.equal(recoverAnchor(root, "step"), null);
+  assert.deepEqual(migrateLegacyAnchor(root, 11, 15, "step"), {
+    startOffset: 14,
+    endOffset: 18,
+    textSnippet: "step",
+  });
+});
+
+test("migrates legacy bridged code and math", () => {
+  const root = mount(
+    `<p>Cost <code>fn</code> is ${katexHtml("O(n)", '<span class="base">O(n)</span>')} always</p>`
+  );
+  // Legacy text-space skipped <code> and .katex: "Cost  is  always".
+  // Highlighting "Cost  is  always" spanned offsets 0..16.
+  assert.deepEqual(migrateLegacyAnchor(root, 0, 16, "Cost  is  always"), {
+    startOffset: 0,
+    endOffset: 22,
+    textSnippet: "Cost fn is O(n) always",
+  });
+});
+
+test("rejects stale legacy anchor", () => {
+  const root = mount("<p>completely rewritten</p>");
+  assert.equal(migrateLegacyAnchor(root, 0, 5, "other"), null);
+});
+
+test("recovers drifted unique snippet", () => {
   const root = mount("<p>the constant factors drop out</p>");
   assert.deepEqual(recoverAnchor(root, "constant"), {
     startOffset: 4,
@@ -273,12 +447,12 @@ test("a drifted highlight re-anchors to a unique snippet", () => {
   });
 });
 
-test("an ambiguous snippet refuses to re-anchor", () => {
+test("refuses ambiguous recovery snippet", () => {
   const root = mount("<p>drop it and drop it again</p>");
   assert.equal(recoverAnchor(root, "drop"), null);
 });
 
-test("a snippet that no longer exists refuses to re-anchor", () => {
+test("refuses missing recovery snippet", () => {
   const root = mount("<p>rewritten entirely</p>");
   assert.equal(recoverAnchor(root, "constant"), null);
 });
@@ -323,7 +497,7 @@ function mountHighlighted() {
   };
 }
 
-test("a selection enclosing an existing highlight is rejected", () => {
+test("rejects selection enclosing highlight", () => {
   // The regression: both endpoints sit in clean text, so an endpoint-only
   // check passes and paint() nests one mark[role=button] inside another,
   // leaving the enclosed highlight unreachable by mouse and keyboard.
@@ -331,24 +505,32 @@ test("a selection enclosing an existing highlight is rejected", () => {
   assert.equal(rangeTouchesHighlight(root, range(before, 0, after, 6)), true);
 });
 
-test("selections crossing either edge of a highlight are rejected", () => {
+test("rejects selections crossing highlight edges", () => {
   const { root, range, before, inMark, after } = mountHighlighted();
   assert.equal(rangeTouchesHighlight(root, range(inMark, 1, after, 4)), true);
   assert.equal(rangeTouchesHighlight(root, range(before, 1, inMark, 2)), true);
 });
 
-test("a selection entirely inside a highlight is rejected", () => {
+test("rejects selection inside highlight", () => {
   const { root, range, inMark } = mountHighlighted();
   assert.equal(rangeTouchesHighlight(root, range(inMark, 0, inMark, 4)), true);
 });
 
-test("selections in clean text are still allowed", () => {
+test("rejects wrapped math element selection", () => {
+  const ctx = mountWithDoc(
+    `<p>a <mark data-highlight-id="h1">${katexHtml("n", '<span class="base">n</span>')}</mark> b</p>`
+  );
+  const base = ctx.doc.querySelector(".katex-html .base")!;
+  assert.equal(rangeTouchesHighlight(ctx.root, ctx.range(base, 0, base, 1)), true);
+});
+
+test("allows selections in clean text", () => {
   const { root, range, before, after } = mountHighlighted();
   assert.equal(rangeTouchesHighlight(root, range(before, 0, before, 5)), false);
   assert.equal(rangeTouchesHighlight(root, range(after, 1, after, 6)), false);
 });
 
-test("a selection merely adjacent to a highlight is allowed", () => {
+test("allows selections adjacent to highlight", () => {
   // Ending exactly where a mark begins (or starting exactly where it ends) is
   // not an overlap; rejecting these would make text beside a highlight
   // un-highlightable.
@@ -357,7 +539,7 @@ test("a selection merely adjacent to a highlight is allowed", () => {
   assert.equal(rangeTouchesHighlight(root, range(after, 0, after, 6)), false);
 });
 
-test("any selection is allowed when the note has no highlights", () => {
+test("allows selection with no highlights", () => {
   const ctx = mountWithDoc("<p>alpha beta gamma</p>");
   const text = (ctx.doc.querySelector("p") as HTMLElement).firstChild as Text;
   assert.equal(
@@ -397,7 +579,7 @@ function selectionMachine(root: HTMLElement) {
   };
 }
 
-test("a drag extended across a highlight discards the earlier valid prefix", () => {
+test("discards prefix on overlap drag", () => {
   // selectionchange fires per frame. An early frame stores a valid prefix and
   // opens the popover; when the drag then crosses a highlight the guard must
   // close it, or picking a colour silently highlights the prefix instead of
@@ -415,7 +597,7 @@ test("a drag extended across a highlight discards the earlier valid prefix", () 
   assert.equal(machine.applyColor(), null);
 });
 
-test("a rejected selection with no popover open leaves state untouched", () => {
+test("keeps state untouched when rejected", () => {
   const { root, range, inMark } = mountHighlighted();
   const machine = selectionMachine(root);
 
@@ -424,7 +606,7 @@ test("a rejected selection with no popover open leaves state untouched", () => {
   assert.equal(machine.state.popoverHidden, true);
 });
 
-test("a drag that stays in clean text keeps its pending range", () => {
+test("keeps pending range in clean text", () => {
   const { root, range, before } = mountHighlighted();
   const machine = selectionMachine(root);
 

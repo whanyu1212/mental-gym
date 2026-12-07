@@ -2,22 +2,35 @@
  * Anchoring: converting between live DOM Ranges and offsets we can persist.
  *
  * A Range points at live DOM nodes, so it cannot be stored. Instead we flatten
- * the note into a single "highlightable text-space" — every text node inside
- * the root, in document order, minus the zones listed in EXCLUDED_SELECTOR —
- * and store character offsets into that space. Because notes are statically
- * rendered markdown, the same note content always produces the same text-space,
- * which makes plain offsets a reliable anchor.
+ * the note into a single "highlightable text-space" — every text node and
+ * atomic `.katex` math expression inside the root, in document order, minus
+ * the zones listed in EXCLUDED_SELECTOR — and store character offsets into
+ * that space. Because notes are statically rendered markdown, the same note
+ * content always produces the same text-space, which makes plain offsets a
+ * reliable anchor.
  */
 
 /**
- * Regions users must not highlight into: rendered math and code would have
- * their DOM corrupted by wrapping <mark> elements. Interactive viz components
- * are excluded by convention rather than by name (see isCustomElement) —
- * dozens of them are embedded across the notes (pattern-viz-modal, pc-viz,
- * mt-viz, ...) and new ones are added regularly, so enumerating each by tag
- * name here would silently miss every future one.
+ * Regions users must not highlight into:
+ * - `.code-tabs__list`: interactive language-switcher tab buttons.
+ *   Note that `.code-tabs__panel` elements (including `[hidden]` panels)
+ *   intentionally remain in deterministic document-order text-space so offsets
+ *   below a code-tabs group never shift when the user switches languages.
+ * - `[data-no-highlight]`: explicit opt-out subtrees.
+ *
+ * Interactive viz components are excluded by convention rather than by name
+ * (see isCustomElement) — dozens of them are embedded across the notes
+ * (pattern-viz-modal, pc-viz, mt-viz, ...) and new ones are added regularly, so
+ * enumerating each by tag name here would silently miss every future one.
  */
-const EXCLUDED_SELECTOR = ".katex, pre, code, [data-no-highlight]";
+const EXCLUDED_SELECTOR = ".code-tabs__list, [data-no-highlight]";
+
+/**
+ * Previous exclusion set, retained solely so stored highlights created before
+ * inline code, fenced code blocks, and KaTeX math became highlightable can be
+ * migrated losslessly into the current text-space.
+ */
+const LEGACY_EXCLUDED_SELECTOR = ".katex, pre, code, [data-no-highlight]";
 
 /** Custom elements (hyphenated tag names) manage their own subtree and are
  * excluded on that basis alone, without needing to be named individually. */
@@ -25,184 +38,160 @@ function isCustomElement(element: Element): boolean {
   return element.tagName.includes("-");
 }
 
-/** The nearest ancestor of `element` (inclusive) that is excluded, or null. */
-function nearestExcludedAncestor(
-  element: Element,
-  root: HTMLElement
-): Element | null {
-  for (let el: Element | null = element; el && el !== root.parentElement; el = el.parentElement) {
-    if (el.matches(EXCLUDED_SELECTOR) || isCustomElement(el)) {
-      return root.contains(el) ? el : null;
-    }
-    if (el === root) break;
-  }
-  return null;
-}
-
-function isExcluded(node: Node, root: HTMLElement): boolean {
-  const element =
-    node.nodeType === Node.ELEMENT_NODE
-      ? (node as Element)
-      : node.parentElement;
-  if (!element) return true;
-  return nearestExcludedAncestor(element, root) !== null;
+function isExcludedElement(element: Element, selector: string): boolean {
+  return element.matches(selector) || isCustomElement(element);
 }
 
 /**
- * The outermost excluded element containing `node`, e.g. <pre> rather than
- * the inner <code> for a fenced code block, or the outer <pattern-viz-modal>
- * rather than a <button> nested inside it. Resolving from only the innermost
- * excluded ancestor can land back inside another excluded ancestor with
- * nothing highlightable in it, so this keeps climbing past every excluded
- * ancestor in a row. Null if `node` isn't inside an excluded zone under `root`.
+ * Canonical text representation of an atomic `.katex` subtree.
+ * Prefers the original TeX annotation emitted by rehype-katex so stored
+ * snippets stay clean and readable (`.katex-html` reverses fraction order and
+ * `.katex-mathml` flattens superscripts/fractions into raw text).
  */
-function excludedSubtreeRoot(node: Node, root: HTMLElement): Element | null {
-  const element =
-    node.nodeType === Node.ELEMENT_NODE
-      ? (node as Element)
-      : node.parentElement;
-  if (!element) return null;
+function katexText(element: HTMLElement): string {
+  const tex = element
+    .querySelector('annotation[encoding="application/x-tex"]')
+    ?.textContent?.trim();
+  if (tex) return tex;
 
-  const innermost = nearestExcludedAncestor(element, root);
-  if (!innermost) return null;
-
-  let outermost = innermost;
-  for (
-    let candidate = outermost.parentElement
-      ? nearestExcludedAncestor(outermost.parentElement, root)
-      : null;
-    candidate;
-    candidate = outermost.parentElement
-      ? nearestExcludedAncestor(outermost.parentElement, root)
-      : null
-  ) {
-    outermost = candidate;
-  }
-  return outermost;
+  return (
+    element.querySelector(".katex-html")?.textContent ??
+    element.textContent ??
+    ""
+  ).trim();
 }
 
-/** Text nodes of `root` in document order, skipping excluded zones. */
-export function highlightableTextNodes(root: HTMLElement): Text[] {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-    acceptNode(node) {
-      if (!node.nodeValue) return NodeFilter.FILTER_REJECT;
-      return isExcluded(node, root)
-        ? NodeFilter.FILTER_REJECT
-        : NodeFilter.FILTER_ACCEPT;
-    },
-  });
+export type HighlightUnit =
+  | { kind: "text"; node: Text; start: number; end: number }
+  | {
+      kind: "katex";
+      element: HTMLElement;
+      text: string;
+      start: number;
+      end: number;
+    };
 
+/**
+ * Walk `root` in document order, collecting text-node and atomic `.katex`
+ * units with their character spans in highlightable text-space.
+ */
+export function highlightUnits(root: HTMLElement): HighlightUnit[] {
+  const units: HighlightUnit[] = [];
+  let cursor = 0;
+
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.nodeValue ?? "";
+      if (value.length > 0) {
+        units.push({
+          kind: "text",
+          node: node as Text,
+          start: cursor,
+          end: cursor + value.length,
+        });
+        cursor += value.length;
+      }
+      return;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const element = node as HTMLElement;
+
+    if (element !== root) {
+      if (isExcludedElement(element, EXCLUDED_SELECTOR)) return;
+
+      if (element.matches(".katex")) {
+        const text = katexText(element);
+        if (text.length > 0) {
+          units.push({
+            kind: "katex",
+            element,
+            text,
+            start: cursor,
+            end: cursor + text.length,
+          });
+          cursor += text.length;
+        }
+        return;
+      }
+    }
+
+    for (let child = element.firstChild; child; child = child.nextSibling) {
+      walk(child);
+    }
+  };
+
+  walk(root);
+  return units;
+}
+
+/** Text nodes of `root` in document order, skipping excluded and math zones. */
+export function highlightableTextNodes(root: HTMLElement): Text[] {
   const nodes: Text[] = [];
-  let current = walker.nextNode();
-  while (current) {
-    nodes.push(current as Text);
-    current = walker.nextNode();
+  for (const unit of highlightUnits(root)) {
+    if (unit.kind === "text") nodes.push(unit.node);
   }
   return nodes;
 }
 
-/** Full highlightable text of the note, matching the offsets we persist. */
-export function highlightableText(root: HTMLElement): string {
-  return highlightableTextNodes(root)
-    .map((node) => node.nodeValue ?? "")
+function joinUnitText(units: HighlightUnit[]): string {
+  return units
+    .map((unit) =>
+      unit.kind === "text" ? (unit.node.nodeValue ?? "") : unit.text
+    )
     .join("");
 }
 
-interface NodeSpan {
-  node: Text;
-  start: number; // offset of this node's first character in text-space
-  end: number; // offset just past this node's last character
+/** Full highlightable text of the note, matching the offsets we persist. */
+export function highlightableText(root: HTMLElement): string {
+  return joinUnitText(highlightUnits(root));
 }
 
-function nodeSpans(root: HTMLElement): NodeSpan[] {
-  const spans: NodeSpan[] = [];
-  let cursor = 0;
-  for (const node of highlightableTextNodes(root)) {
-    const length = (node.nodeValue ?? "").length;
-    spans.push({ node, start: cursor, end: cursor + length });
-    cursor += length;
-  }
-  return spans;
+function maxNodeOffset(node: Node): number {
+  return node.nodeType === Node.TEXT_NODE
+    ? (node.nodeValue ?? "").length
+    : node.childNodes.length;
 }
 
 /**
- * Text-space offset of a (node, offset) DOM position. Null if not highlightable.
- * `edge` disambiguates boundaries that land on an element rather than text.
- * `root` and `excludedAncestor` let a boundary that lands inside an excluded
- * zone (e.g. a drag that ends mid-way through inline code) clamp to that
- * zone's nearest edge instead of rejecting the whole selection.
+ * Whether `(container, offset)` sits at the leading visual edge of `katexEl`
+ * with no visible math characters before it. Used to avoid grabbing an entire
+ * `.katex` expression when a drag from preceding prose merely ends at offset 0
+ * inside `.katex-html` (or `.katex`).
  */
-function positionToOffset(
-  spans: NodeSpan[],
-  node: Node,
-  offset: number,
-  edge: "start" | "end",
-  root: HTMLElement
-): number | null {
-  // On a text node inside an excluded zone, there is no span for it — treat
-  // the boundary as landing just outside the excluded subtree, at whichever
-  // edge is on the "keep" side of the drag.
-  if (node.nodeType === Node.TEXT_NODE) {
-    const span = spans.find((s) => s.node === node);
-    if (span) {
-      return span.start + Math.min(offset, span.end - span.start);
-    }
-    const excludedRoot = excludedSubtreeRoot(node, root);
-    if (!excludedRoot || !excludedRoot.parentNode) return null;
-    const siblings = Array.from(excludedRoot.parentNode.childNodes);
-    const indexInParent = siblings.indexOf(excludedRoot as ChildNode);
-    return positionToOffset(
-      spans,
-      excludedRoot.parentNode,
-      edge === "start" ? indexInParent + 1 : indexInParent,
-      edge,
-      root
-    );
-  }
+function isAtStartOfKatex(
+  katexEl: HTMLElement,
+  visualRoot: Element,
+  container: Node,
+  offset: number
+): boolean {
+  if (!katexEl.contains(container)) return false;
+  if (container === katexEl && offset === 0) return true;
 
-  // On an element, `offset` is a *child index*, not a character offset. The
-  // boundary sits between children[offset - 1] and children[offset], so a
-  // start boundary resolves forward to the next text we know about, and an
-  // end boundary resolves backward to the end of the previous one. Collapsing
-  // both to "start of subtree" (as a naive lookup does) silently extends the
-  // selection across whatever follows.
-  const children = Array.from(node.childNodes);
+  const targetRoot = visualRoot.contains(container) ? visualRoot : katexEl;
+  const probe = katexEl.ownerDocument.createRange();
+  probe.setStart(targetRoot, 0);
+  probe.setEnd(container, Math.min(offset, maxNodeOffset(container)));
+  return probe.toString().length === 0;
+}
 
-  if (edge === "start") {
-    for (let i = offset; i < children.length; i += 1) {
-      const span = spans.find(
-        (s) => s.node === children[i] || children[i].contains(s.node)
-      );
-      if (span) return span.start;
-    }
-    // Nothing highlightable after the boundary: fall back to the end of the
-    // last known text before it.
-    for (let i = offset - 1; i >= 0; i -= 1) {
-      const candidates = spans.filter(
-        (s) => s.node === children[i] || children[i].contains(s.node)
-      );
-      if (candidates.length > 0) {
-        return candidates[candidates.length - 1].end;
-      }
-    }
-    return null;
-  }
+/**
+ * Whether `(container, offset)` sits at the trailing visual edge of `katexEl`
+ * with no visible math characters after it.
+ */
+function isAtEndOfKatex(
+  katexEl: HTMLElement,
+  visualRoot: Element,
+  container: Node,
+  offset: number
+): boolean {
+  if (!katexEl.contains(container)) return false;
 
-  for (let i = offset - 1; i >= 0; i -= 1) {
-    const candidates = spans.filter(
-      (s) => s.node === children[i] || children[i].contains(s.node)
-    );
-    if (candidates.length > 0) {
-      return candidates[candidates.length - 1].end;
-    }
-  }
-  for (let i = offset; i < children.length; i += 1) {
-    const span = spans.find(
-      (s) => s.node === children[i] || children[i].contains(s.node)
-    );
-    if (span) return span.start;
-  }
-  return null;
+  const targetRoot = visualRoot.contains(container) ? visualRoot : katexEl;
+  const probe = katexEl.ownerDocument.createRange();
+  probe.setStart(container, Math.min(offset, maxNodeOffset(container)));
+  probe.setEnd(targetRoot, targetRoot.childNodes.length);
+  return probe.toString().length === 0;
 }
 
 export interface SerializedRange {
@@ -211,58 +200,118 @@ export interface SerializedRange {
   textSnippet: string;
 }
 
+function unitSpanInRange(
+  unit: HighlightUnit,
+  range: Range,
+  unitRange: Range
+): [number, number] | null {
+  if (unit.kind === "text") {
+    const length = unit.end - unit.start;
+    const unitStart =
+      range.startContainer === unit.node
+        ? unit.start + Math.min(range.startOffset, length)
+        : unit.start;
+    const unitEnd =
+      range.endContainer === unit.node
+        ? unit.start + Math.min(range.endOffset, length)
+        : unit.end;
+    return unitEnd > unitStart ? [unitStart, unitEnd] : null;
+  }
+
+  const visualRoot = unit.element.querySelector(".katex-html") ?? unit.element;
+  const startsBefore =
+    range.compareBoundaryPoints(unitRange.START_TO_START, unitRange) < 0;
+  if (
+    startsBefore &&
+    isAtStartOfKatex(
+      unit.element,
+      visualRoot,
+      range.endContainer,
+      range.endOffset
+    )
+  ) {
+    return null;
+  }
+
+  const endsAfter =
+    range.compareBoundaryPoints(unitRange.END_TO_END, unitRange) > 0;
+  if (
+    endsAfter &&
+    isAtEndOfKatex(
+      unit.element,
+      visualRoot,
+      range.startContainer,
+      range.startOffset
+    )
+  ) {
+    return null;
+  }
+
+  return [unit.start, unit.end];
+}
+
 /**
- * Convert a live selection Range into persistable offsets. A boundary that
- * lands inside an excluded zone (math, code, a viz component) clamps to that
- * zone's nearest edge rather than rejecting the whole selection, so a drag
- * that merely ends a character too far into inline code still highlights the
- * ordinary prose before it. Returns null when the selection is empty or both
- * boundaries collapse into the same excluded zone with nothing keepable
- * between them.
+ * Convert a live selection Range into persistable offsets. Intersects `range`
+ * directly with highlightable units in document order using
+ * `Range.compareBoundaryPoints`, so selections crossing excluded zones or
+ * landing on inline/block element boundaries clamp cleanly to the highlightable
+ * content inside the range. Returns null when no highlightable non-whitespace
+ * content is covered.
  */
 export function serializeRange(
   root: HTMLElement,
   range: Range
 ): SerializedRange | null {
-  const spans = nodeSpans(root);
-  if (spans.length === 0) return null;
+  if (range.collapsed) return null;
 
-  const start = positionToOffset(
-    spans,
-    range.startContainer,
-    range.startOffset,
-    "start",
-    root
-  );
-  const end = positionToOffset(
-    spans,
-    range.endContainer,
-    range.endOffset,
-    "end",
-    root
-  );
-  if (start === null || end === null) return null;
+  const units = highlightUnits(root);
+  if (units.length === 0) return null;
 
-  const startOffset = Math.min(start, end);
-  const endOffset = Math.max(start, end);
-  if (endOffset <= startOffset) return null;
+  const unitRange = root.ownerDocument.createRange();
+  let startOffset: number | null = null;
+  let endOffset: number | null = null;
 
-  const textSnippet = highlightableText(root).slice(startOffset, endOffset);
+  for (const unit of units) {
+    if (unit.kind === "text") {
+      unitRange.selectNodeContents(unit.node);
+    } else {
+      unitRange.selectNode(unit.element);
+    }
+
+    // range.end <= unit.start: no further units can overlap.
+    if (range.compareBoundaryPoints(unitRange.START_TO_END, unitRange) <= 0) {
+      break;
+    }
+    // range.start >= unit.end: unit lies completely before range.
+    if (range.compareBoundaryPoints(unitRange.END_TO_START, unitRange) >= 0) {
+      continue;
+    }
+
+    const span = unitSpanInRange(unit, range, unitRange);
+    if (!span) continue;
+    if (startOffset === null) startOffset = span[0];
+    endOffset = span[1];
+  }
+
+  if (startOffset === null || endOffset === null || endOffset <= startOffset) {
+    return null;
+  }
+
+  const textSnippet = joinUnitText(units).slice(startOffset, endOffset);
   if (textSnippet.trim().length === 0) return null;
 
   return { startOffset, endOffset, textSnippet };
 }
 
 /**
- * The per-text-node pieces a highlight covers. A highlight spanning several
- * paragraphs yields one piece per text node, because a single <mark> cannot
- * wrap across element boundaries without breaking HTML nesting.
+ * The per-node pieces a highlight covers. A highlight spanning several
+ * paragraphs yields one piece per text node (because a single <mark> cannot
+ * wrap across element boundaries without breaking HTML nesting) plus one
+ * atomic piece per `.katex` element.
  */
-export interface RangePiece {
-  node: Text;
-  startOffset: number; // offset within this text node
-  endOffset: number;
-}
+export type RangePiece =
+  | { kind: "text"; node: Text; startOffset: number; endOffset: number }
+  | { kind: "katex"; element: HTMLElement };
 
 export function rangePieces(
   root: HTMLElement,
@@ -270,12 +319,21 @@ export function rangePieces(
   endOffset: number
 ): RangePiece[] {
   const pieces: RangePiece[] = [];
-  for (const span of nodeSpans(root)) {
-    if (span.end <= startOffset || span.start >= endOffset) continue;
-    const from = Math.max(startOffset - span.start, 0);
-    const to = Math.min(endOffset - span.start, span.end - span.start);
+  for (const unit of highlightUnits(root)) {
+    if (unit.end <= startOffset || unit.start >= endOffset) continue;
+    if (unit.kind === "katex") {
+      pieces.push({ kind: "katex", element: unit.element });
+      continue;
+    }
+    const from = Math.max(startOffset - unit.start, 0);
+    const to = Math.min(endOffset - unit.start, unit.end - unit.start);
     if (to > from) {
-      pieces.push({ node: span.node, startOffset: from, endOffset: to });
+      pieces.push({
+        kind: "text",
+        node: unit.node,
+        startOffset: from,
+        endOffset: to,
+      });
     }
   }
   return pieces;
@@ -298,12 +356,13 @@ export function rangePieces(
  * starting exactly where it ends) do not overlap and stay allowed.
  */
 export function rangeTouchesHighlight(root: HTMLElement, range: Range): boolean {
-  const endpointInside = (node: Node | null) =>
-    Boolean(
-      (node?.parentElement as HTMLElement | null)?.closest?.(
-        "mark[data-highlight-id]"
-      )
-    );
+  const endpointInside = (node: Node | null) => {
+    const element =
+      node?.nodeType === Node.ELEMENT_NODE
+        ? (node as Element)
+        : node?.parentElement;
+    return Boolean(element?.closest?.("mark[data-highlight-id]"));
+  };
   if (
     endpointInside(range.startContainer) ||
     endpointInside(range.endContainer)
@@ -330,6 +389,90 @@ export function isAnchorValid(
   const text = highlightableText(root);
   if (endOffset > text.length) return false;
   return text.slice(startOffset, endOffset) === textSnippet;
+}
+
+interface LegacySpan {
+  node: Text;
+  start: number;
+  end: number;
+}
+
+function legacyTextSpans(root: HTMLElement): LegacySpan[] {
+  const spans: LegacySpan[] = [];
+  let cursor = 0;
+
+  const walk = (node: Node) => {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const value = node.nodeValue ?? "";
+      if (value.length > 0) {
+        spans.push({
+          node: node as Text,
+          start: cursor,
+          end: cursor + value.length,
+        });
+        cursor += value.length;
+      }
+      return;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+    const element = node as Element;
+    if (element !== root && isExcludedElement(element, LEGACY_EXCLUDED_SELECTOR)) {
+      return;
+    }
+
+    for (let child = element.firstChild; child; child = child.nextSibling) {
+      walk(child);
+    }
+  };
+
+  walk(root);
+  return spans;
+}
+
+/**
+ * Re-anchor a highlight created under the legacy exclusion rules (when `code`,
+ * `pre`, and `.katex` were skipped) into the current text-space. Resolves the
+ * legacy offsets to exact DOM endpoints and re-serializes them, preserving both
+ * repeated snippets and highlights that originally bridged over inline code or
+ * math. Returns null if the legacy anchor itself no longer matches the note.
+ */
+export function migrateLegacyAnchor(
+  root: HTMLElement,
+  startOffset: number,
+  endOffset: number,
+  textSnippet: string
+): SerializedRange | null {
+  const spans = legacyTextSpans(root);
+  const legacyText = spans.map((span) => span.node.nodeValue ?? "").join("");
+  if (endOffset > legacyText.length) return null;
+  if (legacyText.slice(startOffset, endOffset) !== textSnippet) return null;
+
+  let firstNode: Text | null = null;
+  let firstOffset = 0;
+  let lastNode: Text | null = null;
+  let lastOffset = 0;
+
+  for (const span of spans) {
+    if (span.end <= startOffset || span.start >= endOffset) continue;
+    const from = Math.max(startOffset - span.start, 0);
+    const to = Math.min(endOffset - span.start, span.end - span.start);
+    if (to <= from) continue;
+
+    if (!firstNode) {
+      firstNode = span.node;
+      firstOffset = from;
+    }
+    lastNode = span.node;
+    lastOffset = to;
+  }
+
+  if (!firstNode || !lastNode) return null;
+
+  const range = root.ownerDocument.createRange();
+  range.setStart(firstNode, firstOffset);
+  range.setEnd(lastNode, lastOffset);
+  return serializeRange(root, range);
 }
 
 /**
