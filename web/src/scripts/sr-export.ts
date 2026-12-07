@@ -132,7 +132,11 @@ function isHighlight(value: unknown): value is Highlight {
     typeof value.textSnippet === "string" &&
     HIGHLIGHT_COLOR_VALUES.includes(value.color as HighlightColor) &&
     (value.note === undefined || typeof value.note === "string") &&
-    typeof value.createdAt === "string"
+    typeof value.createdAt === "string" &&
+    (value.anchorVersion === undefined ||
+      (typeof value.anchorVersion === "number" &&
+        Number.isInteger(value.anchorVersion) &&
+        value.anchorVersion >= 1))
   );
 }
 

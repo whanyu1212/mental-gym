@@ -7,6 +7,8 @@ export const HIGHLIGHT_COLORS: HighlightColor[] = [
   "pink",
 ];
 
+export const CURRENT_ANCHOR_VERSION = 2;
+
 export interface Highlight {
   id: string;
   noteId: string; // note collection id, e.g. "time-complexity"
@@ -16,6 +18,7 @@ export interface Highlight {
   color: HighlightColor;
   note?: string; // optional annotation attached to the highlight
   createdAt: string; // ISO timestamp
+  anchorVersion?: number; // undefined/1 = legacy prose-only offsets, 2 = includes code + atomic katex
 }
 
 export function isHighlightColor(value: unknown): value is HighlightColor {
@@ -38,6 +41,10 @@ export function isHighlight(value: unknown): value is Highlight {
     typeof h.textSnippet === "string" &&
     isHighlightColor(h.color) &&
     (h.note === undefined || typeof h.note === "string") &&
-    typeof h.createdAt === "string"
+    typeof h.createdAt === "string" &&
+    (h.anchorVersion === undefined ||
+      (typeof h.anchorVersion === "number" &&
+        Number.isInteger(h.anchorVersion) &&
+        h.anchorVersion >= 1))
   );
 }
