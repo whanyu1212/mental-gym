@@ -307,6 +307,7 @@ The helper is not the algorithm. Use this table to jump from a Python tool to th
 
 - [Python Standard Library for DSA](../python_builtins_for_leetcode/) — complete APIs and module behavior
 - [Python Big O Cheatsheet](../python-big-o-cheatsheet/) — operation and data-structure costs
+- [Julia DSA Quick Reference](../julia-dsa-toolkit/) — the same job when solving in Julia
 - [TypeScript DSA Quick Reference](../typescript-dsa-toolkit/) — the same job when solving in TypeScript
 - [Rust DSA Quick Reference](../rust-dsa-toolkit/) — the same job when solving in Rust
 - [Two Pointers](../two_pointers/) — invariants and pointer-movement families

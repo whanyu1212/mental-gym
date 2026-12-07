@@ -22,7 +22,7 @@ Use this note when you know which Rust type you need and want its methods, what 
 > - Looking up syntax and APIs → **Rust Standard Library for DSA** (this note)
 > - Checking operation costs → [Rust Big O Cheatsheet](../rust-big-o-cheatsheet/)
 
-Baseline: Rust 1.93, edition 2021, `std` only. Most collection types need a `use` line:
+Baseline: `std` only (Rust 2021/2024 editions; repository crates use edition 2024). Most collection types need a `use` line:
 
 ```rust
 use std::cmp::{Ordering, Reverse};

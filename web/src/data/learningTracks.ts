@@ -45,8 +45,10 @@ export const languageTracks: LanguageTrack[] = [
     ...learningLanguages[1], mark: "Jl", focus: "Think in arrays and functions.",
     description: "Build a foundation in Julia's array operations, mutation conventions, and dispatch, with existing algorithm ports to explore.",
     setup: { noteId: "julia-start-here", purpose: "Set up Julia, use the repository project, run a file, and write a small Test testset." },
-    essentials: { noteId: "julia-essentials", purpose: "Indexing, arrays and views, mutation, broadcasting, functions, and multiple dispatch." },
-    references: [],
+    essentials: { noteId: "julia-essentials", purpose: "Indexing, arrays and views, mutation, broadcasting, structs, functions, and multiple dispatch." },
+    references: [
+      { noteId: "julia-dsa-toolkit", purpose: "Choose Julia collections, DataStructures.jl helpers, and operation costs while solving problems." },
+    ],
     practice: [
       { problemSlug: "1-two-sum", guidance: "Open the Julia solution tab to compare dictionary lookup and indexing with Python." },
       { problemSlug: "242-valid-anagram", guidance: "Open the Julia solution tab to explore character counting and collection operations." },
@@ -56,13 +58,15 @@ export const languageTracks: LanguageTrack[] = [
     ...learningLanguages[2], mark: "TS", focus: "Make your assumptions explicit.",
     description: "Get comfortable with types and JavaScript collection semantics while translating familiar algorithms into TypeScript.",
     setup: { noteId: "typescript-start-here", purpose: "Use the repository's Bun project, run a TypeScript file, type-check it, and write a test." },
-    essentials: { noteId: "typescript-essentials", purpose: "Types and narrowing, null and undefined, object identity, numbers, functions, and modules." },
+    essentials: { noteId: "typescript-essentials", purpose: "Types and narrowing, null and undefined, reference identity, classes, errors, numbers, and modules." },
     references: [
       { noteId: "typescript-dsa-toolkit", purpose: "Translate familiar Python idioms and choose TypeScript tools." },
       { noteId: "typescript-standard-library", purpose: "Understand Array, String, Map, Set, and the helpers you write yourself." },
       { noteId: "typescript-big-o-cheatsheet", purpose: "Recognize operation costs and expensive work hidden inside loops." },
     ],
-    practice: [],
+    practice: [
+      { problemSlug: "219-contains-duplicate-ii", guidance: "Open the TypeScript solution tab to see a sliding-window Set with explicit types." },
+    ],
   },
   {
     ...learningLanguages[3], mark: "Rs", focus: "Understand what your code owns.",
@@ -74,7 +78,10 @@ export const languageTracks: LanguageTrack[] = [
       { noteId: "rust-standard-library", purpose: "Look up collection, string, iterator, and error-handling APIs." },
       { noteId: "rust-big-o-cheatsheet", purpose: "Account for collection operations, allocation, moving, and cloning." },
     ],
-    practice: [],
+    practice: [
+      { problemSlug: "217-contains-duplicate", guidance: "Open the Rust solution tab to see HashSet::insert used as a duplicate check." },
+      { problemSlug: "242-valid-anagram", guidance: "Open the Rust solution tab to compare sorting owned UTF-8 bytes (into_bytes) with borrowing Unicode characters (chars)." },
+    ],
   },
 ];
 

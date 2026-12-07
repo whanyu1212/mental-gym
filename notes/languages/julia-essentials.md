@@ -45,12 +45,32 @@ end
 The semicolon separates keyword arguments at the call site. Short functions can
 use assignment form, such as `square(x) = x * x`.
 
+Use `while` for condition-driven loops. For division, `/` always produces a
+floating-point result, `div(a, b)` (or `a ÷ b`) truncates toward zero, and
+`fld(a, b)` floors toward $-\infty$ (matching Python's `//`):
+
+```julia
+function steps_to_meet(n)
+    left, right = 1, n
+    while left < right
+        left += 1
+        right -= 1
+    end
+    return (left, right)
+end
+@assert steps_to_meet(5) == (3, 3)
+@assert -7 ÷ 2 == -3
+@assert fld(-7, 2) == -4
+```
+
 ## Collections, one-based indexing, and ranges
 
-Everyday collection choices include `Vector` for an ordered mutable sequence,
-`Tuple` for a fixed immutable record, `Dict` for key-value lookup, and `Set` for
-unique values. Ordinary Julia arrays use one-based indices. Range endpoints are
-inclusive, so `2:3` contains both 2 and 3.
+Everyday collection choices include `Vector` for an ordered mutable sequence
+(`push!` and `pop!` add and remove at the end), `Tuple` for a fixed immutable
+record, `Dict` for key-value lookup, and `Set` for unique values. Ordinary Julia
+arrays use one-based indices. Range endpoints are inclusive, so `2:3` contains
+both 2 and 3, and reverse ranges specify a negative step such as
+`length(numbers):-1:1`.
 
 ```julia
 numbers = [10, 20, 30, 40]
@@ -59,6 +79,7 @@ visited = Set(["start", "finish"])
 @assert numbers[1] == 10
 @assert numbers[end] == 40
 @assert numbers[2:3] == [20, 30]
+@assert collect(length(numbers):-1:1) == [4, 3, 2, 1]
 @assert attempts["ana"] == 2
 @assert "start" in visited
 attempts["cy"] = get(attempts, "cy", 0) + 1
@@ -186,6 +207,35 @@ end
 @assert index_of_even([1, 3, 7]) === nothing
 ```
 
+## Structs for custom records and nodes
+
+`struct` defines an immutable composite type by default. Use `mutable struct`
+when fields need to be reassigned after construction, such as rewiring a linked
+list or tree node:
+
+```julia
+struct Point
+    x::Int
+    y::Int
+end
+
+mutable struct ListNode
+    val::Int
+    next::Union{ListNode,Nothing}
+end
+
+origin = Point(0, 0)
+@assert origin.x == 0
+
+head = ListNode(1, ListNode(2, nothing))
+head.val = 10
+@assert head.val == 10
+@assert head.next.val == 2
+```
+
+Prefer immutable `struct` values when fields do not change; switch to
+`mutable struct` only when in-place field updates are part of the algorithm.
+
 ## Errors are part of the function contract
 
 Use `throw(ArgumentError(...))` when an argument violates its contract. Catch a
@@ -234,8 +284,10 @@ If a check fails, inspect whether you used `values[...]` or `.=` to mutate the
 same array, whether an ordinary slice accidentally made a copy, and which method
 signatures `methods(join_value)` reports.
 
-Continue with the [Julia learning track](../../learn/julia/), then compare these
-ideas with the repository's Julia algorithm ports from its practice pages.
+Continue with the [Julia learning track](../../learn/julia/) and keep the
+[Julia DSA Quick Reference](../julia-dsa-toolkit/) open while solving problems,
+then compare these ideas with the repository's Julia algorithm ports from its
+practice pages.
 
 ## Official references
 
