@@ -306,3 +306,29 @@ test("invalid versions and malformed events are rejected", () => {
     /invalid review records/
   );
 });
+
+test("anchorVersion round-trips in v4 exports and validates integer bounds", () => {
+  const versioned = { ...highlight, anchorVersion: 2 };
+  const json = serializeExport(
+    [record],
+    [event],
+    [versioned],
+    [attempt],
+    "2026-07-13T12:00:00.000Z"
+  );
+  assert.deepEqual(parseExport(json).highlights, [versioned]);
+
+  for (const badVersion of [0, -1, 1.5, "2"]) {
+    assert.throws(
+      () =>
+        normalizeExport({
+          version: 4,
+          records: [record],
+          events: [event],
+          highlights: [{ ...highlight, anchorVersion: badVersion }],
+          attempts: [],
+        }),
+      /invalid highlights/
+    );
+  }
+});

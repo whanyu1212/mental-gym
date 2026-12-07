@@ -524,6 +524,47 @@ test("migrates legacy bridged code and math", () => {
   });
 });
 
+test("migrates legacy prose colliding with code", () => {
+  // In expanded text-space, [0, 1] matches <code>n</code>, so an unversioned
+  // isAnchorValid() check would silently move the prose highlight into code.
+  const root = mount("<p><code>n</code>n</p>");
+  assert.equal(isAnchorValid(root, 0, 1, "n"), true);
+  assert.deepEqual(migrateLegacyAnchor(root, 0, 1, "n"), {
+    startOffset: 1,
+    endOffset: 2,
+    textSnippet: "n",
+  });
+});
+
+test("migrates full legacy range across code tabs", () => {
+  const root = mount(
+    "<p>before</p>" +
+      '<div class="code-tabs">' +
+      '<div role="tablist" class="code-tabs__list"><button>Python</button><button>Rust</button></div>' +
+      '<div role="tabpanel" class="code-tabs__panel"><pre><code>x = 1</code></pre></div>' +
+      '<div role="tabpanel" class="code-tabs__panel" hidden><pre><code>let x = 1;</code></pre></div>' +
+      "</div><p>after</p>"
+  );
+  const legacySpan = "beforePythonRustafter";
+  const expected = {
+    startOffset: 0,
+    endOffset: 26,
+    textSnippet: "beforex = 1let x = 1;after",
+  };
+  assert.deepEqual(
+    migrateLegacyAnchor(root, 0, legacySpan.length, legacySpan),
+    expected
+  );
+
+  const panels = root.querySelectorAll<HTMLElement>(".code-tabs__panel");
+  panels[0].hidden = true;
+  panels[1].hidden = false;
+  assert.deepEqual(
+    migrateLegacyAnchor(root, 0, legacySpan.length, legacySpan),
+    expected
+  );
+});
+
 test("rejects stale legacy anchor", () => {
   const root = mount("<p>completely rewritten</p>");
   assert.equal(migrateLegacyAnchor(root, 0, 5, "other"), null);

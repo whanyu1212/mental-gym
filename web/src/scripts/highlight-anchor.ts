@@ -293,17 +293,10 @@ function unitSpanInRange(
   return [unit.start, unit.end];
 }
 
-/**
- * Convert a live selection Range into persistable offsets. Intersects `range`
- * directly with highlightable units in document order using
- * `Range.compareBoundaryPoints`, so selections crossing excluded zones or
- * landing on inline/block element boundaries clamp cleanly to the highlightable
- * content inside the range. Returns null when no highlightable non-whitespace
- * content is covered.
- */
-export function serializeRange(
+function serializeRangeInternal(
   root: HTMLElement,
-  range: Range
+  range: Range,
+  includeHiddenCodePanels: boolean
 ): SerializedRange | null {
   if (range.collapsed) return null;
 
@@ -330,11 +323,13 @@ export function serializeRange(
       continue;
     }
 
-    const unitNode = unit.kind === "text" ? unit.node : unit.element;
-    if (isInHiddenCodePanel(unitNode)) {
-      // Never capture or bridge across inactive code-tab panels.
-      if (startOffset !== null) break;
-      continue;
+    if (!includeHiddenCodePanels) {
+      const unitNode = unit.kind === "text" ? unit.node : unit.element;
+      if (isInHiddenCodePanel(unitNode)) {
+        // Never capture or bridge across inactive code-tab panels.
+        if (startOffset !== null) break;
+        continue;
+      }
     }
 
     const span = unitSpanInRange(unit, range, unitRange);
@@ -351,6 +346,21 @@ export function serializeRange(
   if (textSnippet.trim().length === 0) return null;
 
   return { startOffset, endOffset, textSnippet };
+}
+
+/**
+ * Convert a live selection Range into persistable offsets. Intersects `range`
+ * directly with highlightable units in document order using
+ * `Range.compareBoundaryPoints`, so selections crossing excluded zones or
+ * landing on inline/block element boundaries clamp cleanly to the highlightable
+ * content inside the range. Returns null when no highlightable non-whitespace
+ * content is covered.
+ */
+export function serializeRange(
+  root: HTMLElement,
+  range: Range
+): SerializedRange | null {
+  return serializeRangeInternal(root, range, false);
 }
 
 /**
@@ -523,7 +533,7 @@ export function migrateLegacyAnchor(
   const range = root.ownerDocument.createRange();
   range.setStart(firstNode, firstOffset);
   range.setEnd(lastNode, lastOffset);
-  return serializeRange(root, range);
+  return serializeRangeInternal(root, range, true);
 }
 
 /**

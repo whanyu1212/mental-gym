@@ -49,7 +49,11 @@ const { noteId } = Astro.props;
     getHighlightsForNote,
     putHighlight,
   } from "../scripts/highlight-db";
-  import type { Highlight, HighlightColor } from "../scripts/highlight-types";
+  import {
+    CURRENT_ANCHOR_VERSION,
+    type Highlight,
+    type HighlightColor,
+  } from "../scripts/highlight-types";
 
   class NoteHighlighter extends HTMLElement {
     orphanCount!: number;
@@ -415,6 +419,7 @@ const { noteId } = Astro.props;
           textSnippet: this.pendingRange.textSnippet,
           color,
           createdAt: new Date().toISOString(),
+          anchorVersion: CURRENT_ANCHOR_VERSION,
         };
         await putHighlight(highlight);
         document.getSelection()?.removeAllRanges();
@@ -447,6 +452,7 @@ const { noteId } = Astro.props;
           textSnippet: this.pendingRange.textSnippet,
           color: "yellow",
           createdAt: new Date().toISOString(),
+          anchorVersion: CURRENT_ANCHOR_VERSION,
           ...(text ? { note: text } : {}),
         };
         await putHighlight(highlight);
@@ -501,47 +507,89 @@ const { noteId } = Astro.props;
       }> = [];
 
       for (const highlight of highlights) {
-        let { startOffset, endOffset, textSnippet } = highlight;
+        const isLegacyAnchor =
+          (highlight.anchorVersion ?? 1) < CURRENT_ANCHOR_VERSION;
 
-        if (!isAnchorValid(this.root, startOffset, endOffset, textSnippet)) {
+        if (isLegacyAnchor) {
           const migrated = migrateLegacyAnchor(
             this.root,
-            startOffset,
-            endOffset,
-            textSnippet
+            highlight.startOffset,
+            highlight.endOffset,
+            highlight.textSnippet
           );
           if (migrated) {
-            startOffset = migrated.startOffset;
-            endOffset = migrated.endOffset;
-            textSnippet = migrated.textSnippet;
-            const updated = {
+            const updated: Highlight = {
               ...highlight,
-              startOffset,
-              endOffset,
-              textSnippet,
+              startOffset: migrated.startOffset,
+              endOffset: migrated.endOffset,
+              textSnippet: migrated.textSnippet,
+              anchorVersion: CURRENT_ANCHOR_VERSION,
             };
             await putHighlight(updated);
             if (generation !== this.renderGeneration) return;
-            resolved.push({ highlight: updated, startOffset, endOffset });
+            resolved.push({
+              highlight: updated,
+              startOffset: migrated.startOffset,
+              endOffset: migrated.endOffset,
+            });
             continue;
           }
 
-          const recovered = recoverAnchor(this.root, textSnippet);
+          const recovered = recoverAnchor(this.root, highlight.textSnippet);
           if (!recovered) {
             this.orphanCount += 1;
             continue;
           }
-          startOffset = recovered.startOffset;
-          endOffset = recovered.endOffset;
-          const updated = { ...highlight, startOffset, endOffset };
-          // Persist the repaired anchor so the next load is a clean hit.
+          const updated: Highlight = {
+            ...highlight,
+            startOffset: recovered.startOffset,
+            endOffset: recovered.endOffset,
+            anchorVersion: CURRENT_ANCHOR_VERSION,
+          };
           await putHighlight(updated);
           if (generation !== this.renderGeneration) return;
-          resolved.push({ highlight: updated, startOffset, endOffset });
+          resolved.push({
+            highlight: updated,
+            startOffset: recovered.startOffset,
+            endOffset: recovered.endOffset,
+          });
           continue;
         }
 
-        resolved.push({ highlight, startOffset, endOffset });
+        if (
+          isAnchorValid(
+            this.root,
+            highlight.startOffset,
+            highlight.endOffset,
+            highlight.textSnippet
+          )
+        ) {
+          resolved.push({
+            highlight,
+            startOffset: highlight.startOffset,
+            endOffset: highlight.endOffset,
+          });
+          continue;
+        }
+
+        const recovered = recoverAnchor(this.root, highlight.textSnippet);
+        if (!recovered) {
+          this.orphanCount += 1;
+          continue;
+        }
+        const updated: Highlight = {
+          ...highlight,
+          startOffset: recovered.startOffset,
+          endOffset: recovered.endOffset,
+        };
+        // Persist the repaired anchor so the next load is a clean hit.
+        await putHighlight(updated);
+        if (generation !== this.renderGeneration) return;
+        resolved.push({
+          highlight: updated,
+          startOffset: recovered.startOffset,
+          endOffset: recovered.endOffset,
+        });
       }
 
       // Clear again right before painting synchronously so an overlapping
