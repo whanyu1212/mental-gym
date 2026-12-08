@@ -24,7 +24,7 @@ const titleIds = [
 ];
 
 test("asymptotic note uses the shared page container", () => {
-	assert.ok(document.querySelector("main.container > article.asymptotic-note"));
+	assert.ok(document.querySelector("main.container note-study-shell article.asymptotic-note"));
 	assert.equal(document.querySelector(".container-wide"), null);
 });
 
@@ -46,7 +46,9 @@ test("all eight examples share an accessible title, result, and derivation layou
 	}
 	assert.equal(document.querySelector(".halving-example"), null);
 	assert.equal(document.querySelectorAll(".katex-error").length, 0);
-	assert.equal(examples.at(-1)?.nextElementSibling?.textContent, "Common Mistakes");
+	const commonMistakes = document.getElementById("common-mistakes");
+	assert.ok(commonMistakes);
+	assert.ok(examples.at(-1)!.compareDocumentPosition(commonMistakes) & 4);
 });
 
 test("each example keeps its own four-language code group", () => {

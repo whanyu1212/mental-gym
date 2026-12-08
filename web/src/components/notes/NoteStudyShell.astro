@@ -150,7 +150,7 @@ const { noteId } = Astro.props;
 				this.querySelectorAll<HTMLElement>("[data-sprint-id]"),
 			);
 			this.sprints = sprintEls.map((el) => {
-				const heading = el.querySelector<HTMLElement>("h3[id], h4[id]");
+				const heading = el.querySelector<HTMLElement>("h2[id], h3[id], h4[id]");
 				return {
 					el,
 					meta: {
@@ -529,13 +529,16 @@ const { noteId } = Astro.props;
 				sprintMetas.length > 0 ? Math.round((overallDone / sprintMetas.length) * 100) : 0;
 			const railPct = railTotal > 0 ? Math.round((railDone / railTotal) * 100) : 0;
 
+			const sectionLabel = (tab: SectionTabId) =>
+				this.sections.find((s) => s.meta.tab === tab)?.meta.label ?? tab;
+
 			this.topFillEl.style.width = `${overallPct}%`;
 			this.railTitleEl.textContent =
-				this.state.tab === "extensions"
-					? "Extensions Progress"
-					: this.state.tab === "all"
-						? "All Patterns"
-						: "Core 150 Progress";
+				this.state.tab === "all"
+					? "All Sprints"
+					: this.state.tab === "reference"
+						? `${sectionLabel("core")} Progress`
+						: `${sectionLabel(this.state.tab)} Progress`;
 			this.railCountEl.textContent = `${railDone} / ${railTotal}`;
 			this.railFillEl.style.width = `${railPct}%`;
 
@@ -587,6 +590,9 @@ const { noteId } = Astro.props;
 					.querySelector<HTMLElement>(`[data-rail-focus-key="${CSS.escape(focusedRailId)}"]`)
 					?.focus();
 			}
+
+			// Notify responsive canvases (e.g., Chart.js) that became visible.
+			requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
 		}
 	}
 

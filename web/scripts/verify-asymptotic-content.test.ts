@@ -6,24 +6,20 @@ import { COMPLEXITY_CURVES } from "../src/lib/complexity-curves.ts";
 
 const document = new JSDOM(readFileSync(new URL("../dist/notes/asymptotic-analysis/index.html", import.meta.url), "utf8")).window.document;
 
-test("reading map has a visible label, section previews, and working section links", () => {
-	const nav = document.querySelector("nav.note-toc")!;
-	assert.ok(nav);
-	const label = document.getElementById(nav.getAttribute("aria-labelledby")!);
-	assert.ok(label && nav.contains(label));
-	assert.equal(label.textContent, "Contents");
-	assert.equal(nav.querySelector(".note-toc-count")?.textContent, "8 sections");
-	assert.equal(nav.querySelector("svg")?.getAttribute("aria-hidden"), "true");
-	assert.ok(nav.querySelector("ol[role='list']"));
-	const links = [...nav.querySelectorAll("ol > li > a")];
-	assert.equal(links.length, 8);
-	for (const link of links) {
-		assert.ok(link.querySelector(".note-toc-copy > strong")?.textContent?.trim());
-		assert.ok(link.querySelector(".note-toc-copy > span")?.textContent?.trim());
-		const target = document.getElementById(link.getAttribute("href")!.slice(1));
-		assert.ok(target, link.textContent!);
-		assert.equal(target.tagName, "H2");
-	}
+test("study shell and launchpad expose prerequisites, three study sections, and sprint cards", () => {
+	assert.ok(document.querySelector("note-study-shell[data-study-note-id='asymptotic-analysis']"));
+	const launchpad = document.querySelector(".note-launchpad")!;
+	assert.ok(launchpad);
+	assert.equal(launchpad.querySelectorAll("[data-study-jump]").length, 4);
+	assert.ok(launchpad.querySelectorAll(".launchpad-list li").length >= 3);
+
+	const sections = [...document.querySelectorAll("[data-study-tab]")];
+	assert.deepEqual(
+		sections.map((el) => el.getAttribute("data-study-tab")),
+		["core", "extensions", "reference"],
+	);
+	assert.equal(document.querySelectorAll('[data-sprint-tab="core"]').length, 5);
+	assert.equal(document.querySelectorAll('[data-sprint-tab="extensions"]').length, 8);
 });
 
 test("cost model is a labelled callout with its assumptions and rendered math", () => {
@@ -50,7 +46,10 @@ test("the three main notation definitions keep their headings and equations toge
 test("reference tables sit in labelled, keyboard-focusable scroll regions", () => {
 	const regions = [...document.querySelectorAll(".note-table")];
 	assert.equal(regions.length, 8);
-	assert.equal(document.querySelectorAll("article.asymptotic-note > table").length, 0);
+	const unwrapped = [...document.querySelectorAll("article.asymptotic-note table")].filter(
+		(table) => !table.closest(".note-table, .chart-values, .calculation-step"),
+	);
+	assert.equal(unwrapped.length, 0);
 	for (const region of regions) {
 		assert.equal(region.getAttribute("role"), "region");
 		assert.equal(region.getAttribute("tabindex"), "0");
