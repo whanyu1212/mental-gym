@@ -2,12 +2,36 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 
-const distRoot = new URL("../dist/", import.meta.url).pathname;
-const distNotes = path.join(distRoot, "notes");
+import { noteId } from "../src/lib/note-id.ts";
 
-const SKIP_ROUTES = new Set([
+const distRoot = fileURLToPath(new URL("../dist/", import.meta.url));
+const distNotes = path.join(distRoot, "notes");
+const notesRoot = fileURLToPath(new URL("../../notes/", import.meta.url));
+
+function collectMdxStudyRoutes(dir: string, prefix = ""): Set<string> {
+	const routes = new Set<string>();
+	for (const entry of readdirSync(dir, { withFileTypes: true })) {
+		const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+		if (entry.isDirectory()) {
+			if (rel === "templates" || rel === "roadmap/examples") continue;
+			for (const r of collectMdxStudyRoutes(path.join(dir, entry.name), rel)) {
+				routes.add(r);
+			}
+		} else if (entry.name.endsWith(".mdx")) {
+			const text = readFileSync(path.join(dir, entry.name), "utf8");
+			const fence = text.match(/^---\n([\s\S]*?)\n---/);
+			const slug = fence?.[1].match(/^slug:\s*(.+?)\s*$/m)?.[1].replace(/^["']|["']$/g, "");
+			routes.add(noteId(rel, slug ? { slug } : {}));
+		}
+	}
+	return routes;
+}
+
+const STUDY_ROUTES = collectMdxStudyRoutes(notesRoot);
+const PROSE_ONLY_ROUTES = new Set([
 	"readme",
 	"recommendation-system/readme",
 	"templates/course-note",
@@ -40,7 +64,7 @@ function getDocument(htmlPath: string): Document {
 
 const noteRoutes = walkNoteRoutes(distNotes);
 
-test("every published study note renders study shell, launchpad, valid sprints, and clean KaTeX/Markdown", () => {
+test("every built .mdx study note renders study shell, launchpad, valid sprints, and clean Markdown/KaTeX", () => {
 	let studyNotesCount = 0;
 
 	for (const route of noteRoutes) {
@@ -50,14 +74,44 @@ test("every published study note renders study shell, launchpad, valid sprints, 
 		assert.ok(article, `${route}: missing article.prose`);
 		assert.equal(doc.querySelectorAll(".katex-error").length, 0, `${route}: contains .katex-error`);
 
-		for (const p of article.querySelectorAll("p")) {
-			const text = p.textContent ?? "";
-			assert.equal(text.includes("|---"), false, `${route}: unrendered table syntax in paragraph`);
-			assert.equal(text.includes("```"), false, `${route}: unrendered code fence in paragraph`);
+		for (const block of article.querySelectorAll("p, li, blockquote, td, th, h1, h2, h3, h4")) {
+			const clone = block.cloneNode(true) as Element;
+			for (const el of clone.querySelectorAll("pre, code, script, style, svg, .katex")) {
+				el.remove();
+			}
+			const text = clone.textContent ?? "";
+			assert.equal(text.includes("|---"), false, `${route}: unrendered table syntax`);
+			assert.equal(text.includes("```"), false, `${route}: unrendered code fence`);
+			assert.equal(text.includes("**"), false, `${route}: unrendered bold markers in "${text.trim().slice(0, 80)}"`);
 		}
 
-		if (SKIP_ROUTES.has(route)) {
-			assert.equal(doc.querySelector("note-study-shell"), null, `${route}: skipped note must not render study shell`);
+		for (const table of article.querySelectorAll("table")) {
+			const thCount = table.querySelectorAll("thead tr th").length;
+			if (!thCount) continue;
+			for (const tr of table.querySelectorAll("tbody tr")) {
+				const cellCount = [...tr.children].filter((el) => el.tagName === "TD" || el.tagName === "TH").length;
+				assert.equal(cellCount, thCount, `${route}: table row cell count (${cellCount}) != header count (${thCount})`);
+			}
+		}
+
+		for (const sum of article.querySelectorAll("summary")) {
+			if (sum.classList.contains("checkpoint__summary")) continue;
+			assert.equal(
+				sum.querySelector("code a, code strong, code em, code del"),
+				null,
+				`${route}: markdown formatting leaked into <summary><code>: ${sum.innerHTML}`,
+			);
+			for (const codeEl of sum.querySelectorAll("code")) {
+				assert.equal(
+					/—/.test(codeEl.textContent ?? ""),
+					false,
+					`${route}: smartypants em-dash corrupted <summary><code>: ${codeEl.textContent}`,
+				);
+			}
+		}
+
+		if (PROSE_ONLY_ROUTES.has(route) || !STUDY_ROUTES.has(route)) {
+			assert.equal(doc.querySelector("note-study-shell"), null, `${route}: prose-only note must not render study shell`);
 			continue;
 		}
 
@@ -76,6 +130,7 @@ test("every published study note renders study shell, launchpad, valid sprints, 
 		const sprintIds = new Set<string>();
 		for (const sprint of sprints) {
 			const id = sprint.getAttribute("data-sprint-id") ?? "";
+			const sprintTab = sprint.getAttribute("data-sprint-tab");
 			assert.ok(id.length > 0, `${route}: empty data-sprint-id`);
 			assert.equal(sprintIds.has(id), false, `${route}: duplicate sprint id ${id}`);
 			sprintIds.add(id);
@@ -84,9 +139,9 @@ test("every published study note renders study shell, launchpad, valid sprints, 
 				`${route}: sprint ${id} must contain a heading with id for the progress rail`,
 			);
 			assert.equal(
-				sprint.closest('[data-study-tab="reference"]'),
-				null,
-				`${route}: sprint ${id} must not be placed inside reference StudySection`,
+				sprint.closest("[data-study-tab]")?.getAttribute("data-study-tab"),
+				sprintTab,
+				`${route}: sprint ${id} must sit inside matching StudySection (expected ${sprintTab})`,
 			);
 		}
 
@@ -110,7 +165,8 @@ test("every published study note renders study shell, launchpad, valid sprints, 
 		}
 	}
 
-	assert.equal(studyNotesCount, 39, `expected 39 study-mode notes, got ${studyNotesCount}`);
+	assert.equal(studyNotesCount, STUDY_ROUTES.size, `expected ${STUDY_ROUTES.size} study-mode notes, got ${studyNotesCount}`);
+	assert.ok(studyNotesCount >= 39, `expected at least 39 study-mode notes, got ${studyNotesCount}`);
 });
 
 test("all internal relative links and #anchors in built notes resolve to existing pages and IDs", () => {
@@ -120,7 +176,8 @@ test("all internal relative links and #anchors in built notes resolve to existin
 
 		for (const link of article.querySelectorAll("a[href]")) {
 			const href = link.getAttribute("href");
-			if (!href || href.startsWith("http://") || href.startsWith("https://") || href.startsWith("mailto:")) {
+			assert.ok(href !== null && href.trim().length > 0, `${route}: empty href in ${link.outerHTML}`);
+			if (href.startsWith("http://") || href.startsWith("https://") || href.startsWith("mailto:")) {
 				continue;
 			}
 			const [relPath, hash] = href.split("#");
@@ -128,11 +185,16 @@ test("all internal relative links and #anchors in built notes resolve to existin
 			if (!relPath) {
 				targetPath = htmlPath;
 			} else {
-				const resolved = relPath.startsWith("/mental-gym/")
-					? relPath.replace(/^\/mental-gym\//, "")
-					: relPath.startsWith("/")
-						? relPath.replace(/^\//, "")
-						: path.posix.normalize(path.posix.join("notes", route, relPath));
+				let resolved: string;
+				if (relPath.startsWith("/")) {
+					assert.ok(
+						relPath.startsWith("/mental-gym/"),
+						`${route}: root-relative link ${href} must include /mental-gym/ base prefix`,
+					);
+					resolved = relPath.replace(/^\/mental-gym\//, "");
+				} else {
+					resolved = path.posix.normalize(path.posix.join("notes", route, relPath));
+				}
 				const indexCandidate = path.join(distRoot, resolved, "index.html");
 				const fileCandidate = path.join(distRoot, resolved);
 				if (existsSync(indexCandidate)) {
