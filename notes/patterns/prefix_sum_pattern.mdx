@@ -12,6 +12,10 @@ tags:
   - range-queries
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import PrefixSumHashmapViz from '../../web/src/components/notes/PrefixSumHashmapViz.astro';
 import PrefixSuffixViz from '../../web/src/components/notes/PrefixSuffixViz.astro';
@@ -20,58 +24,55 @@ import RangeSumQuery2DImmutableAnimation from '../../web/src/components/RangeSum
 
 # Prefix Sum & Product
 
-A **prefix aggregate** precomputes cumulative summaries from the start of an array or matrix so that later queries or per-index answers run in $O(1)$ time instead of rescanning the range.
+> **Core split:** Use **padded `P[R + 1] - P[L]`** for invertible range queries (`+`, `^`), and a **prefix pass + suffix pass** when an operation cannot be undone (`*` with zeros, `min`, `max`, `gcd`).
 
-The single most important design split depends on **the query shape and whether the operation is invertible**:
+<NoteLaunchpad
+  coreCount={4}
+  extCount={4}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Patterns"
+  corePrompt="First time?"
+  extLabel="2D, Modulo & Diff Array"
+  extPrompt="Going deeper?"
+  extSub="LC 523, 2D/3D, Diff →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="Interview refresh?"
+  refSub="60-sec scan →"
+  prerequisites={[
+    { label: "Hash map complement lookup (check before insert)", linkText: "Arrays & Hashing", href: "../arrays_and_hashing/" },
+    { label: "Why negatives break variable sliding windows", linkText: "Sliding Window", href: "../sliding_window/" },
+    { label: "Contiguous subarray state with negatives", linkText: "Kadane's Algorithm", href: "../kadane_algorithm/" },
+  ]}
+  readyIf="you know why prefix[0] = 0 with length N + 1 eliminates the L == 0 special case."
+/>
 
-- **Range queries `[L, R]` with invertible operations (`+`, `^`):** Cancel the prefix before `L` (`P[R + 1] - P[L]` or `P[R + 1] ^ P[L]`).
-- **Exclusion queries ("everything except `i`") with non-invertible operations (`*` when zeros may appear, `min`, `max`, `gcd`):** You cannot undo a global aggregate at `i`, so combine a **prefix pass** (`0..i-1`) and a **suffix pass** (`i+1..n-1`) around index `i`. (For arbitrary `[L, R]` range `min`/`max`/`gcd` queries, use a Segment Tree or Sparse Table instead.)
+<StudySection tab="core" label="Core Patterns" badge="4 sprints">
 
----
+## Part 1: Core Patterns
 
-## Pattern Map
+A **prefix aggregate** precomputes cumulative summaries from index `0` so later queries or per-index answers run in $O(1)$ instead of rescanning.
 
-| If the problem says... | Reach for... | State / invariant | Start with |
-|---|---|---|---|
-| Multiple static range sum queries `[L, R]` | 1D Padded Prefix Sum | `P[i]` = sum of `nums[0..i-1]` | [Range Sum Query - Immutable](../../algorithms/303-range-sum-query-immutable) |
-| Count or detect subarrays summing to `k` (negatives allowed) | Running Prefix Sum + Hash Map | `seen[s]` = count (or earliest index) of prefix sum `s` | [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k) |
-| Output at `i` combines everything except `nums[i]`, no division | Prefix + Suffix Pass | Left pass stores `0..i-1`; right pass multiplies `i+1..n-1` | [Product of Array Except Self](../../algorithms/238-product-of-array-except-self) |
-| Multiple range XOR queries `[L, R]` | 1D Padded Prefix XOR | `P[i]` = XOR of `nums[0..i-1]` (`x ^ x == 0`) | [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray) |
-| Multiple static rectangle sum queries `(r1, c1)..(r2, c2)` | 2D Padded Prefix Matrix | `P[r+1][c+1]` = sum of `M[0..r][0..c]` | [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable) |
-| Many batch updates `"add X to [L, R]"` before reading the final array | Difference Array | `diff[L] += X`, `diff[R+1] -= X`, then prefix sum | — |
+<PatternSprint
+  id="prefix-1d"
+  tab="core"
+  num="1 / 4"
+  title="1D Padded Prefix Sum"
+  problem="LC 303 · Easy"
+  difficulty="easy"
+  complexity="O(n) build · O(1) query"
+  minutes="4m"
+>
 
-### Suggested Study Route
+### 1. 1D Padded Prefix Sum
 
-| Step | Problem | New idea to own |
-|---|---|---|
-| 1 | [Range Sum Query - Immutable](../../algorithms/303-range-sum-query-immutable) | Zero-padded `N + 1` array removes `L == 0` edge cases |
-| 2 | [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k) | Turn `prefix[j] - prefix[i] == k` into a hash lookup (`{0: 1}`) |
-| 3 | [Product of Array Except Self](../../algorithms/238-product-of-array-except-self) | Replace division with a prefix pass and a suffix pass |
-| 4 | [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray) | Swap `+`/`-` for `^` because XOR is its own inverse |
-| 5 | [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable) | Extend `R+1` minus `L` to 2D inclusion-exclusion |
+> **Rule:** Allocate length `N + 1` with `prefix[0] = 0` so `prefix[i]` holds `arr[0..i-1]` and every inclusive query uses `prefix[R + 1] - prefix[L]` with no `L == 0` branch.
+>
+> **Signals:** "multiple static range sum queries `[L, R]`", immutable array, repeated subarray sum lookups
 
----
+#### Anchor: [Range Sum Query - Immutable](../../algorithms/303-range-sum-query-immutable)
 
-## When to Use (and When Not to Use)
-
-- **Static array + many range queries:** Use a prefix array ($O(N)$ build, $O(1)$ per query).
-- **Negatives break sliding-window monotonicity:** A [Sliding Window](../sliding_window/) only works for sum thresholds when shrinking is guaranteed to move the sum in one direction. Once negative numbers are allowed, reach for **Prefix Sum + Hash Map** to count/find exact targets, or [Kadane's Algorithm](../kadane_algorithm/) ([Maximum Subarray](../../algorithms/53-maximum-subarray)) to maximize a contiguous sum.
-- **Interleaved point updates and range queries:** If elements change between queries, a plain prefix array takes $O(N)$ to rebuild on each update. Switch to a **Fenwick Tree (Binary Indexed Tree)** or **Segment Tree** for $O(\log N)$ updates and queries.
-- **Batch range updates + single final read:** Use a **Difference Array** instead of applying each update across `[L, R]`.
-
----
-
-## 1D Prefix Sum
-
-### The `N + 1` Padded Convention
-
-Always prefer an array of length `N + 1` with `prefix[0] = 0`, where:
-
-- `prefix[i]` = sum of the first `i` elements (`arr[0..i-1]`)
-- `prefix[i + 1] = prefix[i] + arr[i]`
-- `sum(L, R) = prefix[R + 1] - prefix[L]` (for inclusive `0 <= L <= R < N`)
-
-Because `prefix[0] = 0` represents the empty prefix, querying from index `0` (`L = 0`) uses the exact same formula `prefix[R + 1] - prefix[0]` with no `if L == 0` branch.
+- **Convention:** `prefix[0] = 0` (empty prefix), `prefix[i + 1] = prefix[i] + arr[i]`.
+- **Query (`0 <= L <= R < N`):** `sum(L, R) = prefix[R + 1] - prefix[L]`.
 
 ```python
 def build_prefix_sum(arr: list[int]) -> list[int]:
@@ -85,7 +86,7 @@ def range_sum(prefix: list[int], left: int, right: int) -> int:
     return prefix[right + 1] - prefix[left]
 ```
 
-**Worked example:**
+**Worked trace (`arr = [1, 2, 3, 4, 5]`):**
 
 ```text
 arr    =    [1, 2, 3,  4,  5]
@@ -96,22 +97,53 @@ sum(1, 3) = sum([2, 3, 4]) = prefix[4] - prefix[1] = 10 - 1 = 9
 sum(0, 2) = sum([1, 2, 3]) = prefix[3] - prefix[0] =  6 - 0 = 6
 ```
 
----
+#### Check Yourself
 
-## Prefix Sum + Hash Map
+<details>
+<summary>1. Why use a padded array of length <code>N + 1</code> instead of length <code>N</code>?</summary>
+
+`prefix[0] = 0` represents the empty prefix before index `0`, so querying `[0, R]` uses `prefix[R + 1] - prefix[0]` with zero `if left == 0:` branching.
+
+</details>
+
+<details>
+<summary>2. Why does an inclusive range <code>[L, R]</code> subtract <code>prefix[L]</code> instead of <code>prefix[L - 1]</code>?</summary>
+
+Because `prefix[i]` stores the sum of `arr[0..i-1]` (excluding index `i`). Subtracting `prefix[L]` removes `arr[0..L-1]` and keeps `arr[L]` inside the range.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="prefix-hashmap"
+  tab="core"
+  num="2 / 4"
+  title="Prefix Sum + Hash Map"
+  problem="LC 560 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(n) space"
+  minutes="5m"
+>
+
+### 2. Prefix Sum + Hash Map
+
+> **Rule:** Seed `seen = {0: 1}`, add `seen.get(prefix - k, 0)` **before** inserting `seen[prefix]`, and replace sliding window whenever negatives or zeros break single-start uniqueness.
+>
+> **Signals:** "count subarrays with sum equal to `k`", negative numbers or zeros allowed
 
 <PatternVizModal label="Prefix Sum + Hash Map">
   <PrefixSumHashmapViz />
 </PatternVizModal>
 
-When the task asks to **count subarrays whose sum equals `k`**, a plain sliding window runs into two distinct problems depending on the input:
+#### Why Sliding Window Breaks Here
 
-- **Negative numbers** break monotonicity: expanding the window can decrease the sum, and shrinking can increase it.
-- **Zeros** preserve monotonicity on a non-negative array, *but* they break the assumption that each right endpoint has at most one valid left boundary (for example, `[0, 1]` has two subarrays ending at index `1` with sum `1`: `[0, 1]` and `[1]`).
+- **Negative numbers** break monotonicity: expanding can shrink the sum, and shrinking can grow it.
+- **Zeros** keep monotonicity on non-negative arrays, *but* break the assumption of one valid start per right endpoint (e.g. `[0, 1]` has two subarrays ending at index `1` with sum `1`: `[0, 1]` and `[1]`).
 
-Prefix Sum + Hash Map handles both negatives and zeros in a single pass.
+#### Anchor: [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k)
 
-Rewrite the subarray sum using padded prefix sums:
+Rewrite the subarray condition with padded prefix sums:
 
 ```text
 sum(i..j-1) == k
@@ -119,7 +151,7 @@ sum(i..j-1) == k
   <==>  prefix[i] == prefix[j] - k
 ```
 
-At each step while scanning left-to-right with the current running `prefix`, you only need to ask: *"How many earlier prefixes had sum `prefix - k`?"*
+At each step, ask: *"How many earlier prefixes had sum `prefix - k`?"*
 
 ```python
 def subarray_sum(nums: list[int], k: int) -> int:
@@ -136,55 +168,66 @@ def subarray_sum(nums: list[int], k: int) -> int:
     return count
 ```
 
-Two details make or break this template:
+**Two details that make or break this:**
+- **Seed `{0: 1}`:** A subarray starting at index `0` has `prefix == k`, which queries `prefix - k == 0`. Without `{0: 1}`, every prefix anchored at `0` is missed.
+- **Lookup before insert:** Updating `seen[prefix]` before reading `seen.get(prefix - k, 0)` pairs the current prefix with itself when `k == 0`, falsely counting empty subarrays.
 
-1. **Seeding `{0: 1}`:** A subarray starting at index `0` has `prefix == k`, which looks up `prefix - k == 0`. Without `{0: 1}`, every subarray anchored at index `0` is missed.
-2. **Lookup before insert:** Updating `seen[prefix]` before adding `seen.get(prefix - k, 0)` would count the current prefix against itself whenever `k == 0`, falsely counting an empty subarray.
+*(Need **longest** subarray or divisibility by `k`? See [Longest-Span & Modulo Prefix](#5-longest-span-and-modulo-variants-lc-523) in Extensions.)*
 
-### Longest-Span & Modulo Variants (LeetCode 523)
+#### Check Yourself
 
-When the task asks for the **longest** subarray hitting a condition—or checks for a subarray of length `>= 2`—instead of counting all matches:
+<details>
+<summary>1. What breaks when <code>k == 0</code> if you insert <code>seen[prefix]</code> before checking <code>seen.get(prefix - k, 0)</code>?</summary>
 
-- **Shared rule:** Seed `{0: -1}` (so a match starting at index `0` has length `i - (-1) = i + 1`) and store the **earliest index** in `first_seen`, never overwriting an existing key so `i - first_seen[key]` stays as wide as possible.
-- **Exact target vs. modulo lookup:** For an **exact target sum**, store full `prefix` sums and look up `first_seen[prefix - target]`. For **divisibility by `k` (Continuous Subarray Sum, LC 523)**, store `rem = prefix % k` and look up `first_seen[rem]`, checking `i - first_seen[rem] >= 2` (two prefixes `i < j` give a sum divisible by `k` iff `prefix[j] % k == prefix[i] % k`).
-- **Remainder normalization:** In Python, `prefix % k` is always non-negative for `k > 0`. In C++, Java, or JavaScript, compute `rem = prefix % k` once and add `k` only if `rem < 0` (or use a wider integer type)—doing `((prefix % k) + k) % k` directly can overflow a 32-bit signed `int` when `k` is near `INT_MAX`.
+`prefix - 0 == prefix` would match the prefix you just inserted for the current index, adding `1` for an empty zero-length subarray on every step.
 
-```python
-def check_subarray_sum(nums: list[int], k: int) -> bool:
-    first_seen = {0: -1}
-    prefix = 0
+</details>
 
-    for i, num in enumerate(nums):
-        prefix += num
-        rem = prefix % k
-        if rem in first_seen:
-            if i - first_seen[rem] >= 2:
-                return True
-        else:
-            first_seen[rem] = i
+<details>
+<summary>2. Why does <code>seen = &#123;0: 1&#125;</code> start with count <code>1</code> instead of <code>&#123;0: -1&#125;</code>?</summary>
 
-    return False
-```
+When **counting** matching subarrays, `seen` maps `sum -> frequency`, and the empty prefix before index `0` occurred once (`1`). Use `{0: -1}` only when maximizing **span** (`i - first_seen[...]` — see Sprint 5).
 
----
+</details>
 
-## Prefix & Suffix Products (Non-Invertible Decomposition)
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Lock in 1D Prefix & Hash Map (Sprints 1–2)"
+  body="Pause and code Range Sum Query and Subarray Sum Equals K before moving to Prefix/Suffix Products and Prefix XOR."
+  problems={[
+    { label: "LC 303 Range Sum Query", href: "../../algorithms/303-range-sum-query-immutable" },
+    { label: "LC 560 Subarray Sum Equals K", href: "../../algorithms/560-subarray-sum-equals-k" },
+  ]}
+/>
+
+<PatternSprint
+  id="prefix-suffix"
+  tab="core"
+  num="3 / 4"
+  title="Prefix & Suffix Decomposition"
+  problem="LC 238 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(1) extra"
+  minutes="4m"
+>
+
+### 3. Prefix & Suffix Products (Non-Invertible Decomposition)
+
+> **Rule:** When an operation has no safe inverse (like `*` with zeros, `min`, `max`, or `gcd`), split "everything except `i`" into a **left prefix pass** (`0..i-1`) and a **right suffix pass** (`i+1..n-1`).
+>
+> **Signals:** "product of array except self", division forbidden, combine left and right neighbors without `nums[i]`
 
 <PatternVizModal label="Prefix / Suffix Pass">
   <PrefixSuffixViz />
 </PatternVizModal>
 
-Suppose you want `answer[i]` = the product of every element in `nums` except `nums[i]`.
+#### Why Division Fails
 
-Why can't you just compute `total_product // nums[i]` like a range sum?
+- **Zeros break inversion:** If `nums[i] == 0`, `total_product` becomes `0` and dividing raises `ZeroDivisionError`; handling one zero vs. two+ zeros requires branching and fails prompts that ban division.
+- **General pattern:** The exact same two-pass decomposition computes left/right `max` (*Trapping Rain Water*), prefix/suffix `min`, or prefix/suffix `gcd` excluding one element.
 
-1. **Zeros break inversion:** If `nums[i] == 0`, `total_product` is `0` and dividing by `nums[i]` raises `ZeroDivisionError`. Even if you special-case zeros, one zero vs. two or more zeros behaves differently, and many prompts explicitly forbid division.
-2. **Non-invertibility is general:** Multiplication with `0` has no inverse—just like `min`, `max`, and `gcd`.
-
-Instead of inverting a global aggregate, split `"everything except i"` into two disjoint halves that never include `nums[i]`:
-
-- **Left pass (prefix product):** `result[i]` receives the product of `nums[0..i-1]`.
-- **Right pass (suffix product):** multiply `result[i]` by the running product of `nums[i+1..n-1]`.
+#### Anchor: [Product of Array Except Self](../../algorithms/238-product-of-array-except-self)
 
 ```python
 def product_except_self(nums: list[int]) -> list[int]:
@@ -214,23 +257,48 @@ suffix val:   0    0    4    1    (right of i: 2*0*4, 0*4, 4, 1)
 result:       0    0    8    0    (handles zero cleanly in O(N) time, O(1) extra space)
 ```
 
-Notice the same two-pass pattern solves non-invertible per-index problems beyond products: **left max / right max** in *Trapping Rain Water*, prefix/suffix `min`, or prefix/suffix `gcd` when removing one element.
+#### Check Yourself
 
----
+<details>
+<summary>1. Why does this run in $O(1)$ extra space even though <code>result</code> has length <code>n</code>?</summary>
 
-## Prefix XOR
+`result` is the required return array (usually excluded from auxiliary space), and the suffix pass folds into `result` using a single scalar `suffix` variable instead of allocating a second `suffix[]` array.
+
+</details>
+
+<details>
+<summary>2. What happens in the trace when <code>nums</code> contains two zeros?</summary>
+
+Every element has at least one `0` either to its left (`prefix = 0`) or to its right (`suffix = 0`), so every position in `result` multiplies to `0` automatically with no special-case code.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="prefix-xor"
+  tab="core"
+  num="4 / 4"
+  title="Prefix XOR"
+  problem="LC 1310 · Medium"
+  difficulty="medium"
+  complexity="O(n + q) · O(n) space"
+  minutes="3m"
+>
+
+### 4. Prefix XOR
+
+> **Rule:** Bitwise XOR (`^`) is associative and **its own inverse** (`x ^ x = 0`, `x ^ 0 = x`), so range XOR queries work identically to 1D prefix sums using `P[R + 1] ^ P[L]`.
+>
+> **Signals:** "XOR of subarray `[L, R]`", multiple queries, count subarrays with target XOR
 
 <PatternVizModal label="Prefix XOR">
   <PrefixXorViz />
 </PatternVizModal>
 
-Bitwise XOR (`^`) is both associative and **its own inverse** (`x ^ x = 0`, `x ^ 0 = x`). That means prefix XOR works identically to 1D prefix sums, replacing `+` and `-` with `^`:
+#### Anchor: [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray)
 
-```text
-xor(L, R) = P[R + 1] ^ P[L]
-```
-
-Everything in `arr[0..L-1]` appears in both `P[R + 1]` and `P[L]`, so those bits cancel to `0`, leaving only `arr[L] ^ ... ^ arr[R]`.
+Every element in `arr[0..L-1]` appears in both `P[R + 1]` and `P[L]`, cancelling to `0` and leaving `arr[L] ^ ... ^ arr[R]`:
 
 ```python
 def xor_queries(arr: list[int], queries: list[list[int]]) -> list[int]:
@@ -240,29 +308,108 @@ def xor_queries(arr: list[int], queries: list[list[int]]) -> list[int]:
     return [prefix[right + 1] ^ prefix[left] for left, right in queries]
 ```
 
-Just like prefix sum + hash map, pairing **running prefix XOR + hash map** counts subarrays with a target XOR (`prefix ^ target`).
+**Extension:** Pairing **running prefix XOR + hash map** counts subarrays with a target XOR (`prefix ^ target`, since `prefix ^ prev == target` $\iff$ `prev == prefix ^ target`).
 
----
+#### Check Yourself
 
-## 2D Prefix Sum (Prefix Matrix)
+<details>
+<summary>1. Why does <code>P[R + 1] ^ P[L]</code> work for both subtracting and cancelling bits?</summary>
+
+XOR is its own inverse: for every element `v` in the prefix `0..L-1`, `v ^ v = 0`, and `0 ^ x = x`, leaving only the elements in `[L..R]`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Core Prefix Patterns Complete!"
+  body="Solve Product Except Self and XOR Queries, then head to Extensions for Modulo Prefix, 2D/3D Inclusion-Exclusion, and Difference Arrays."
+  problems={[
+    { label: "LC 238 Product Except Self", href: "../../algorithms/238-product-of-array-except-self" },
+    { label: "LC 1310 XOR Queries", href: "../../algorithms/1310-xor-queries-of-a-subarray" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="2D, Modulo & Diff Array" badge="4 sprints">
+
+## Part 2: Modulo, 2D/3D, and Difference Arrays
+
+<PatternSprint
+  id="prefix-modulo"
+  tab="extensions"
+  num="1 / 4"
+  title="Longest-Span & Modulo Variants"
+  problem="LC 523 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(min(n,k)) space"
+  minutes="4m"
+>
+
+### 5. Longest-Span and Modulo Variants (LC 523)
+
+> **Rule:** To maximize subarray length (or require length `>= 2`), seed `first_seen = {0: -1}` and **never overwrite** an existing key so `i - first_seen[key]` stays as wide as possible.
+>
+> **Signals:** "longest subarray with sum K / equal 0s and 1s", "continuous subarray sum divisible by `k`"
+
+- **Exact target vs. modulo:** Store full `prefix` sums and query `first_seen[prefix - target]` for exact spans; for **divisibility by `k` (Continuous Subarray Sum, LC 523)**, store `rem = prefix % k` and check `i - first_seen[rem] >= 2` (since `prefix[j] % k == prefix[i] % k` $\iff$ `(prefix[j] - prefix[i]) % k == 0`).
+- **Remainder normalization:** Python's `prefix % k` is always non-negative for `k > 0`. In C++, Java, or JS, compute `rem = prefix % k` once and add `k` only if `rem < 0` (avoid `((prefix % k) + k) % k`, which can overflow 32-bit `int` when `k` is near `INT_MAX`).
+
+```python
+def check_subarray_sum(nums: list[int], k: int) -> bool:
+    first_seen = {0: -1}
+    prefix = 0
+
+    for i, num in enumerate(nums):
+        prefix += num
+        rem = prefix % k
+        if rem in first_seen:
+            if i - first_seen[rem] >= 2:
+                return True
+        else:
+            first_seen[rem] = i
+
+    return False
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why seed <code>first_seen = &#123;0: -1&#125;</code> and refuse to overwrite existing keys?</summary>
+
+Index `-1` represents the empty prefix before index `0`, so a matching prefix ending at index `i` has span `i - (-1) = i + 1`. Keeping the earliest index maximizes `i - first_seen[rem]`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="prefix-2d"
+  tab="extensions"
+  num="2 / 4"
+  title="2D Prefix Matrix (Inclusion-Exclusion)"
+  problem="LC 304 · Medium"
+  difficulty="medium"
+  complexity="O(nm) build · O(1) query"
+  minutes="5m"
+>
+
+### 6. 2D Prefix Sum (Prefix Matrix)
+
+> **Rule:** Pad `P` to `(rows + 1) x (cols + 1)` with zero row `0` and zero col `0`, then apply inclusion-exclusion to build `P[r + 1][c + 1]` and query `(r1, c1)..(r2, c2)` in $O(1)$.
+>
+> **Signals:** "sum of rectangle `(r1, c1)..(r2, c2)`", "matrix block sum", "submatrices summing to target"
 
 <PatternVizModal label="2D Prefix Sum">
   <RangeSumQuery2DImmutableAnimation />
 </PatternVizModal>
 
-Using the **padded** matrix `P` of size `(rows + 1) x (cols + 1)` (row `0` and column `0` filled with `0`), every cell `P[r + 1][c + 1]` stores the sum of the rectangle `M[0..r][0..c]`.
+#### Anchor: [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable)
 
-### Construction (Inclusion-Exclusion)
+Every cell `P[r + 1][c + 1]` stores the sum of rectangle `M[0..r][0..c]`:
 
-To compute `P[r + 1][c + 1]`, take the cell `M[r][c]`, add the rectangle above (`P[r][c + 1]`) and the rectangle to the left (`P[r + 1][c]`), then subtract the top-left overlap (`P[r][c]`) that was counted twice:
-
-```text
-P[r + 1][c + 1] = M[r][c] + P[r][c + 1] + P[r + 1][c] - P[r][c]
-```
-
-**Visualizing construction for `P[2][2]` on `M = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]`:**
-
-Each diagram shows which cells of `M` belong to that term:
+- **Build:** `P[r + 1][c + 1] = M[r][c] + P[r][c + 1] + P[r + 1][c] - P[r][c]` (add top + left, subtract doubly-counted top-left overlap).
 
 ```text
   P[2][2]        =     P[1][2]      +     P[2][1]      -     P[1][1]      +   M[1][1]
@@ -276,17 +423,7 @@ Each diagram shows which cells of `M` belong to that term:
  sum = 12             sum = 3            sum = 5            sum = 1           val = 5
 ```
 
-Check: `3 + 5 - 1 + 5 = 12`.
-
-### Range Query (Inclusion-Exclusion)
-
-To query the inclusive rectangle from top-left `(r1, c1)` to bottom-right `(r2, c2)` using the **same padded matrix `P`**:
-
-```text
-Sum(r1, c1, r2, c2) = P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1]
-```
-
-**Worked example:** Query `(1, 1)` to `(2, 2)` (`5 + 6 + 8 + 9 = 28`) using padded `P`:
+- **Query (`(r1, c1)` to `(r2, c2)`):** `Sum = P[r2 + 1][c2 + 1] - P[r1][c2 + 1] - P[r2 + 1][c1] + P[r1][c1]` (subtract top strip and left strip, restore doubly-subtracted top-left corner).
 
 ```text
 M = [1, 2, 3]          P = [ 0,  0,  0,  0]
@@ -295,11 +432,8 @@ M = [1, 2, 3]          P = [ 0,  0,  0,  0]
                            [ 0, 12, 27, 45]
 
 Sum(1, 1, 2, 2) = P[3][3] - P[1][3] - P[3][1] + P[1][1]
-                =   45    -    6    -   12    +    1
-                = 28
+                =   45    -    6    -   12    +    1    = 28
 ```
-
-Visualized on the cells of `M`:
 
 ```text
   P[3][3] (45)       P[1][3] (6)        P[3][1] (12)       P[1][1] (1)
@@ -338,23 +472,43 @@ def query_2d(P: list[list[int]], r1: int, c1: int, r2: int, c2: int) -> int:
     )
 ```
 
-**Common 2D follow-ups:**
+#### Check Yourself
 
-- **Matrix Block Sum (LeetCode 1314):** Clamp each cell's `k`-radius row interval `[max(0, r - k), min(rows - 1, r + k)]` and column interval `[max(0, c - k), min(cols - 1, c + k)]`, then call `query_2d(P, r1, c1, r2, c2)`.
-- **Number of Submatrices That Sum to Target (LeetCode 1074):** Fix a pair of top/bottom rows `(r1, r2)`, collapse column sums into a 1D array using the 2D prefix matrix, and run 1D **Prefix Sum + Hash Map** across columns.
+<details>
+<summary>1. Why do we ADD <code>P[r1][c1]</code> back at the end of <code>query_2d</code>?</summary>
 
----
+Subtracting `P[r1][c2 + 1]` (rows above `r1`) and `P[r2 + 1][c1]` (columns left of `c1`) both subtract the top-left corner `P[r1][c1]`. Adding `P[r1][c1]` once restores the double subtraction.
 
-## Difference Array (Inverse of Prefix Sum)
+</details>
 
-A **difference array** flips the workflow: instead of *read-many, write-never*, you have *many range updates* (`"add delta to every index in [L, R]"`) followed by a single final pass to materialize the array.
+<details>
+<summary>Interview follow-ups</summary>
 
-For a non-empty array `arr`, define `diff[0] = arr[0]` and `diff[i] = arr[i] - arr[i - 1]` for `i > 0`. Adding `delta` to `[L, R]` only changes two boundaries:
+- **Matrix Block Sum (LC 1314):** Clamp each cell's `k`-radius box to `[max(0, r - k), min(rows - 1, r + k)]` and `[max(0, c - k), min(cols - 1, c + k)]`, then call `query_2d`.
+- **Number of Submatrices That Sum to Target (LC 1074):** Fix top/bottom rows `(r1, r2)`, collapse column sums with 2D prefix sums, and run 1D **Prefix Sum + Hash Map** across columns.
 
-- `diff[L] += delta` (starts the offset at `L`)
-- `diff[R + 1] -= delta` (cancels the offset right after `R`, if `R + 1 < n`)
+</details>
 
-Taking the prefix sum of `diff` at the end reconstructs the updated array in $O(N + U)$ total time instead of $O(N \cdot U)$. In `apply_range_updates` below, the starting array is all zeros, so `diff` starts at all zeros.
+</PatternSprint>
+
+<PatternSprint
+  id="diff-array"
+  tab="extensions"
+  num="3 / 4"
+  title="Difference Array (Batch Updates)"
+  problem="LC 370 · 1094 · 1109"
+  difficulty="medium"
+  complexity="O(n + U) time · O(n) space"
+  minutes="4m"
+>
+
+### 7. Difference Array (Inverse of Prefix Sum)
+
+> **Rule:** For many batch range increments `"add delta to [L, R]"` before one final read, apply two $O(1)$ boundary edits (`diff[L] += delta`, `diff[R + 1] -= delta`), then take one prefix sum at the end.
+>
+> **Signals:** "add `val` to range `[L, R]` `U` times, then return final array", car pooling, flight bookings
+
+For a non-empty array `arr`, `diff[0] = arr[0]` and `diff[i] = arr[i] - arr[i - 1]`. Adding `delta` to `[L, R]` only alters the start and end boundaries (`diff` of size `n + 1` avoids checking `R + 1 < n`):
 
 ```python
 def apply_range_updates(n: int, updates: list[tuple[int, int, int]]) -> list[int]:
@@ -371,13 +525,33 @@ def apply_range_updates(n: int, updates: list[tuple[int, int, int]]) -> list[int
     return result
 ```
 
-Common problems: *Range Addition (LeetCode 370)*, *Car Pooling (LeetCode 1094)*, and *Corporate Flight Bookings (LeetCode 1109)*.
+This cuts total runtime from $O(N \cdot U)$ to $O(N + U)$. Common problems: *Range Addition (LC 370)*, *Car Pooling (LC 1094)*, *Corporate Flight Bookings (LC 1109)*.
 
----
+#### Check Yourself
 
-## 3D Prefix Sum (Extension)
+<details>
+<summary>1. When does a Difference Array NOT work well?</summary>
 
-For a 3D grid `M`, padded `P[i + 1][j + 1][k + 1]` stores the sum of `M[0..i][0..j][0..k]`. Inclusion-exclusion uses $2^3 = 8$ terms—add 3 faces, subtract 3 edges, add back 1 corner:
+When range **queries** are interleaved *between* range updates — because each intermediate query would require rebuilding the prefix sum in $O(N)$. Use a **Fenwick Tree** or **Segment Tree** for interleaved updates and queries in $O(\log N)$.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="prefix-3d"
+  tab="extensions"
+  num="4 / 4"
+  title="3D Prefix Sum (Inclusion-Exclusion)"
+  problem="Extension"
+  difficulty="hard"
+  complexity="O(n³) build · O(1) query"
+  minutes="3m"
+>
+
+### 8. 3D Prefix Sum (Extension)
+
+> **Rule:** For a 3D grid `M`, padded `P[i + 1][j + 1][k + 1]` applies alternating signs over $2^3 = 8$ inclusion-exclusion corners (+3 faces, -3 edges, +1 corner).
 
 ```python
 # Build
@@ -397,11 +571,74 @@ box_sum = (
 )
 ```
 
+#### Check Yourself
+
+<details>
+<summary>1. Why does 1D use $2^1 = 2$ terms, 2D use $2^2 = 4$ terms, and 3D use $2^3 = 8$ terms?</summary>
+
+Each coordinate axis chooses between its upper bound (`x2 + 1`) and lower bound (`x1`), giving $2^d$ corners in $d$ dimensions, with sign flipped by how many lower-bound cuts are active.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Pattern Map
+
+| If the problem says... | Reach for... | State / invariant | Start with |
+|---|---|---|---|
+| Multiple static range sum queries `[L, R]` | [1D Padded Prefix Sum](#1-1d-padded-prefix-sum) | `P[i]` = sum of `nums[0..i-1]` | [Range Sum Query - Immutable](../../algorithms/303-range-sum-query-immutable) |
+| Count subarrays summing to `k` (negatives allowed) | [Prefix Sum + Hash Map](#2-prefix-sum--hash-map) | `seen[s]` = count of prefix sum `s` (`{0: 1}`) | [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k) |
+| Longest subarray or divisibility by `k` | [Longest-Span / Modulo](#5-longest-span-and-modulo-variants-lc-523) | `first_seen[key]` = earliest index (`{0: -1}`) | Continuous Subarray Sum (LC 523) |
+| Output at `i` combines everything except `nums[i]` | [Prefix + Suffix Pass](#3-prefix--suffix-products-non-invertible-decomposition) | Left pass `0..i-1` $\times$ right pass `i+1..n-1` | [Product of Array Except Self](../../algorithms/238-product-of-array-except-self) |
+| Multiple range XOR queries `[L, R]` | [1D Padded Prefix XOR](#4-prefix-xor) | `P[i]` = XOR of `nums[0..i-1]` (`x ^ x == 0`) | [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray) |
+| Multiple static rectangle sum queries `(r1, c1)..(r2, c2)` | [2D Padded Prefix Matrix](#6-2d-prefix-sum-prefix-matrix) | `P[r+1][c+1]` = sum of `M[0..r][0..c]` | [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable) |
+| Many batch updates `"add X to [L, R]"` before final read | [Difference Array](#7-difference-array-inverse-of-prefix-sum) | `diff[L] += X`, `diff[R+1] -= X`, then prefix sum | — |
+
+---
+
+## Suggested Study Route
+
+| Step | Problem | New idea to own |
+|---|---|---|
+| 1 | [Range Sum Query - Immutable](../../algorithms/303-range-sum-query-immutable) | Zero-padded `N + 1` array removes `L == 0` edge cases |
+| 2 | [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k) | Turn `prefix[j] - prefix[i] == k` into a hash lookup (`{0: 1}`) |
+| 3 | [Product of Array Except Self](../../algorithms/238-product-of-array-except-self) | Replace division with a prefix pass and a suffix pass |
+| 4 | [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray) | Swap `+`/`-` for `^` because XOR is its own inverse |
+| 5 | [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable) | Extend `R+1` minus `L` to 2D inclusion-exclusion |
+
+---
+
+## When to Use (and When Not to Use)
+
+| Situation | Use | Why |
+|---|---|---|
+| Static array + many range sum/XOR queries | **Prefix array** | $O(N)$ build, $O(1)$ per query |
+| Negatives or zeros with exact target count | **Prefix Sum + Hash Map** | [Sliding Window](../sliding_window/) breaks monotonicity on negatives and loses overlapping zero starts |
+| Maximize contiguous sum (no fixed target) | [Kadane's Algorithm](../kadane_algorithm/) | $O(1)$ space via [Maximum Subarray](../../algorithms/53-maximum-subarray) |
+| Interleaved point updates and range queries | **Fenwick Tree / Segment Tree** | Avoids $O(N)$ prefix rebuild per update ($O(\log N)$ each) |
+| Batch range updates + single final read | **Difference Array** | $O(1)$ per update + one $O(N)$ pass at the end |
+
 ---
 
 ## Common Pitfalls
 
-1. **Mixing padded and unpadded indices:** Pick the `N + 1` padded convention once and stick to it in both construction and queries (`P[R + 1] - P[L]`, `P[r2 + 1][c2 + 1] - ...`).
-2. **Wrong seed or insertion order in prefix + hash map:** Use `{0: 1}` when **counting** subarrays (LC 560) and `{0: -1}` when **maximizing span / checking length** (LC 523). Always query `seen` *before* inserting the current prefix.
-3. **Dividing in product problems:** Zeros in the input break `total_product // nums[i]`. Use a prefix + suffix pass instead.
-4. **Using prefix sums on a mutable array:** If point updates are interleaved with queries, switch to a Fenwick Tree or Segment Tree rather than rebuilding the prefix array every time.
+1. **Mixing padded and unpadded indices:** Pick `N + 1` padded once and keep it consistent (`P[R + 1] - P[L]`, `P[r2 + 1][c2 + 1] - ...`).
+2. **Wrong seed or insertion order in prefix + hash map:** Seed `{0: 1}` for **counts** (LC 560) and `{0: -1}` for **max span** (LC 523); always look up *before* inserting `prefix`.
+3. **Dividing in product problems:** Zeros break `total_product // nums[i]`. Always use a prefix + suffix pass.
+4. **Using prefix sums on a mutable array:** Interleaved updates force $O(N)$ rebuilds — switch to Fenwick or Segment Tree.
+
+---
+
+## Final Recall
+
+1. Is the query **invertible** (`+`, `^` $\implies$ `P[R + 1] - P[L]`) or **non-invertible** (`*` with zeros, `min`, `max` $\implies$ prefix + suffix pass)?
+2. Did I pad the prefix array to length `N + 1` with `0` at index `0`?
+3. For prefix + hash map, am I **counting** (`{0: 1}`, increment counts) or **maximizing length** (`{0: -1}`, keep earliest index only)?
+4. Did I query `seen` **before** updating `seen[prefix]`?
+5. Are updates **batched before one read** (Difference Array) or **interleaved with queries** (Fenwick/Segment Tree)?
+
+</StudySection>

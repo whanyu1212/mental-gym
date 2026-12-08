@@ -1,0 +1,546 @@
+---
+title: Stack
+slug: stack
+description: A problem-first guide to stack patterns, from matching and expression evaluation to auxiliary state and monotonic stacks.
+category: Patterns
+order: 5
+status: stable
+tags:
+  - dsa
+  - stack
+  - monotonic-stack
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Stack
+
+> **Core invariant:** Reach for a stack when **the most recent unresolved thing is the only one that can be resolved next**—if you can name what one entry holds and why the top resolves first, the code almost writes itself.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={2}
+  sprintTime="~3–5 min each"
+  coreLabel="Core 150"
+  corePrompt="First time?"
+  extLabel="Deque & Backtracking"
+  extPrompt="Going deeper?"
+  extSub="LC 239 · LC 22 →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="Interview refresh?"
+  refSub="60-sec scan →"
+  prerequisites={[
+    { label: "O(1) list append/pop vs. O(n) pop(0)", linkText: "Python DSA Toolkit", href: "../python-dsa-toolkit/" },
+    { label: "Call stack vs. explicit stack conversions", linkText: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
+    { label: "Hash maps for bracket pairs", linkText: "Arrays & Hashing", href: "../arrays_and_hashing/" },
+  ]}
+  readyIf="you know why pop(0) on a Python list costs O(n) while append() and pop() at the end cost O(1)."
+/>
+
+<StudySection tab="core" label="Core 150" badge="4 sprints">
+
+## Part 1: Core Stack Patterns
+
+Work one family at a time: check the recognition signal, name what **one stack entry** holds, state the invariant, and solve the anchor problem.
+
+<PatternSprint
+  id="stack-matching"
+  tab="core"
+  num="1 / 4"
+  title="Matching (Valid Parentheses)"
+  problem="LC 20 · Easy"
+  difficulty="easy"
+  complexity="O(n) time · O(n) space"
+  minutes="3m"
+>
+
+### 1. Matching
+
+> **Rule:** Push unclosed openers onto the stack; every closer must match and pop the **newest** unclosed opener on top, and the stack must end empty.
+>
+> **Signals:** "every opener closed by same type in reverse order", nested brackets, HTML tags, function calls, undo history
+
+**Invariant:** The stack holds exactly the openers seen so far that are not yet closed, oldest at the bottom and newest on top. Closing an older opener first would cross a newer one, like `( [ ) ]`.
+
+```python
+def is_valid(s: str) -> bool:
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+
+    for char in s:
+        if char in pairs:
+            if not stack or stack.pop() != pairs[char]:
+                return False
+        else:
+            stack.append(char)
+
+    return not stack
+```
+
+**Two separate failure modes:**
+- **Premature or mismatched closer:** `not stack or stack.pop() != pairs[char]` fails immediately.
+- **Unclosed trailing openers:** `return not stack` fails at the end — forgetting this falsely accepts `"(("`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is a single integer counter enough for one bracket type, but not for three?</summary>
+
+With one bracket type `()`, every opener is interchangeable so only the depth count matters. With `()`, `[]`, and `{}`, you must know *which* opener opened most recently so `( [ ) ]` is rejected.
+
+</details>
+
+<details>
+<summary>2. What does <code>stack</code> contain after reading <code>"(&#123;["</code>? After <code>"(&#123;[]"</code>?</summary>
+
+After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `['(', '{']`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-rpn"
+  tab="core"
+  num="2 / 4"
+  title="Operand Stack (Evaluate RPN)"
+  problem="LC 150 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(n) space"
+  minutes="4m"
+>
+
+### 2. Operand Stack: Evaluate Reverse Polish Notation
+
+> **Rule:** Push evaluated numbers as operands; each operator pops `right` first, then `left`, applies `left op right`, and pushes the result back.
+>
+> **Signals:** postfix notation (`3 4 +`), expression evaluation without parentheses, operands waiting for an operator
+
+#### Anchor: [Evaluate Reverse Polish Notation](../../algorithms/150-evaluate-reverse-polish-notation)
+
+**Trace (`["2", "1", "+", "3", "*"]`):**
+
+```text
+tokens:  2   1   +   3   *
+stack:  [2] [2,1] [3] [3,3] [9]
+```
+
+```python
+def eval_rpn(tokens: list[str]) -> int:
+    stack = []
+
+    for token in tokens:
+        if token in {"+", "-", "*", "/"}:
+            right = stack.pop()
+            left = stack.pop()
+            if token == "+":
+                stack.append(left + right)
+            elif token == "-":
+                stack.append(left - right)
+            elif token == "*":
+                stack.append(left * right)
+            else:
+                stack.append(int(left / right))
+        else:
+            stack.append(int(token))
+
+    return stack.pop()
+```
+
+**Two critical traps:**
+- **Operand order:** The first `pop()` is the **right** operand (`["3", "4", "-"]` is `3 - 4 = -1`, not `1`).
+- **Truncate toward zero:** Python's `//` floors (`-7 // 2 == -4`), whereas RPN requires truncation toward zero (`int(left / right) == -3`).
+
+#### Check Yourself
+
+<details>
+<summary>1. What does each stack entry represent after an operator is applied?</summary>
+
+A fully evaluated sub-expression value ready to serve as an operand for a later operator.
+
+</details>
+
+<details>
+<summary>2. Why can a valid postfix expression never need to look below the top two entries?</summary>
+
+In postfix notation, every binary operator immediately follows the two complete sub-expressions it combines, which are therefore always the two most recently pushed results.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-min"
+  tab="core"
+  num="3 / 4"
+  title="Auxiliary State Stack (Min Stack)"
+  problem="LC 155 · Medium"
+  difficulty="medium"
+  complexity="O(1) ops · O(n) space"
+  minutes="4m"
+>
+
+### 3. Auxiliary State Stack: Min Stack
+
+> **Rule:** Store the running minimum **for each stack depth** in a parallel `min_stack` (or `(val, min_so_far)` tuple) so `pop()` restores the previous minimum in $O(1)$.
+>
+> **Signals:** "normal stack plus `getMin` / `getMax` in $O(1)$ after push and pop"
+
+#### Anchor: [Min Stack](../../algorithms/155-min-stack)
+
+```python
+class MinStack:
+    def __init__(self):
+        self.stack = []
+        self.min_stack = []
+
+    def push(self, val: int) -> None:
+        self.stack.append(val)
+        current_min = min(val, self.min_stack[-1]) if self.min_stack else val
+        self.min_stack.append(current_min)
+
+    def pop(self) -> None:
+        self.stack.pop()
+        self.min_stack.pop()
+
+    def top(self) -> int:
+        return self.stack[-1]
+
+    def getMin(self) -> int:
+        return self.min_stack[-1]
+```
+
+**Invariant:** `len(min_stack) == len(stack)` and `min_stack[i] == min(stack[:i + 1])`. Since only the newest entry ever leaves, the minimum of what remains is already sitting one level below.
+
+#### Check Yourself
+
+<details>
+<summary>1. Push <code>2, 1, 1</code>, then pop once. Why must the minimum still be <code>1</code>?</summary>
+
+`min_stack` records `[2, 1, 1]`. Popping the top removes one `1` from both stacks, leaving `min_stack[-1] == 1` — which is why duplicate minimums must still be pushed (or counted).
+
+</details>
+
+<details>
+<summary>2. Why would a single scalar <code>current_min</code> variable fail after a <code>pop()</code>?</summary>
+
+Once the minimum element itself is popped, a single variable forgets what the second-smallest remaining value was, forcing an $O(n)$ rescan.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Lock in Stack State (Sprints 1–3)"
+  body="Code Evaluate RPN and Min Stack before tackling Monotonic Stacks (Sprint 4) and Monotonic Deques."
+  problems={[
+    { label: "LC 150 Evaluate RPN", href: "../../algorithms/150-evaluate-reverse-polish-notation" },
+    { label: "LC 155 Min Stack", href: "../../algorithms/155-min-stack" },
+  ]}
+/>
+
+<PatternSprint
+  id="stack-monotonic"
+  tab="core"
+  num="4 / 4"
+  title="Monotonic Stack (Next Greater)"
+  problem="LC 739 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(n) space"
+  minutes="5m"
+>
+
+### 4. Monotonic Stack: Next Greater Element
+
+> **Rule:** Keep indices on the stack in **monotonic value order**; when a new value resolves waiting entries on top, pop and record their answers before pushing `i`.
+>
+> **Signals:** "next greater / next smaller / previous greater", "how many days until warmer", "nearest taller bar"
+
+**Invariant:** The stack holds indices still waiting for their answer, and their values never increase from bottom to top.
+
+```python
+def next_greater(nums: list[int]) -> list[int]:
+    answer = [-1] * len(nums)
+    stack = []  # indices waiting for a greater value
+
+    for i, value in enumerate(nums):
+        while stack and nums[stack[-1]] < value:
+            answer[stack.pop()] = value
+        stack.append(i)
+
+    return answer
+```
+
+*(For Daily Temperatures LC 739, store distance instead: `answer[j] = i - j`.)*
+
+- **Why linear ($O(n)$ amortized):** Even with a `while` inside `for`, each index is pushed **once** and popped **at most once**.
+
+**Choosing `<` vs. `<=` (decide before coding):**
+
+| Goal | Pop while | Stack values (bottom → top) |
+|---|---|---|
+| Next greater | `nums[top] < value` | never increase (equal values stay) |
+| Next greater or equal | `nums[top] <= value` | strictly decrease |
+| Next smaller | `nums[top] > value` | never decrease (equal values stay) |
+
+#### Check Yourself
+
+<details>
+<summary>1. For <code>[2, 1, 2, 4, 3]</code>, what indices sit on the stack after each step?</summary>
+
+- `i=0 (2)`: `[0]`
+- `i=1 (1)`: `[0, 1]`
+- `i=2 (2)`: pops `1` (`answer[1] = 2`), `2 < 2` is false $\implies$ `[0, 2]`
+- `i=3 (4)`: pops `2` (`4`), pops `0` (`4`) $\implies$ `[3]`
+- `i=4 (3)`: `[3, 4]` $\implies$ remaining `[3, 4]` keep `-1`.
+
+</details>
+
+<details>
+<summary>2. Why are the indices still on the stack at the end guaranteed to have no next greater element?</summary>
+
+Every later value `nums[k]` to their right failed to trigger `nums[top] < nums[k]`, meaning no element after them is strictly larger.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Deque & Backtracking" badge="2 sprints">
+
+## Part 2: Deques and Backtracking Paths
+
+<PatternSprint
+  id="stack-deque"
+  tab="extensions"
+  num="1 / 2"
+  title="Monotonic Deque (Window Max)"
+  problem="LC 239 · Hard"
+  difficulty="hard"
+  complexity="O(n) time · O(k) space"
+  minutes="5m"
+>
+
+### 5. Monotonic Deque: Sliding Window Maximum
+
+> **Rule:** Add expiry at the **front** (`popleft()`) to turn a monotonic stack into a deque, keeping only undominated indices in decreasing value order.
+>
+> **Signals:** "max or min of every fixed width-`k` window", monotonic domination + old-index expiry
+
+#### Anchor: [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum)
+
+**Invariant:** The deque holds, in index order, every window element that could still be the maximum of the current or any future window; values strictly decrease front to back, so `candidates[0]` is always the window maximum.
+
+```python
+from collections import deque
+
+
+def max_sliding_window(nums: list[int], k: int) -> list[int]:
+    candidates = deque()  # indices, values decreasing front to back
+    result = []
+
+    for i, value in enumerate(nums):
+        # A smaller/equal value behind a newer, larger/equal one can never win.
+        while candidates and nums[candidates[-1]] <= value:
+            candidates.pop()
+        candidates.append(i)
+
+        # The front has left the window.
+        if candidates[0] <= i - k:
+            candidates.popleft()
+
+        if i >= k - 1:
+            result.append(nums[candidates[0]])
+
+    return result
+```
+
+- **Heap contrast:** `src/leetcode/stack/python/max_sliding_window.py` uses a max-heap `(-value, index)` with lazy expiry ($O(n \log n)$); the monotonic deque discards dominated elements immediately for $O(n)$ time and $O(k)$ space.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does the back-popping guard use <code>&lt;=</code> instead of <code>&lt;</code>?</summary>
+
+If an older element and the newer `value` are equal, the newer index survives longer in future windows, so the older duplicate can never beat it and can be safely popped immediately.
+
+</details>
+
+<details>
+<summary>2. Why can the front of the deque expire, but never an element in the middle?</summary>
+
+Indices strictly increase from front to back, so the oldest index is always at `candidates[0]`. Only one index enters per step, so at most one front index can fall out of `[i - k + 1 .. i]`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-backtracking"
+  tab="extensions"
+  num="2 / 2"
+  title="Stack as Backtracking Path"
+  problem="LC 22 · Medium"
+  difficulty="medium"
+  complexity="O(4ⁿ/√n) · O(n) path"
+  minutes="4m"
+>
+
+### 6. Stack As A Backtracking Path: Generate Parentheses
+
+> **Rule:** Push a valid choice onto `path`, recurse, and `pop()` on return so the explicit path stack stays synchronized with the call stack.
+>
+> **Signals:** "generate all valid sequences", constraint depends only on choices made so far
+
+#### Anchor: [Generate Parentheses](../../algorithms/22-generate-parentheses)
+
+For turning any recursion into an explicit stack, see [Recursion vs Iteration](../recursion-and-iteration/#converting-recursion-to-iteration).
+
+**Invariant:** `path` is always a valid prefix with `0 <= closed <= opened <= n`, so invalid prefixes are never generated.
+
+```python
+def generate_parenthesis(n: int) -> list[str]:
+    path = []
+    result = []
+
+    def backtrack(opened: int, closed: int) -> None:
+        if opened == closed == n:
+            result.append("".join(path))
+            return
+        if opened < n:
+            path.append("(")
+            backtrack(opened + 1, closed)
+            path.pop()
+        if closed < opened:
+            path.append(")")
+            backtrack(opened, closed + 1)
+            path.pop()
+
+    backtrack(0, 0)
+    return result
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>closed &lt; opened</code> the only guard needed before adding <code>)</code>?</summary>
+
+Every `)` needs an unmatched `(` already earlier in `path`. Keeping `closed <= opened` guarantees `path` can always be completed into a valid string.
+
+</details>
+
+<details>
+<summary>2. How many strings are generated for <code>n = 3</code> and <code>n = 4</code>?</summary>
+
+The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4 = 14$.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Lock in Deque & Backtracking"
+  body="Practice Sliding Window Maximum and Generate Parentheses before reviewing the Debugging Checklist."
+  problems={[
+    { label: "LC 239 Sliding Window Max", href: "../../algorithms/239-sliding-window-maximum" },
+    { label: "LC 22 Generate Parentheses", href: "../../algorithms/22-generate-parentheses" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Pattern Map
+
+| If the problem says... | Reach for... | What one entry holds | Start with |
+|---|---|---|---|
+| Brackets, tags, or undo closing in reverse order | [Matching](#1-matching) | An opener still waiting for its closer | Valid Parentheses (LC 20) |
+| Evaluate postfix, or operands wait for operator | [Operand stack](#2-operand-stack-evaluate-reverse-polish-notation) | A fully evaluated sub-expression | [Evaluate Reverse Polish Notation](../../algorithms/150-evaluate-reverse-polish-notation) |
+| `getMin` / `getMax` in $O(1)$ alongside push & pop | [Auxiliary state stack](#3-auxiliary-state-stack-min-stack) | Answer for the stack at that depth | [Min Stack](../../algorithms/155-min-stack) |
+| Next greater / smaller element, "how far until" | [Monotonic stack](#4-monotonic-stack-next-greater-element) | An index still waiting for its answer | Daily Temperatures (LC 739) |
+| Max or min of every fixed window | [Monotonic deque](#5-monotonic-deque-sliding-window-maximum) | Undominated candidate index | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) |
+| Build every valid sequence one choice at a time | [Stack as path](#6-stack-as-a-backtracking-path-generate-parentheses) | One choice on the current path | [Generate Parentheses](../../algorithms/22-generate-parentheses) |
+
+*(Problems 20 and 739 are standard first reps for their families and not yet in the repo problem bank.)*
+
+---
+
+## Suggested Study Route
+
+| Step | Problem | New idea to own |
+|---|---|---|
+| 1 | Valid Parentheses (LC 20) | A closer must match the newest opener |
+| 2 | [Evaluate Reverse Polish Notation](../../algorithms/150-evaluate-reverse-polish-notation) | An operator consumes the two newest results (`right`, then `left`) |
+| 3 | [Min Stack](../../algorithms/155-min-stack) | Store the answer alongside each entry so pop restores it |
+| 4 | Daily Temperatures (LC 739) | Pop everything the new value resolves |
+| 5 | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) | Add expiry from the front: stack becomes deque |
+| 6 | [Generate Parentheses](../../algorithms/22-generate-parentheses) | Call stack and explicit `path` stack move together |
+
+---
+
+## How To Use & The Question Behind Every Move
+
+**5-step study loop per family:**
+1. Read the **recognition signal** before seeing the code.
+2. Name what **one stack entry** represents, not just "the stack".
+3. State the **invariant** kept after every push/pop.
+4. Trace one example by hand, writing the stack after each token.
+5. Solve the anchor problem from scratch.
+
+**Before every `append` or `pop`, answer:**
+1. **What does one entry mean?** ("unmatched `(`", "evaluated operand", "waiting index").
+2. **Why is the top the *only* entry that can be resolved now?** If *any* entry could be resolved, reach for a hash map or heap instead.
+3. **What order/invariant does the stack guarantee after this step?**
+
+---
+
+## Grouped Under Stack, Solved Another Way
+
+| Problem | What it really is | Where to study it |
+|---|---|---|
+| [Merge Two Sorted Lists](../../algorithms/21-merge-two-sorted-lists) | Two-input traversal on linked lists | [Two Pointers — Two-Input Traversal](../two_pointers/#9-two-input-traversal) |
+| [Permutation in String](../../algorithms/567-permutation-in-string) | Fixed-size sliding window with counts | [Sliding Window — Fixed-Size Frequency Window](../sliding_window/#4-fixed-size-frequency-window-permutation-in-string) |
+
+---
+
+## Debugging Checklist
+
+| Symptom | Question to ask |
+|---|---|
+| Accepts `"(("` | Did I check `return not stack` at the end? |
+| Crash on `")"` | Do I check `not stack` before `stack.pop()`? |
+| RPN subtraction or division is wrong | Is the first `pop()` the **right** operand, and do I use `int(left / right)` toward zero? |
+| Min Stack wrong after `pop()` | Does every push record its own running minimum? |
+| Monotonic stack is $O(n^2)$ | Is each index pushed once and popped at most once? |
+| Wrong answer with duplicates | Should equal values pop (`<=`) or stay (`<`)? |
+| Deque returns an expired maximum | Do I `popleft()` when `candidates[0] <= i - k` leaves the window? |
+
+---
+
+## Complexity Reference
+
+| Family | Time | Extra space | Main reason |
+|---|---|---|---|
+| Matching | $O(n)$ | $O(n)$ | Each char pushed and popped at most once |
+| RPN evaluation | $O(n)$ | $O(n)$ | Each token pushed once, popped at most once |
+| Min Stack | $O(1)$ / op | $O(n)$ | One extra entry stored per depth |
+| Monotonic stack | $O(n)$ | $O(n)$ | Amortized: 1 push + $\le 1$ pop per index |
+| Monotonic deque | $O(n)$ | $O(k)$ | Amortized; at most `k` candidates retained |
+| Generate Parentheses | $O\!\left(\frac{4^n}{\sqrt{n}}\right)$ | $O(n)$ path | Proportional to Catalan number of outputs |
+
+---
+
+## Final Recall
+
+1. What does **one stack entry** mean?
+2. Why is the **newest** entry the only one that can be resolved next?
+3. What **order** does the stack keep, and when do I pop to restore it?
+4. What is **left on the stack** at the end, and what does it mean?
+5. Could any element be pushed and popped more than once? If not, the loop is $O(n)$.
+
+</StudySection>
