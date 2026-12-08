@@ -1,12 +1,17 @@
 ---
 interface Props {
   label: string;
+  hint?: string;
 }
-const { label } = Astro.props;
+const { label, hint } = Astro.props;
 ---
 
 <pattern-viz-modal>
-  <button class="viz-trigger">▶ {label}</button>
+  <button class:list={["viz-trigger", { "viz-trigger--card": Boolean(hint) }]} type="button">
+    <span class="viz-trigger__main">▶ {label}</span>
+    {hint && <span class="viz-trigger__hint">{hint}</span>}
+    {hint && <span class="viz-trigger__cta" aria-hidden="true">Open →</span>}
+  </button>
   <dialog class="viz-dialog">
     <div class="viz-dialog-inner">
       <button class="viz-close" aria-label="Close">✕</button>
@@ -65,7 +70,46 @@ const { label } = Astro.props;
   }
 
   .viz-trigger:active {
-    transform: scale(0.96);
+    transform: scale(0.98);
+  }
+
+  .viz-trigger--card {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.9rem;
+    width: 100%;
+    text-align: left;
+    padding: 0.65rem 1rem;
+    border-radius: var(--radius-md);
+    border-color: var(--accent-ring);
+    background: var(--accent-glow);
+  }
+
+  .viz-trigger__main {
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .viz-trigger__hint {
+    flex: 1 1 200px;
+    font-weight: 400;
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+
+  .viz-trigger__cta {
+    font-size: var(--fs-fine);
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .viz-trigger--card:hover .viz-trigger__main,
+  .viz-trigger--card:hover .viz-trigger__hint,
+  .viz-trigger--card:hover .viz-trigger__cta {
+    color: var(--bg);
   }
 
   .viz-dialog {

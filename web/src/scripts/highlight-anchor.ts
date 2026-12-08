@@ -153,12 +153,16 @@ function maxNodeOffset(node: Node): number {
     : node.childNodes.length;
 }
 
-function isInHiddenCodePanel(node: Node): boolean {
-  const element =
+function isInHiddenSubtree(node: Node, root: HTMLElement): boolean {
+  let current: Element | null =
     node.nodeType === Node.ELEMENT_NODE
       ? (node as Element)
       : node.parentElement;
-  return Boolean(element?.closest?.(".code-tabs__panel[hidden]"));
+  while (current && current !== root) {
+    if (current.hasAttribute("hidden")) return true;
+    current = current.parentElement;
+  }
+  return false;
 }
 
 /**
@@ -325,8 +329,8 @@ function serializeRangeInternal(
 
     if (!includeHiddenCodePanels) {
       const unitNode = unit.kind === "text" ? unit.node : unit.element;
-      if (isInHiddenCodePanel(unitNode)) {
-        // Never capture or bridge across inactive code-tab panels.
+      if (isInHiddenSubtree(unitNode, root)) {
+        // Never capture or bridge across hidden panels, tabs, or sprints.
         if (startOffset !== null) break;
         continue;
       }
@@ -431,7 +435,7 @@ export function rangeTouchesHighlight(root: HTMLElement, range: Range): boolean 
   }
 
   for (const mark of root.querySelectorAll("mark[data-highlight-id]")) {
-    if (mark.closest(".code-tabs__panel[hidden]")) continue;
+    if (isInHiddenSubtree(mark, root)) continue;
     if (range.intersectsNode?.(mark)) return true;
   }
   return false;

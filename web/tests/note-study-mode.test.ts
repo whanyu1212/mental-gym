@@ -1,0 +1,151 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import {
+	computeVisibility,
+	GLOBAL_PREFS_KEY,
+	loadNoteStudyState,
+	NOTE_PROGRESS_PREFIX,
+	revealTarget,
+	saveNoteStudyState,
+	selectActiveSprint,
+	setStudyTab,
+	stepFocusSprint,
+	toggleFocusMode,
+	toggleSprintCompleted,
+	type SectionMeta,
+	type SprintMeta,
+	type StorageLike,
+} from "../src/scripts/note-study-mode.ts";
+
+const SECTIONS: SectionMeta[] = [
+	{ tab: "core", label: "Core 150", badge: "2 sprints" },
+	{ tab: "extensions", label: "Extensions 250", badge: "1 sprint" },
+	{ tab: "reference", label: "Cheat Sheet", badge: "Ref" },
+];
+
+const SPRINTS: SprintMeta[] = [
+	{ id: "s1", tab: "core", title: "Sprint 1", num: "1 / 2", time: "3m" },
+	{ id: "s2", tab: "core", title: "Sprint 2", num: "2 / 2", time: "4m" },
+	{ id: "e1", tab: "extensions", title: "Ext 1", num: "1 / 1", time: "3m" },
+];
+
+function memoryStorage(initial: Record<string, string> = {}): StorageLike {
+	const map = new Map<string, string>(Object.entries(initial));
+	return {
+		getItem: (key) => map.get(key) ?? null,
+		setItem: (key, value) => {
+			map.set(key, value);
+		},
+	};
+}
+
+test("defaults to core tab and ignores corrupt storage", () => {
+	const storage = memoryStorage({
+		[GLOBAL_PREFS_KEY]: "{not-json",
+		[`${NOTE_PROGRESS_PREFIX}sliding_window`]: JSON.stringify(["s1", "ghost"]),
+	});
+
+	const state = loadNoteStudyState("sliding_window", SECTIONS, SPRINTS, storage);
+	assert.equal(state.tab, "core");
+	assert.equal(state.focus, false);
+	assert.equal(state.activeSprintId, "s1");
+	assert.deepEqual(state.completed, ["s1"]);
+});
+
+test("persists global reading mode and per-note completion", () => {
+	const storage = memoryStorage();
+	let state = loadNoteStudyState("two_pointers", SECTIONS, SPRINTS, storage);
+	state = setStudyTab(state, "all", SPRINTS);
+	state = toggleSprintCompleted(state, "s2");
+	saveNoteStudyState("two_pointers", state, storage);
+
+	const sameNote = loadNoteStudyState("two_pointers", SECTIONS, SPRINTS, storage);
+	assert.equal(sameNote.tab, "all");
+	assert.deepEqual(sameNote.completed, ["s2"]);
+
+	const otherNote = loadNoteStudyState("sliding_window", SECTIONS, SPRINTS, storage);
+	assert.equal(otherNote.tab, "all");
+	assert.deepEqual(otherNote.completed, []);
+});
+
+test("focus mode hides checkpoints and scopes to one sprint", () => {
+	let state = loadNoteStudyState("sliding_window", SECTIONS, SPRINTS);
+	state = toggleSprintCompleted(state, "s1");
+	state = toggleFocusMode(state, SPRINTS);
+
+	assert.equal(state.focus, true);
+	assert.equal(state.activeSprintId, "s1");
+
+	const plan = computeVisibility(state, SECTIONS, SPRINTS);
+	assert.equal(plan.showCheckpoints, false);
+	assert.deepEqual([...plan.visibleTabs], ["core"]);
+	assert.deepEqual([...plan.visibleSprintIds], ["s1"]);
+
+	state = stepFocusSprint(state, 1, SPRINTS);
+	assert.equal(state.activeSprintId, "s2");
+	// Clamps at end
+	state = stepFocusSprint(state, 1, SPRINTS);
+	assert.equal(state.activeSprintId, "s2");
+});
+
+test("toggling focus on reference tab switches to core sprint", () => {
+	let state = loadNoteStudyState("sliding_window", SECTIONS, SPRINTS);
+	state = setStudyTab(state, "reference", SPRINTS);
+	assert.equal(state.focus, false);
+
+	state = toggleFocusMode(state, SPRINTS);
+	assert.equal(state.focus, true);
+	assert.equal(state.tab, "core");
+	assert.equal(state.activeSprintId, "s1");
+});
+
+test("all mode shows every section and sprint", () => {
+	let state = loadNoteStudyState("sliding_window", SECTIONS, SPRINTS);
+	state = setStudyTab(state, "all", SPRINTS);
+
+	const plan = computeVisibility(state, SECTIONS, SPRINTS);
+	assert.equal(plan.showCheckpoints, true);
+	assert.deepEqual([...plan.visibleTabs].sort(), ["core", "extensions", "reference"]);
+	assert.deepEqual([...plan.visibleSprintIds].sort(), ["e1", "s1", "s2"]);
+});
+
+test("revealTarget switches tab and focus sprint for deep links", () => {
+	let state = loadNoteStudyState("sliding_window", SECTIONS, SPRINTS);
+	state = toggleFocusMode(state, SPRINTS);
+	assert.equal(state.tab, "core");
+	assert.equal(state.activeSprintId, "s1");
+
+	const revealedExt = revealTarget(state, "extensions", "e1", SPRINTS);
+	assert.equal(revealedExt.tab, "extensions");
+	assert.equal(revealedExt.activeSprintId, "e1");
+
+	const revealedRef = revealTarget(revealedExt, "reference", null, SPRINTS);
+	assert.equal(revealedRef.tab, "reference");
+	assert.equal(revealedRef.focus, false);
+
+	const selected = selectActiveSprint(setStudyTab(state, "all", SPRINTS), "e1", SPRINTS);
+	assert.equal(selected.tab, "all");
+	assert.equal(selected.activeSprintId, "e1");
+
+	// Non-sprint target (e.g. a Part 2 heading) inside `all` + `focus` must exit focus.
+	const allFocus = setStudyTab(state, "all", SPRINTS);
+	assert.equal(allFocus.tab, "all");
+	assert.equal(allFocus.focus, true);
+	const revealedHeading = revealTarget(allFocus, "extensions", null, SPRINTS);
+	assert.equal(revealedHeading.focus, false);
+});
+
+test("polished pattern notes expose launchpad, all three study tabs, and follow-ups", () => {
+	const notesRoot = new URL("../../notes/patterns/", import.meta.url);
+	for (const file of ["arrays_and_hashing.mdx", "two_pointers.mdx", "sliding_window.mdx"]) {
+		const raw = readFileSync(new URL(file, notesRoot), "utf8");
+		assert.match(raw, /<NoteLaunchpad/, `${file} missing NoteLaunchpad`);
+		assert.match(raw, /<StudySection\s+tab="core"/, `${file} missing core StudySection`);
+		assert.match(raw, /<StudySection\s+tab="extensions"/, `${file} missing extensions StudySection`);
+		assert.match(raw, /<StudySection\s+tab="reference"/, `${file} missing reference StudySection`);
+		assert.match(raw, /Interview follow-ups/, `${file} missing interview follow-ups`);
+		assert.match(raw, /## Final Recall/, `${file} missing Final Recall`);
+	}
+});

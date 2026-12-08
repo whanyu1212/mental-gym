@@ -1,0 +1,170 @@
+---
+interface Props {
+	id: string;
+	tab: "core" | "extensions";
+	num: string;
+	title: string;
+	problem?: string;
+	difficulty?: "easy" | "medium" | "hard";
+	complexity?: string;
+	minutes?: string;
+}
+
+const {
+	id,
+	tab,
+	num,
+	title,
+	problem,
+	difficulty,
+	complexity,
+	minutes,
+} = Astro.props;
+---
+
+<section
+	class="pattern-sprint"
+	data-sprint-id={id}
+	data-sprint-tab={tab}
+	data-sprint-title={title}
+	data-sprint-num={num}
+	data-sprint-time={minutes ?? ""}
+>
+	<div class="pattern-sprint__bar" data-no-highlight>
+		<div class="pattern-sprint__meta">
+			<span class="pattern-sprint__num">{num}</span>
+			{problem && (
+				<span class:list={["pattern-sprint__chip", difficulty && `is-${difficulty}`]}>
+					{problem}
+				</span>
+			)}
+			{complexity && <span class="pattern-sprint__chip">{complexity}</span>}
+			{minutes && <span class="pattern-sprint__chip">~{minutes}</span>}
+		</div>
+		<button
+			type="button"
+			class="pattern-sprint__done"
+			data-sprint-toggle={id}
+			aria-pressed="false"
+		>
+			○ Mark done
+		</button>
+	</div>
+
+	<div class="pattern-sprint__body">
+		<slot />
+	</div>
+</section>
+
+<style>
+	.pattern-sprint {
+		background: var(--surface-base);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-lg);
+		padding: var(--space-5);
+		margin: var(--space-5) 0;
+	}
+
+	.pattern-sprint[hidden] {
+		display: none;
+	}
+
+	.pattern-sprint__bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		padding-bottom: var(--space-3);
+		margin-bottom: var(--space-3);
+		border-bottom: 1px solid var(--border);
+	}
+
+	.pattern-sprint__meta {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+	}
+
+	.pattern-sprint__num {
+		font-family: var(--font-mono);
+		font-size: var(--fs-eyebrow);
+		font-weight: 700;
+		color: var(--on-accent);
+		background: var(--accent);
+		padding: 0.14rem 0.55rem;
+		border-radius: var(--radius-pill);
+	}
+
+	.pattern-sprint__chip {
+		font-family: var(--font-mono);
+		font-size: var(--fs-eyebrow);
+		padding: 0.14rem 0.52rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--muted);
+	}
+
+	.pattern-sprint__chip.is-easy {
+		color: var(--status-easy);
+		border-color: color-mix(in srgb, var(--status-easy) 42%, transparent);
+	}
+
+	.pattern-sprint__chip.is-medium {
+		color: var(--status-medium);
+		border-color: color-mix(in srgb, var(--status-medium) 42%, transparent);
+	}
+
+	.pattern-sprint__chip.is-hard {
+		color: var(--status-hard);
+		border-color: color-mix(in srgb, var(--status-hard) 42%, transparent);
+	}
+
+	.pattern-sprint__done {
+		appearance: none;
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--muted);
+		font-family: var(--font-sans);
+		font-size: var(--fs-fine);
+		font-weight: 600;
+		padding: 0.28rem 0.72rem;
+		border-radius: var(--radius-pill);
+		cursor: pointer;
+		transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+	}
+
+	.pattern-sprint__done:hover,
+	.pattern-sprint__done:focus-visible {
+		border-color: var(--accent-ring);
+		color: var(--text);
+	}
+
+	.pattern-sprint__done[aria-pressed="true"] {
+		background: var(--easy-soft);
+		border-color: var(--status-easy);
+		color: var(--status-easy);
+	}
+
+	.pattern-sprint__body :global(> h3:first-child) {
+		margin-top: 0;
+		font-size: var(--fs-xl);
+		text-transform: none;
+		letter-spacing: -0.01em;
+		color: var(--text);
+		scroll-margin-top: 5.5rem;
+	}
+
+	.pattern-sprint__body :global(> :last-child) {
+		margin-bottom: 0;
+	}
+
+	@media (max-width: 600px) {
+		.pattern-sprint {
+			padding: var(--space-4);
+			border-radius: var(--radius-md);
+		}
+	}
+</style>
