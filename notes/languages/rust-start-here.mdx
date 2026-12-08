@@ -1,0 +1,319 @@
+---
+title: Rust — Start Here
+slug: rust-start-here
+description: Install Rust, create a Cargo scratch project in build/scratch/, and run a small program with a passing unit test.
+category: Languages
+order: -2
+status: stable
+kind: concept
+tags:
+  - rust
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Rust — Start Here
+
+> **Core rule:** Keep scratch Cargo packages isolated inside gitignored `build/scratch/` with `--vcs none`, and use `cargo check` for fast compile feedback before running `cargo test`.
+
+<NoteLaunchpad
+  coreCount={4}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Setup"
+  corePrompt="First time?"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Need Cargo commands?"
+  refSub="Commands & fixes →"
+  prerequisites={[
+    { label: "Terminal access plus native linker prerequisites (Xcode CLT / GCC / VS C++ tools)" },
+    { label: "Awareness that repo practice crates live in src/leetcode/Cargo.toml and src/dsa_from_scratch/Cargo.toml" },
+    { label: "Mental Gym Rust track overview", linkText: "Rust Track", href: "../../learn/rust/" },
+  ]}
+  readyIf="you want a standalone Cargo scratch crate in build/scratch/ running with 2 passing unit tests."
+/>
+
+<StudySection tab="core" label="Core Setup" badge="4 sprints">
+
+## Setup, Cargo Package & First Tests
+
+Rust compiles ahead of time and uses ownership rules to prevent many memory errors. Cargo is the standard tool for creating, building, running, and testing Rust packages. Mental Gym does **not** have a Cargo project at the repository root (its practice crates live in `src/leetcode/Cargo.toml` and `src/dsa_from_scratch/Cargo.toml`), so keep disposable crates inside `build/scratch/`.
+
+<PatternSprint
+  id="install-verify-rust"
+  tab="core"
+  num="1 / 4"
+  title="Install & Verify Rust"
+  complexity="rustup · cargo"
+  minutes="3m"
+>
+
+### 1. Install and Verify Rust
+
+> **Rule:** Install `rustc` and `cargo` via `rustup`, ensure your platform's C linker is installed, and verify both binaries from any terminal.
+
+- **Install with `rustup`:** Use the [official Rust installer](https://www.rust-lang.org/tools/install). For most developers, `rustup` provides `rustc`, `cargo`, and the toolchain manager together. The Rust Book's [installation chapter](https://doc.rust-lang.org/book/ch01-01-installation.html) covers linker prerequisites and `PATH` troubleshooting.
+- **Verify both tools from any terminal:**
+
+```sh
+rustc --version
+cargo --version
+```
+
+- **Supported toolchain:** This repository was validated with `rustc 1.93.0` and newer stable releases (`rustc 1.100.0`). Any current stable release should work.
+
+#### Check Yourself
+
+<details>
+<summary>1. What three components does <code>rustup</code> set up together?</summary>
+
+The Rust compiler (`rustc`), the build/package tool (`cargo`), and the `rustup` toolchain manager itself.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="create-cargo-package"
+  tab="core"
+  num="2 / 4"
+  title="Create a Scratch Cargo Package"
+  complexity="cargo new --vcs none"
+  minutes="3m"
+>
+
+### 2. Create a Scratch Cargo Package
+
+> **Rule:** Generate disposable crates under `build/scratch/` using `--vcs none` so Cargo doesn't initialize a nested `.git` repository inside Mental Gym.
+
+- **Initialize from the Mental Gym repository root:**
+
+```sh
+mkdir -p build/scratch
+cargo new --vcs none build/scratch/rust_first
+cd build/scratch/rust_first
+```
+
+*(If that directory already exists, choose a new scratch name.)*
+
+- **Generated layout:**
+
+```text
+rust_first/
+├── Cargo.toml
+└── src/
+    └── main.rs
+```
+
+- **What each piece is:** `Cargo.toml` is the package manifest, `src/main.rs` is the binary entry point, and `--vcs none` avoids initializing another Git repository.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why pass <code>--vcs none</code> to <code>cargo new</code> inside <code>build/scratch/</code>?</summary>
+
+By default, `cargo new` initializes a `.git` repository; `--vcs none` skips nested Git setup inside Mental Gym's gitignored `build/` directory.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Scratch Crate Initialized — Write & Test Code Next"
+  body="Your build/scratch/rust_first crate is ready. Next, replace src/main.rs with normalize_scores, run cargo run, and verify 2 unit tests."
+  problems={[
+    { label: "Continue to Program & Tests", href: "#3-write-a-program-and-a-test" },
+    { label: "Rust Learning Track", href: "../../learn/rust/" },
+  ]}
+/>
+
+<PatternSprint
+  id="write-run-test-rust"
+  tab="core"
+  num="3 / 4"
+  title="Write & Run Program + Tests"
+  complexity="cargo run · test"
+  minutes="5m"
+>
+
+### 3. Write a Program and a Test
+
+> **Rule:** Run `cargo run` and `cargo test` from inside `build/scratch/rust_first` (the directory holding that scratch crate's `Cargo.toml`).
+
+- **Replace `src/main.rs` with:**
+
+```rust
+fn normalize_scores(scores: &[i32]) -> Result<Vec<f64>, String> {
+    let Some(&maximum) = scores.iter().max() else {
+        return Err(String::from("scores must not be empty"));
+    };
+    if maximum <= 0 {
+        return Err(String::from("maximum score must be positive"));
+    }
+
+    let max_f = f64::from(maximum);
+    Ok(scores
+        .iter()
+        .map(|&score| ((f64::from(score) / max_f) * 100.0).round() / 100.0)
+        .collect())
+}
+
+fn main() {
+    match normalize_scores(&[2, 3, 4]) {
+        Ok(normalized) => println!("{normalized:?}"),
+        Err(message) => println!("Error: {message}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_scores;
+
+    #[test]
+    fn normalizes_positive_scores() {
+        assert_eq!(normalize_scores(&[2, 3, 4]), Ok(vec![0.5, 0.75, 1.0]));
+    }
+
+    #[test]
+    fn rejects_empty_scores() {
+        assert!(normalize_scores(&[]).is_err());
+    }
+}
+```
+
+- **Run inside `build/scratch/rust_first`** (the directory containing this scratch `Cargo.toml`):
+
+```sh
+cargo run
+cargo test
+```
+
+- **Expected program output:**
+
+```text
+[0.5, 0.75, 1.0]
+```
+
+- **Expected test summary:**
+
+```text
+test result: ok. 2 passed; 0 failed
+```
+
+- **Cargo references:** Cargo may print build status and executable paths around those lines. See the official [Hello, Cargo! chapter](https://doc.rust-lang.org/book/ch01-03-hello-cargo.html) (`cargo new`, `build`, `run`, `check`) and the [Cargo testing guide](https://doc.rust-lang.org/cargo/guide/tests.html).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>tests</code> need <code>use super::normalize_scores;</code> inside <code>mod tests</code>?</summary>
+
+`mod tests` is a child module inside `src/main.rs`, so `use super::normalize_scores` brings the parent module's private `normalize_scores` function into scope for testing.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="read-first-syntax-cargo"
+  tab="core"
+  num="4 / 4"
+  title="First Rust Syntax & Cargo Loop"
+  complexity="Result · macros · check"
+  minutes="4m"
+>
+
+### 4. Read the First Rust Syntax and Cargo Commands
+
+> **Rule:** Make failure explicit in return types (`Result<T, E>`), and iterate quickly with `cargo check` before running `cargo test`.
+
+- **Reading `src/main.rs` line by line:**
+  - `fn normalize_scores(scores: &[i32]) -> Result<Vec<f64>, String>` borrows a slice of signed 32-bit integers and returns either `Ok(Vec<f64>)` or `Err(String)`.
+  - `let Some(&maximum) = ... else { return Err(...); }` handles the empty-slice case immediately before dividing.
+  - `match` must cover both `Result` variants (`Ok` and `Err`).
+  - `println!` and `assert_eq!` are macros; the `!` is part of their names.
+  - `#[cfg(test)]` compiles the test module only for test builds.
+  - `use super::normalize_scores` brings the parent module's private function into the test module.
+- **Error-type note:** Rust's [official `Result` documentation](https://doc.rust-lang.org/std/result/) lists its variants and helpers—notice that failure is visible in the type and control flow.
+- **Useful Cargo commands** (run from a Cargo package directory):
+
+```sh
+cargo check   # type-check and borrow-check without producing the final executable
+cargo run     # build and run the binary
+cargo test    # build and run tests
+cargo fmt     # format Rust source
+```
+
+- **Workflow habit:** `cargo check` is the fast feedback loop while editing; always run `cargo test` before calling an exercise complete.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why use <code>cargo check</code> instead of <code>cargo run</code> while iterating on compiler errors?</summary>
+
+`cargo check` runs full type-checking and borrow-checking without spending time linking or emitting the final executable binary, giving faster feedback.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Cargo Workflow Table
+
+| Task | Command | Run from |
+|---|---|---|
+| Verify Rust install | `rustc --version && cargo --version` | Any directory |
+| Create scratch crate | `cargo new --vcs none build/scratch/rust_first` | Mental Gym root |
+| Fast type/borrow check | `cargo check` | `build/scratch/rust_first` |
+| Build & execute binary | `cargo run` | `build/scratch/rust_first` |
+| Run unit tests | `cargo test` | `build/scratch/rust_first` |
+| Format Rust source | `cargo fmt` | `build/scratch/rust_first` |
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `cargo: command not found` or `rustc: command not found` | `.cargo/bin` not on `PATH` yet | Restart the terminal after installing (`rustup` places tools in `.cargo/bin`); follow the official install page if needed. |
+| `could not find Cargo.toml` | Running Cargo from the wrong directory | Change into `build/scratch/rust_first`, not the Mental Gym root. |
+| `destination already exists` from `cargo new` | Scratch directory already present | Choose a different scratch directory name, or continue in the existing one only if it contains this exercise. |
+| A linker error appears | Native C linker tools missing | Follow platform prerequisites in the Rust Book installation chapter (macOS: Xcode command-line tools; Linux: GCC/Clang; Windows: Visual Studio C++ tools). |
+| Test says `0 passed` | Missing attribute or wrong module scope | Check that `#[test]` is directly above the function and that the test is inside `#[cfg(test)] mod tests`. |
+
+---
+
+## Common Pitfalls
+
+1. **Running `cargo run` from Mental Gym root** — There is no root `Cargo.toml`; run inside `build/scratch/rust_first` (or `src/leetcode` / `src/dsa_from_scratch`).
+2. **Leaving off `#[test]` or `#[cfg(test)]`** — Causes `cargo test` to report `0 passed` or compile tests into normal builds.
+3. **Omitting `--vcs none`** — Leaves an unwanted nested `.git` repo inside `build/scratch/`.
+
+---
+
+## Final Recall
+
+1. Where do Mental Gym's built-in Rust practice crates live vs. your scratch crates?
+2. What does `let Some(&maximum) = scores.iter().max() else { ... };` guarantee before dividing?
+3. What is the fastest Cargo command to verify types and borrows without linking an executable?
+
+---
+
+## Where This Fits & Official References
+
+The scratch Cargo package is local practice; it does not feed the Astro site. Once you are ready to compare with Mental Gym's solutions, starter problem pages such as [Contains Duplicate](../../algorithms/217-contains-duplicate) and [Valid Anagram](../../algorithms/242-valid-anagram) include Rust solution tabs alongside Python, and the [Rust learning track](../../learn/rust/) links directly to them.
+
+Next, read [Rust Essentials](../rust-essentials/) for ownership, borrowing, slices, strings, structs and enums, iterators, and collections. Return to the [Rust learning track](../../learn/rust/) at any time, or use the [Rust DSA toolkit](../rust-dsa-toolkit/) after the foundations feel familiar.
+
+- [Official Rust installer](https://www.rust-lang.org/tools/install)
+- [Rust Book: Installation](https://doc.rust-lang.org/book/ch01-01-installation.html)
+- [Rust Book: Hello, Cargo!](https://doc.rust-lang.org/book/ch01-03-hello-cargo.html)
+- [Cargo testing guide](https://doc.rust-lang.org/cargo/guide/tests.html)
+- [Rust `std::result` documentation](https://doc.rust-lang.org/std/result/)
+
+</StudySection>

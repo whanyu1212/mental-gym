@@ -1,0 +1,660 @@
+---
+title: Rust Essentials
+slug: rust-essentials
+description: Ownership, borrowing, slices, strings, structs and enums, explicit absence and errors, iterators, and collections in runnable Rust examples.
+category: Languages
+order: -1
+status: stable
+kind: concept
+tags:
+  - rust
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Rust Essentials
+
+> **Core question:** For every value in Rust, ask **"Who owns it, who is borrowing it, and what can fail?"**—the rest of the syntax follows directly from those three answers.
+
+<NoteLaunchpad
+  coreCount={5}
+  extCount={5}
+  sprintTime="~4–5 min each"
+  coreLabel="Ownership, Borrowing & Text"
+  corePrompt="First time?"
+  extLabel="Types, Collections & Practice"
+  extPrompt="Going deeper?"
+  extSub="Enums, iterators, full app & 4 drills →"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick lookup?"
+  refSub="Ownership & traps →"
+  prerequisites={[
+    { label: "Working scratch Cargo package (build/scratch/rust_first)", linkText: "Rust — Start Here", href: "../rust-start-here/" },
+    { label: "Running cargo check, cargo run, and cargo test inside build/scratch/rust_first" },
+  ]}
+  readyIf="you can run cargo run and cargo test inside build/scratch/rust_first."
+/>
+
+<StudySection tab="core" label="Ownership, Borrowing & Text" badge="5 sprints">
+
+## Part 1: Ownership, Borrowing & Views
+
+Use the scratch Cargo package in `build/scratch/rust_first` from [Rust — Start Here](../rust-start-here/). Replace its `src/main.rs` with any snippet below (wrapped in `fn main()` or called from `main`), then run `cargo run` and `cargo test` inside `build/scratch/rust_first`.
+
+<PatternSprint
+  id="bindings-functions-control-flow"
+  tab="core"
+  num="1 / 5"
+  title="Bindings, Functions & usize"
+  complexity="let mut · usize"
+  minutes="4m"
+>
+
+### 1. Bindings, Functions, and Control Flow
+
+> **Rule:** Bindings are immutable unless marked `mut`, a trailing expression without `;` returns from a function or `if`, and unsigned `usize` indices must never underflow below `0`.
+
+- **Bindings & signatures:** `let` creates an immutable binding by default; add `mut` only when the value will change. Rust often infers local types, while function parameters and return types are written explicitly.
+- **Standalone starter program** (drop into `src/main.rs` and run `cargo run`):
+
+```rust
+fn adjusted_score(score: i32, add_bonus: bool) -> i32 {
+    let mut result = score;
+    if add_bonus {
+        result += 2;
+    }
+    result
+}
+
+fn main() {
+    let scores = [3, 5, 8];
+    let mut total = 0;
+
+    for score in scores {
+        total += adjusted_score(score, score < 5);
+    }
+
+    assert_eq!(total, 18);
+    println!("total: {total}");
+}
+```
+
+- **Expression-oriented syntax & loops:** The final `result` has no semicolon, making it the return expression; `if` can also return a value when every branch shares the same type. Use `for` for collections, `while` for condition-driven loops, and `loop` with `break`.
+- **`usize` underflow trap:** Indices in Rust use `usize`, which cannot be negative. Subtracting `1` from `0usize` panics in debug builds and wraps in release builds—start reverse/neighbor loops from `1` or use `i.checked_sub(1)`.
+
+#### Check Yourself
+
+<details>
+<summary>1. What compiler error happens if you put a semicolon after <code>result</code> on the last line of <code>adjusted_score</code>?</summary>
+
+Adding `;` turns `result` into a statement returning `()` (unit) instead of `i32`, failing the function's `-> i32` return type check.
+
+</details>
+
+<details>
+<summary>2. How do you safely compute <code>i - 1</code> when <code>i: usize</code> might be <code>0</code>?</summary>
+
+Start the loop at `1` (`for i in 1..n`) or use `i.checked_sub(1)` (which returns `Option<usize>` instead of panicking or wrapping).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ownership-moves"
+  tab="core"
+  num="2 / 5"
+  title="Ownership & Moves"
+  complexity="Move vs. Copy"
+  minutes="4m"
+>
+
+### 2. Ownership Comes First
+
+> **Rule:** Every value has one owner and drops at end of scope; non-`Copy` types (`String`, `Vec`) **move** on assignment or by-value call, while `Copy` scalars (`i32`) duplicate bits.
+
+```rust
+fn check_move() {
+    let first = String::from("warm-up");
+    let second = first;
+    assert_eq!(second, "warm-up");
+    // println!("{first}"); // would not compile: ownership moved to second
+}
+```
+
+- **Move vs. `Copy` vs. `.clone()`:** Small scalar types such as `i32` implement `Copy`, so assigning them copies bits without invalidating the original. For owned heap data, use `.clone()` only when you truly need another owned copy—cloning merely to satisfy the compiler often hides a clearer borrowing design.
+- **Further reading:** The Rust Book's [ownership chapter](https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html) explains how these rules give memory safety without a garbage collector.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>let second = first;</code> invalidate <code>first</code> for <code>String</code>, whereas <code>let y = x;</code> leaves <code>x: i32</code> usable?</summary>
+
+`String` owns heap memory and is moved (preventing double-free), whereas stack-only scalars like `i32` implement `Copy`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="borrowing-references"
+  tab="core"
+  num="3 / 5"
+  title="Borrowing With &T & &mut T"
+  complexity="&T · &mut T"
+  minutes="4m"
+>
+
+### 3. Borrow With References
+
+> **Rule:** Use `&T` for shared read-only access and `&mut T` for exclusive mutable access—Rust never allows active `&mut T` alongside any other borrow.
+
+```rust
+fn add_bonus(values: &mut Vec<i32>, bonus: i32) {
+    for value in values.iter_mut() {
+        *value += bonus;
+    }
+}
+
+fn total(values: &[i32]) -> i32 {
+    values.iter().sum()
+}
+
+fn check_borrows() {
+    let mut nums = vec![10, 20];
+    add_bonus(&mut nums, 5);
+    assert_eq!(total(&nums), 40);
+    assert_eq!(nums, vec![15, 25]); // caller still owns nums
+}
+```
+
+- **Borrow vs. owned parameter rule:** Borrow in function parameters when the function only needs to read or briefly modify a caller-owned value; take an owned parameter only when the function stores, consumes, or transforms ownership of that value.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does Rust forbid holding both an active <code>&amp;nums</code> and an active <code>&amp;mut nums</code> at the same time?</summary>
+
+Simultaneous reading and mutating (like reallocating a `Vec` while another reference points into its buffer) causes data races or dangling pointers; exclusive `&mut T` prevents aliasing bugs at compile time.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Ownership & Borrowing Ready — Slices & UTF-8 Next"
+  body="See HashSet/chars Rust solutions in real problems, or continue to borrowed slices (&[T]) and UTF-8 string rules."
+  problems={[
+    { label: "LC 217 Contains Duplicate", href: "../../algorithms/217-contains-duplicate" },
+    { label: "LC 242 Valid Anagram", href: "../../algorithms/242-valid-anagram" },
+    { label: "Continue to Slices", href: "#4-slices-are-borrowed-views" },
+  ]}
+/>
+
+<PatternSprint
+  id="slices-borrowed-views"
+  tab="core"
+  num="4 / 5"
+  title="Slices Are Borrowed Views"
+  complexity="&[T] vs. &Vec<T>"
+  minutes="3m"
+>
+
+### 4. Slices Are Borrowed Views
+
+> **Rule:** Prefer `&[T]` over `&Vec<T>` for read-only sequence parameters—a slice borrows arrays, vectors, or subranges with zero allocation.
+
+```rust
+fn first(values: &[i32]) -> Option<i32> {
+    values.first().copied()
+}
+
+fn check_slices() {
+    let array = [4, 8, 15];
+    let vector = vec![16, 23, 42];
+    assert_eq!(first(&array), Some(4));
+    assert_eq!(first(&vector[1..]), Some(23));
+}
+```
+
+- **Why `&[T]` wins:** It accepts a `Vec<T>`, fixed-size array, or subslice `&vector[1..]` without allocating (see the standard [slice reference](https://doc.rust-lang.org/reference/types/slice.html) for dynamically sized bounds-checked views).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>fn first(values: &amp;[i32])</code> accept both <code>&amp;[4, 8, 15]</code> and <code>&amp;vec![16, 23, 42][1..]</code> while <code>&amp;Vec&lt;i32&gt;</code> cannot?</summary>
+
+`&[i32]` represents any contiguous borrowed slice of `i32`s (from an array, `Vec`, or subslice), whereas `&Vec<i32>` restricts callers to owning a full `Vec`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="string-str-utf8"
+  tab="core"
+  num="5 / 5"
+  title="String, &str & UTF-8"
+  complexity="Bytes vs. Chars"
+  minutes="4m"
+>
+
+### 5. `String`, `&str`, and UTF-8
+
+> **Rule:** Accept `&str` for read-only text, and iterate `.chars()` or `.bytes()` explicitly because UTF-8 prohibits O(1) character indexing (`word[0]`).
+
+- **Owned vs. borrowed text:** `String` owns a growable UTF-8 buffer; `&str` borrows UTF-8 text (from a `String`, literal, or substring). A function that only reads text usually accepts `&str` (see the official [`String` module](https://doc.rust-lang.org/std/string/)).
+- **Why `word[0]` won't compile:** A single user-perceived character can span multiple UTF-8 bytes, so a byte index could slice mid-character:
+
+```rust
+fn check_utf8() {
+    let word = String::from("café");
+    assert_eq!(word.len(), 5);           // UTF-8 bytes
+    assert_eq!(word.chars().count(), 4); // Unicode scalar values
+}
+```
+
+- **Choose the unit you mean:**
+  - `text.len()` counts bytes.
+  - `text.chars()` iterates Unicode scalar values.
+  - `text.bytes()` iterates raw bytes.
+  - `text.graphemes(...)` needs an external Unicode segmentation crate; it is not in `std`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>String::from("café").len()</code> return <code>5</code> instead of <code>4</code>?</summary>
+
+`len()` counts UTF-8 bytes, and `'é'` occupies 2 bytes in UTF-8 (`c`, `a`, `f` = 3 bytes + `é` = 2 bytes). Use `.chars().count()` for Unicode scalar values.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Types, Collections & Practice" badge="5 sprints">
+
+## Part 2: Enums, Iterators, Collections & Practice
+
+Build custom types with `struct`/`enum`, make absence and failure explicit with `Option`/`Result`, compose iterators and collections, trace one full `src/main.rs`, and complete 4 practice drills.
+
+<PatternSprint
+  id="structs-impl-enums"
+  tab="extensions"
+  num="1 / 5"
+  title="Structs, impl & Enums"
+  complexity="struct · enum · match"
+  minutes="4m"
+>
+
+### 6. Structs, `impl`, and Custom Enums
+
+> **Rule:** Group fields with `struct`, attach `&self` / `&mut self` / `new` constructors in `impl`, and model mutually exclusive states with `enum` + exhaustive `match`.
+
+```rust
+enum Band {
+    Strong,
+    Building,
+}
+
+struct Tally {
+    count: usize,
+    total: i32,
+}
+
+impl Tally {
+    fn new() -> Self {
+        Self { count: 0, total: 0 }
+    }
+
+    fn add(&mut self, score: i32) {
+        self.count += 1;
+        self.total += score;
+    }
+
+    fn band(&self) -> Band {
+        if self.total >= 10 { Band::Strong } else { Band::Building }
+    }
+}
+```
+
+- **Exhaustiveness & LeetCode stubs:** In `match band { Band::Strong => ..., Band::Building => ... }`, omitting a variant is a **compile error**. On LeetCode, Rust problem stubs use this same `impl Solution { pub fn ... }` syntax for your entry function.
+
+#### Check Yourself
+
+<details>
+<summary>1. How do <code>fn new()</code>, <code>fn band(&amp;self)</code>, and <code>fn add(&amp;mut self, ...)</code> differ in receiver ownership?</summary>
+
+`new()` is an associated function taking no `self` (constructor), `&self` borrows the struct read-only, and `&mut self` borrows it exclusively to mutate fields.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="option-and-result"
+  tab="extensions"
+  num="2 / 5"
+  title="Option & Result Handling"
+  complexity="Some/None · Ok/Err · ?"
+  minutes="4m"
+>
+
+### 7. `Option` and `Result` Make Branches Explicit
+
+> **Rule:** Rust has no general-purpose null—use `Option<T>` (`Some`/`None`) for expected absence, `Result<T, E>` (`Ok`/`Err`) for recoverable errors, and `?` to propagate failures cleanly.
+
+```rust
+fn parse_positive(text: &str) -> Result<i32, String> {
+    let value = text
+        .trim()
+        .parse::<i32>()
+        .map_err(|_| format!("invalid integer: {text}"))?;
+    if value <= 0 {
+        return Err(String::from("value must be positive"));
+    }
+    Ok(value)
+}
+```
+
+- **Branching & panic discipline:** Handle `Option` and `Result` with `match`, `if let`, combinators like `map`, or `?`. Reserve `unwrap` and `expect` for tests, quick experiments, or violated invariants (see the official [error-handling chapter](https://doc.rust-lang.org/book/ch09-00-error-handling.html) on recoverable `Result` errors vs. panics).
+
+#### Check Yourself
+
+<details>
+<summary>1. What does the trailing <code>?</code> on <code>.map_err(...)?</code> do when parsing fails?</summary>
+
+It immediately returns `Err(String)` from `parse_positive`; when parsing succeeds, it unwraps the `Ok(i32)` value into `value`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="iterators-collections"
+  tab="extensions"
+  num="3 / 5"
+  title="Iterators & Collections"
+  complexity="iter · Vec · HashMap"
+  minutes="5m"
+>
+
+### 8. Iterators and Collections
+
+> **Rule:** Pick `.iter()` (borrow) vs. `.into_iter()` (consume owned collection), remember iterator chains are lazy until consumed, and use `map.entry(k).or_insert(0)` for counting.
+
+- **Iterators express a data pipeline:** `.iter()` borrows elements, `.iter_mut()` mutably borrows them, and `.into_iter()` consumes an owned collection (or borrows when called on `&collection`). Adapters stay lazy until a consumer (`collect`, `sum`, `find`, or `for`) drives them—use `for` when control flow or mutation is clearer (see [`Iterator` documentation](https://doc.rust-lang.org/std/iter/trait.Iterator.html)):
+
+```rust
+fn sum_even_squares(nums: &[i32]) -> i32 {
+    nums.iter().copied().filter(|x| x % 2 == 0).map(|x| x * x).sum()
+}
+```
+
+- **Core `std::collections`:**
+  - `Vec<T>`: ordered, growable sequence; also a stack with `push` and `pop`.
+  - `HashSet<T>`: unique membership.
+  - `HashMap<K, V>`: key-to-value lookup; `get` returns `Option<&V>`.
+  - Also handy: `VecDeque<T>` (queue), `BTreeMap<K, V>` (sorted keys), and `BinaryHeap<T>` (max-priority queue)—see the official [`std::collections` guide](https://doc.rust-lang.org/std/collections/).
+
+```rust
+use std::collections::{HashMap, HashSet};
+
+fn count_unique_and_freq(nums: &[i32]) -> (usize, HashMap<i32, usize>) {
+    let unique: HashSet<i32> = nums.iter().copied().collect();
+    let mut freq = HashMap::new();
+    for &x in nums {
+        *freq.entry(x).or_insert(0) += 1;
+    }
+    (unique.len(), freq)
+}
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>&#42;freq.entry(x).or_insert(0) += 1;</code> require the leading <code>&#42;</code>?</summary>
+
+`or_insert(0)` returns a mutable reference `&mut usize` to the slot inside `HashMap`; `*` dereferences it so `+= 1` updates the stored count in place.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Building Blocks Ready — Complete Program & Drills Next"
+  body="See borrowing, slices, Result, iterators, HashMap, and unit tests combined in one complete src/main.rs, then code the 4 practice drills."
+  problems={[
+    { label: "Jump to Complete Program", href: "#9-putting-it-together-a-complete-example" },
+    { label: "Jump to Practice Drills", href: "#10-practice" },
+  ]}
+/>
+
+<PatternSprint
+  id="complete-rust-example"
+  tab="extensions"
+  num="4 / 5"
+  title="Putting It Together (Full Program)"
+  complexity="Full src/main.rs"
+  minutes="5m"
+>
+
+### 9. Putting It Together: A Complete Example
+
+> **Rule:** Notice how `parse_scores(&input)?` borrows `&str`, `summarize(&scores)` borrows `&[i32]`, and `label_for(&labels, 10)` returns `Option<&str>` tied to `labels`'s lifetime.
+
+This complete `src/main.rs` combines borrowing, slices, structs, enums, `Option`, `Result`, iterators, collections, and unit tests. Run `cargo run` and `cargo test` inside `build/scratch/rust_first`:
+
+```rust
+use std::collections::{HashMap, HashSet};
+
+#[derive(Debug, PartialEq)]
+struct Summary {
+    total: i32,
+    unique: usize,
+}
+
+fn parse_scores(input: &str) -> Result<Vec<i32>, String> {
+    input
+        .split(',')
+        .map(str::trim)
+        .map(|part| {
+            part.parse::<i32>()
+                .map_err(|_| format!("invalid score: {part}"))
+        })
+        .collect()
+}
+
+fn summarize(scores: &[i32]) -> Summary {
+    let total = scores.iter().copied().sum();
+    let unique = scores.iter().copied().collect::<HashSet<_>>().len();
+    Summary { total, unique }
+}
+
+fn first_positive(scores: &[i32]) -> Option<i32> {
+    scores.iter().copied().find(|score| *score > 0)
+}
+
+fn label_for(labels: &HashMap<i32, String>, score: i32) -> Option<&str> {
+    labels.get(&score).map(String::as_str)
+}
+
+fn score_band(score: i32) -> &'static str {
+    match score {
+        10.. => "strong",
+        1..=9 => "building",
+        _ => "review",
+    }
+}
+
+fn main() -> Result<(), String> {
+    let input = String::from("10, 7, 10");
+    let scores = parse_scores(&input)?;
+    let summary = summarize(&scores);
+
+    let mut labels = HashMap::new();
+    labels.insert(10, String::from("strong"));
+
+    if let Some(score) = first_positive(&scores) {
+        println!("first positive: {score} ({})", score_band(score));
+    }
+
+    if let Some(label) = label_for(&labels, 10) {
+        println!("label: {label}");
+    }
+
+    println!("summary: {summary:?}");
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Summary, first_positive, parse_scores, summarize};
+
+    #[test]
+    fn parses_and_summarizes_scores() {
+        let scores = parse_scores("10, 7, 10").expect("valid scores");
+        assert_eq!(
+            summarize(&scores),
+            Summary {
+                total: 27,
+                unique: 2
+            }
+        );
+        assert_eq!(first_positive(&scores), Some(10));
+    }
+
+    #[test]
+    fn reports_invalid_input() {
+        assert_eq!(parse_scores("10, nope").unwrap_err(), "invalid score: nope");
+    }
+}
+```
+
+- **Expected `cargo run` output:**
+
+```text
+first positive: 10 (strong)
+label: strong
+summary: Summary { total: 27, unique: 2 }
+```
+
+- **Expected test summary:** `cargo test` should report `2 passed` and `0 failed`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>parse_scores</code> use <code>.collect()</code> directly to produce <code>Result&lt;Vec&lt;i32&gt;, String&gt;</code>?</summary>
+
+`Result` implements `FromIterator`: collecting an iterator of `Result<i32, String>` short-circuits on the first `Err` or gathers all `Ok` items into `Ok(Vec<i32>)`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="practice-drills"
+  tab="extensions"
+  num="5 / 5"
+  title="Practice Drills (4 Tasks)"
+  complexity="4 Drills · cargo test"
+  minutes="6m"
+>
+
+### 10. Practice
+
+> **Rule:** Put all four practice functions and `#[test]` cases into `build/scratch/rust_first`, then run `cargo fmt`, `cargo test`, and `cargo check`.
+
+1. **Borrow instead of clone.** Write `average(values: &[i32]) -> Option<f64>`. Return `None` for an empty slice. Check an array and a vector.
+
+<details>
+<summary>Show answer guidance (Drill 1)</summary>
+
+Use `is_empty`, sum borrowed elements, and divide by `values.len() as f64`; the caller should retain ownership.
+
+</details>
+
+2. **Parse with context.** Write `parse_port(text: &str) -> Result<u16, String>`. Check `"8080"`, `"nope"`, and `"70000"`.
+
+<details>
+<summary>Show answer guidance (Drill 2)</summary>
+
+`parse::<u16>()` rejects both invalid text and out-of-range values; convert its error with `map_err` and include the input in your message.
+
+</details>
+
+3. **Count integers.** Write `frequencies(values: &[i32]) -> HashMap<i32, usize>`. **Check:** repeated values increment the stored count.
+
+<details>
+<summary>Show answer guidance (Drill 3)</summary>
+
+Loop over borrowed values, use `entry(*value).or_insert(0)`, then dereference the returned mutable count before adding one.
+
+</details>
+
+4. **Respect UTF-8.** Return the first `char` of `&str` as `Option<char>`. Check `"éclair"` and `""`.
+
+<details>
+<summary>Show answer guidance (Drill 4)</summary>
+
+`text.chars().next()` already has exactly that return type; byte indexing is the wrong tool.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Ownership, Borrowing & Collections Quick Map
+
+| Concept | Idiomatic Signature / Choice | Key Detail |
+|---|---|---|
+| Read-only sequence arg | `&[T]` (not `&Vec<T>`) | Borrows arrays, `Vec<T>`, or subslices without copying |
+| Read-only text arg | `&str` (not `&String`) | Works on `String`, string literals, and slices |
+| Mutate caller data | `&mut Vec<T>` / `&mut [T]` | Exclusive borrow—no other active borrows allowed |
+| Missing value | `Option<T>` (`Some` / `None`) | Handle with `match`, `if let`, or `.copied()` |
+| Recoverable failure | `Result<T, E>` + `?` | Reserve `unwrap`/`expect` for tests and true invariants |
+| Iterators | `.iter()` / `.iter_mut()` / `.into_iter()` | Lazy until `collect`, `sum`, `find`, or `for` |
+| Everyday collections | `Vec`, `HashSet`, `HashMap`, `VecDeque`, `BTreeMap`, `BinaryHeap` | `HashMap::get` returns `Option<&V>`; `entry().or_insert(0)` mutates in place |
+
+---
+
+## Common Pitfalls
+
+1. **Subtracting `1` from `0usize`** — Panics in debug / wraps in release; loop from `1..` or use `i.checked_sub(1)`.
+2. **Indexing a `String` with `word[0]`** — UTF-8 forbids byte-indexing; use `.chars()` or `.bytes()`.
+3. **Adding `;` to the final return expression** — Turns the expression into `()` and fails type checking.
+4. **Reflexive `.clone()` to appease the borrow checker** — Usually signals the function should accept `&T` / `&[T]` / `&str`.
+
+---
+
+## Final Recall
+
+1. What are the three questions to ask for any Rust value before writing code?
+2. Why does `&[i32]` beat `&Vec<i32>` for read-only sequence parameters?
+3. What is the difference between `.len()` and `.chars().count()` on `"café"`?
+4. When do you use `Option<T>` vs. `Result<T, E>`?
+5. Why does `*freq.entry(x).or_insert(0) += 1;` need `*`?
+
+---
+
+## Continue & Official References
+
+When your practice checks pass, compare your collection choices with the [Rust DSA toolkit](../rust-dsa-toolkit/), then return to the [Rust learning track](../../learn/rust/).
+
+- [The Rust Programming Language: Ownership](https://doc.rust-lang.org/book/ch04-00-understanding-ownership.html)
+- [The Rust Programming Language: Enums and `Option`](https://doc.rust-lang.org/book/ch06-01-defining-an-enum.html)
+- [The Rust Programming Language: Error Handling](https://doc.rust-lang.org/book/ch09-00-error-handling.html)
+- [Standard library slice reference](https://doc.rust-lang.org/reference/types/slice.html)
+- [Standard library `String` module](https://doc.rust-lang.org/std/string/)
+- [Standard library collections](https://doc.rust-lang.org/std/collections/)
+- [Standard library iterators](https://doc.rust-lang.org/std/iter/)
+
+</StudySection>
