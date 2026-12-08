@@ -8,6 +8,7 @@ class Solution:
         result = 0  # to keep track of the length of the longest substring
 
         for r in range(len(s)):
+            # Shrink from left past the duplicate; still O(n) as left only advances.
             while s[r] in char_set:
                 char_set.remove(s[left])
                 left += 1
