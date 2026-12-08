@@ -94,14 +94,14 @@ end
 #### Check Yourself
 
 <details>
-<summary>1. In Julia, <code>freq = Dict&#123;Int, Int&#125;()</code>. What happens if you run <code>freq[99]</code> when <code>99</code> is absent?</summary>
+<summary>1. In Julia, <code>{"freq = Dict{Int, Int}()"}</code>. What happens if you run <code>{"freq[99]"}</code> when <code>{"99"}</code> is absent?</summary>
 
 It throws a `KeyError: key 99 not found`. Use `get(freq, 99, 0)` when absence is expected.
 
 </details>
 
 <details>
-<summary>2. Write the one-liner that appends <code>val</code> to <code>groups[key]</code> inside a <code>Dict&#123;String, Vector&#123;Int&#125;&#125;</code>, creating an empty <code>Int[]</code> if <code>key</code> is new.</summary>
+<summary>2. Write the one-liner that appends <code>{"val"}</code> to <code>{"groups[key]"}</code> inside a <code>{"Dict{String, Vector{Int}}"}</code>, creating an empty <code>{"Int[]"}</code> if <code>{"key"}</code> is new.</summary>
 
 `push!(get!(Vector{Int}, groups, key), val)`
 
@@ -271,7 +271,7 @@ order = sortperm([30, 10, 20])             # [2, 3, 1] (1-based original indices
 #### Check Yourself
 
 <details>
-<summary>1. <code>nums = [10, 20, 20, 40]</code>. What do <code>searchsortedfirst(nums, 20)</code> and <code>searchsortedlast(nums, 20)</code> return?</summary>
+<summary>1. <code>{"nums = [10, 20, 20, 40]"}</code>. What do <code>{"searchsortedfirst(nums, 20)"}</code> and <code>{"searchsortedlast(nums, 20)"}</code> return?</summary>
 
 `2` and `3` (1-based inclusive bounds). Their count is `3 - 2 + 1 = 2`.
 
@@ -328,7 +328,7 @@ end
 #### Check Yourself
 
 <details>
-<summary>1. Spot the bug: <code>buckets = fill(Int[], 3); push!(buckets[1], 7)</code>. What is <code>buckets</code> afterward?</summary>
+<summary>1. Spot the bug: <code>{"buckets = fill(Int[], 3); push!(buckets[1], 7)"}</code>. What is <code>{"buckets"}</code> afterward?</summary>
 
 `[[7], [7], [7]]`. `fill` reuses the same `Int[]` reference in every slot. Use `[Int[] for _ in 1:3]`.
 

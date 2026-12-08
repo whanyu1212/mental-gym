@@ -109,14 +109,14 @@ assert steps == 2
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>def add_label(label: str, labels: list[str] = [])</code> leak items across separate calls?</summary>
+<summary>1. Why does <code>{"def add_label(label: str, labels: list[str] = [])"}</code> leak items across separate calls?</summary>
 
 Python evaluates default argument values once at function-definition time, so every call omitting `labels` mutates the exact same list object.
 
 </details>
 
 <details>
-<summary>2. When should you use <code>is</code> instead of <code>==</code>?</summary>
+<summary>2. When should you use <code>{"is"}</code> instead of <code>{"=="}</code>?</summary>
 
 Use `is` for singleton identity checks like `x is None` or verifying two names point to the exact same object (`alias is original`). Use `==` to compare values.
 
@@ -164,14 +164,14 @@ assert attempts["cy"] == 1
 #### Check Yourself
 
 <details>
-<summary>1. Why can a <code>tuple</code> of integers serve as a <code>dict</code> key while a <code>list</code> of integers cannot?</summary>
+<summary>1. Why can a <code>{"tuple"}</code> of integers serve as a <code>{"dict"}</code> key while a <code>{"list"}</code> of integers cannot?</summary>
 
 `dict` keys and `set` members must be hashable (immutable). A `tuple` of hashable items is hashable; a mutable `list` raises `TypeError: unhashable type: 'list'`.
 
 </details>
 
 <details>
-<summary>2. What does <code>numbers[1:3]</code> return for <code>[10, 20, 30, 40]</code>?</summary>
+<summary>2. What does <code>{"numbers[1:3]"}</code> return for <code>{"[10, 20, 30, 40]"}</code>?</summary>
 
 `[20, 30]` — start index `1` is included, stop index `3` is excluded.
 
@@ -226,14 +226,14 @@ assert matrix == [[0, 9], [1]]
 #### Check Yourself
 
 <details>
-<summary>1. After <code>shallow = matrix.copy()</code>, why does <code>shallow[0].append(9)</code> change <code>matrix</code>?</summary>
+<summary>1. After <code>{"shallow = matrix.copy()"}</code>, why does <code>{"shallow[0].append(9)"}</code> change <code>{"matrix"}</code>?</summary>
 
 `matrix.copy()` creates a new outer list containing references to the *same* inner row lists. Mutating `shallow[0]` mutates the shared inner list at `matrix[0]`.
 
 </details>
 
 <details>
-<summary>2. Inside <code>def f(xs): xs = [99]</code>, why does the caller's list stay unchanged?</summary>
+<summary>2. Inside <code>{"def f(xs): xs = [99]"}</code>, why does the caller's list stay unchanged?</summary>
 
 Rebinding the parameter `xs = [99]` points the local name at a new list object; it does not mutate the caller's original list object.
 
@@ -299,14 +299,14 @@ assert sum(value * value for value in range(5)) == 30
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>sum(value * value for value in range(5))</code> save memory compared to a list comprehension?</summary>
+<summary>1. Why does <code>{"sum(value * value for value in range(5))"}</code> save memory compared to a list comprehension?</summary>
 
 The generator expression yields one squared integer at a time directly into `sum(...)` ($O(1)$ auxiliary memory) instead of allocating a full intermediate list first.
 
 </details>
 
 <details>
-<summary>2. What happens if you iterate over a generator or <code>iter(...)</code> object a second time?</summary>
+<summary>2. What happens if you iterate over a generator or <code>{"iter(...)"}</code> object a second time?</summary>
 
 It yields zero elements because the iterator is already exhausted. Create a new iterator or materialize with `list(...)` if multiple passes are needed.
 
@@ -363,7 +363,7 @@ assert caught
 #### Check Yourself
 
 <details>
-<summary>1. Why chain exceptions with <code>raise ValueError(...) from error</code>?</summary>
+<summary>1. Why chain exceptions with <code>{"raise ValueError(...) from error"}</code>?</summary>
 
 It preserves the original traceback (`__cause__`) for debugging while exposing a clearer domain-specific error message to callers.
 
@@ -398,7 +398,7 @@ assert parts[0][1:] == "da"
 #### Check Yourself
 
 <details>
-<summary>1. Why is building a string with <code>"".join(parts)</code> faster than repeated <code>s += part</code>?</summary>
+<summary>1. Why is building a string with <code>{"\"\".join(parts)"}</code> faster than repeated <code>{"s += part"}</code>?</summary>
 
 Because strings are immutable, repeated `+=` can copy the entire growing prefix on every iteration ($O(n^2)$ total copies), whereas `"".join(parts)` allocates once in $O(n)$ total time.
 
@@ -454,7 +454,7 @@ assert Point(3, 4) == Point(3, 4)
 #### Check Yourself
 
 <details>
-<summary>1. What three methods does <code>@dataclass</code> generate automatically for <code>Point</code>?</summary>
+<summary>1. What three methods does <code>{"@dataclass"}</code> generate automatically for <code>{"Point"}</code>?</summary>
 
 `__init__`, `__repr__`, and `__eq__` (so `Point(3, 4) == Point(3, 4)` compares fields by value rather than object identity).
 
@@ -496,14 +496,14 @@ assert first_positive(stream) == 8
 #### Check Yourself
 
 <details>
-<summary>1. Why do the last two assertions call <code>first_positive(stream)</code> twice and expect <code>3</code> then <code>8</code>?</summary>
+<summary>1. Why do the last two assertions call <code>{"first_positive(stream)"}</code> twice and expect <code>{"3"}</code> then <code>{"8"}</code>?</summary>
 
 `stream` is a single-pass iterator (`iter([-1, 3, 8])`). The first call consumes `-1` and returns `3`, leaving the iterator positioned right before `8`, so the second call immediately reads and returns `8`.
 
 </details>
 
 <details>
-<summary>2. How do you avoid bucket aliasing when building <code>group_lengths(words)</code>?</summary>
+<summary>2. How do you avoid bucket aliasing when building <code>{"group_lengths(words)"}</code>?</summary>
 
 Use `collections.defaultdict(list)` or `groups.setdefault(length, []).append(word)` (or `if length not in groups: groups[length] = []`) so every distinct length key gets a separate `list` object.
 

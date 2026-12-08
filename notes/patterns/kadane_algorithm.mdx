@@ -138,21 +138,21 @@ The answer is `6`, from `[4, -1, 2, 1]`.
 #### Check Yourself
 
 <details>
-<summary>1. Why must <code>best</code> be initialized to <code>nums[0]</code> instead of <code>0</code>?</summary>
+<summary>1. Why must <code>{"best"}</code> be initialized to <code>{"nums[0]"}</code> instead of <code>{"0"}</code>?</summary>
 
 The subarray must be non-empty. On `[-3, -2, -5]`, initializing `best = 0` would falsely return `0` (selecting nothing) instead of the true maximum `-2`.
 
 </details>
 
 <details>
-<summary>2. Why does <code>max(current + x, x)</code> equal <code>max(current, 0) + x</code>?</summary>
+<summary>2. Why does <code>{"max(current + x, x)"}</code> equal <code>{"max(current, 0) + x"}</code>?</summary>
 
 Factoring `+ x` out of both branches gives `max(current + x, 0 + x) = max(current, 0) + x` — meaning "keep the prior prefix only when it is positive, otherwise reset to `0` before adding `x`."
 
 </details>
 
 <details>
-<summary>3. Why do we NOT reset <code>current</code> when <code>current &lt; best</code>?</summary>
+<summary>3. Why do we NOT reset <code>{"current"}</code> when <code>{"current < best"}</code>?</summary>
 
 `current` and `best` answer different questions. A positive `current` that is temporarily below `best` (such as `1` after `[4, -1, 2, 1, -5]`) still boosts whatever comes next, whereas resetting on `current < best` discards a helpful positive prefix.
 
@@ -208,7 +208,7 @@ def max_subarray_range(nums: list[int]) -> tuple[int, int]:
 #### Check Yourself
 
 <details>
-<summary>1. What breaks if <code>candidate_start</code> updates inside <code>if current &gt; best:</code> instead of when <code>current &lt; 0</code>?</summary>
+<summary>1. What breaks if <code>{"candidate_start"}</code> updates inside <code>{"if current > best:"}</code> instead of when <code>{"current < 0"}</code>?</summary>
 
 `candidate_start` marks where the current running streak *began*, which may be several elements before `current` finally surpasses `best`. Updating it only on `current > best` would lose the start of the streak.
 
@@ -286,7 +286,7 @@ def max_subarray_sum_circular(nums: list[int]) -> int:
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>total - best_min</code> fail when every element in <code>nums</code> is negative?</summary>
+<summary>1. Why does <code>{"total - best_min"}</code> fail when every element in <code>{"nums"}</code> is negative?</summary>
 
 When all elements are negative, the minimum subarray is the entire array (`best_min == total`), so `total - best_min == 0` — which corresponds to an illegal empty wrapped subarray. Guarding with `best_max > 0` returns the largest negative single element `best_max`.
 
@@ -326,7 +326,7 @@ It flips `max` to `min`: `cur_min = min(cur_min + x, x)` keeps a prior prefix on
 #### Check Yourself
 
 <details>
-<summary>1. Why does Maximum Product Subarray require tracking <code>cur_min</code> alongside <code>cur_max</code>?</summary>
+<summary>1. Why does Maximum Product Subarray require tracking <code>{"cur_min"}</code> alongside <code>{"cur_max"}</code>?</summary>
 
 Multiplying by a negative number reverses inequalities: the smallest (most negative) product ending at `i - 1` immediately becomes the largest positive product ending at `i` when multiplied by a negative `nums[i]`.
 

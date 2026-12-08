@@ -113,21 +113,21 @@ f"{value}"                    # f-strings (Python 3.6+)
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>"a,b,,c".split(",")</code> and <code>" a  b ".split()</code></summary>
+<summary>1. Predict: <code>{"\"a,b,,c\".split(\",\")"}</code> and <code>{"\" a  b \".split()"}</code></summary>
 
 `["a", "b", "", "c"]` and `["a", "b"]`. With an explicit separator you get an empty string between the two commas. With no argument, `split` treats any run of whitespace as one separator and ignores leading and trailing space.
 
 </details>
 
 <details>
-<summary>2. <code>"banana".find("x")</code> returns <code>-1</code>. What does <code>"banana".index("x")</code> do?</summary>
+<summary>2. <code>{"\"banana\".find(\"x\")"}</code> returns <code>{"-1"}</code>. What does <code>{"\"banana\".index(\"x\")"}</code> do?</summary>
 
 It raises `ValueError`. Use `find` when "not found" is a normal outcome.
 
 </details>
 
 <details>
-<summary>3. Predict: <code>chr(ord("a") + 25)</code></summary>
+<summary>3. Predict: <code>{"chr(ord(\"a\") + 25)"}</code></summary>
 
 `"z"`
 
@@ -197,21 +197,21 @@ buckets[0].append(1)
 #### Check Yourself
 
 <details>
-<summary>1. <code>lst = [1, 2, 3, 4, 5]</code>. Predict <code>lst[1:4]</code> and <code>lst[::-2]</code>.</summary>
+<summary>1. <code>{"lst = [1, 2, 3, 4, 5]"}</code>. Predict <code>{"lst[1:4]"}</code> and <code>{"lst[::-2]"}</code>.</summary>
 
 `[2, 3, 4]` and `[5, 3, 1]`
 
 </details>
 
 <details>
-<summary>2. Spot the bug: <code>ordered = nums.sort()</code></summary>
+<summary>2. Spot the bug: <code>{"ordered = nums.sort()"}</code></summary>
 
 `list.sort()` sorts in place and returns `None`, so `ordered` is `None`. Use `ordered = sorted(nums)` to keep `nums` unchanged, or call `nums.sort()` on its own line.
 
 </details>
 
 <details>
-<summary>3. Predict: <code>lst = [1, 2, 3, 2]; lst.remove(2); print(lst)</code></summary>
+<summary>3. Predict: <code>{"lst = [1, 2, 3, 2]; lst.remove(2); print(lst)"}</code></summary>
 
 `[1, 3, 2]`. `remove` deletes only the first match.
 
@@ -265,21 +265,21 @@ buckets[0].append(1)
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>max(["pear", "fig", "banana"], key=len)</code></summary>
+<summary>1. Predict: <code>{"max([\"pear\", \"fig\", \"banana\"], key=len)"}</code></summary>
 
 `"banana"`
 
 </details>
 
 <details>
-<summary>2. Predict: <code>list(zip([1, 2, 3], "ab"))</code></summary>
+<summary>2. Predict: <code>{"list(zip([1, 2, 3], \"ab\"))"}</code></summary>
 
 `[(1, "a"), (2, "b")]`. `zip` stops at the shortest input.
 
 </details>
 
 <details>
-<summary>3. What are <code>any([])</code> and <code>all([])</code>?</summary>
+<summary>3. What are <code>{"any([])"}</code> and <code>{"all([])"}</code>?</summary>
 
 `False` and `True`. No element is truthy, and no element is falsy.
 
@@ -347,21 +347,21 @@ hex(x)                  # Convert to hexadecimal string
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>-7 // 2</code>, <code>-7 % 3</code>, <code>divmod(17, 5)</code></summary>
+<summary>1. Predict: <code>{"-7 // 2"}</code>, <code>{"-7 % 3"}</code>, <code>{"divmod(17, 5)"}</code></summary>
 
 `-4`, `2`, `(3, 2)`. `//` rounds toward negative infinity, and `%` takes the sign of the divisor.
 
 </details>
 
 <details>
-<summary>2. Predict: <code>5 &amp; 3</code>, <code>5 ^ 3</code>, <code>1 &lt;&lt; 4</code></summary>
+<summary>2. Predict: <code>{"5 & 3"}</code>, <code>{"5 ^ 3"}</code>, <code>{"1 << 4"}</code></summary>
 
 `1`, `6`, `16`
 
 </details>
 
 <details>
-<summary>3. <code>bin(10)</code> returns <code>"0b1010"</code>. How do you get just <code>"1010"</code>?</summary>
+<summary>3. <code>{"bin(10)"}</code> returns <code>{"\"0b1010\""}</code>. How do you get just <code>{"\"1010\""}</code>?</summary>
 
 `bin(10)[2:]`, or `format(10, "b")`.
 
@@ -472,21 +472,21 @@ sorted(items, key=cmp_to_key(func)) # Custom comparator
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>Counter("banana").most_common(1)</code></summary>
+<summary>1. Predict: <code>{"Counter(\"banana\").most_common(1)"}</code></summary>
 
 `[("a", 3)]`
 
 </details>
 
 <details>
-<summary>2. Predict: <code>dq = deque([1, 2, 3]); dq.rotate(1); print(dq)</code></summary>
+<summary>2. Predict: <code>{"dq = deque([1, 2, 3]); dq.rotate(1); print(dq)"}</code></summary>
 
 `deque([3, 1, 2])`. `rotate(1)` moves the last item to the front.
 
 </details>
 
 <details>
-<summary>3. <code>arr = [1, 3, 3, 5]</code>. After <code>insort(arr, 3)</code>, what is <code>bisect_right(arr, 3)</code>?</summary>
+<summary>3. <code>{"arr = [1, 3, 3, 5]"}</code>. After <code>{"insort(arr, 3)"}</code>, what is <code>{"bisect_right(arr, 3)"}</code>?</summary>
 
 `4`. `arr` is now `[1, 3, 3, 3, 5]`, and the first index past the 3s is `4`.
 

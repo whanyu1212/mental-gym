@@ -126,14 +126,14 @@ $O(q \cdot n)$, because each `in` scans the list. Build `num_set = set(nums)` on
 </details>
 
 <details>
-<summary>2. What does <code>result = result + [x]</code> inside a loop over <code>n</code> items cost in total?</summary>
+<summary>2. What does <code>{"result = result + [x]"}</code> inside a loop over <code>{"n"}</code> items cost in total?</summary>
 
 $O(n^2)$. `+` builds a new list each time. `result.append(x)` makes it $O(n)$ in total.
 
 </details>
 
 <details>
-<summary>3. What do <code>lst[::-1]</code> and <code>lst.reverse()</code> each cost in time and extra space?</summary>
+<summary>3. What do <code>{"lst[::-1]"}</code> and <code>{"lst.reverse()"}</code> each cost in time and extra space?</summary>
 
 Both take $O(n)$ time. The slice builds a new list, so it uses $O(n)$ extra space. `reverse()` works in place with $O(1)$ extra space.
 
@@ -237,14 +237,14 @@ def unique_ordered(arr):
 #### Check Yourself
 
 <details>
-<summary>1. What do time and space cost for <code>has_duplicates</code> above?</summary>
+<summary>1. What do time and space cost for <code>{"has_duplicates"}</code> above?</summary>
 
 $O(n)$ average time to build the set, and $O(n)$ extra space for it.
 
 </details>
 
 <details>
-<summary>2. Why can a <code>dict</code> lookup be $O(n)$ in the worst case?</summary>
+<summary>2. Why can a <code>{"dict"}</code> lookup be $O(n)$ in the worst case?</summary>
 
 If many keys hash to the same slot, a lookup has to probe past all of them. Python's hashing makes that rare in practice.
 
@@ -328,7 +328,7 @@ $O(n^2)$. Each slice copies the rest of the string, and there are `n` slices. Wa
 </details>
 
 <details>
-<summary>2. You build a string of <code>n</code> characters. Why is <code>"".join(parts)</code> preferred over <code>result += ch</code>?</summary>
+<summary>2. You build a string of <code>{"n"}</code> characters. Why is <code>{"\"\".join(parts)"}</code> preferred over <code>{"result += ch"}</code>?</summary>
 
 `join` computes the final size once and copies each character once, so it's $O(n)$. `+=` may copy the growing string each time, which is $O(n^2)$ in the worst case. CPython sometimes optimizes `+=` in place, but that isn't guaranteed.
 
@@ -425,21 +425,21 @@ largest = -heapq.heappop(max_heap)  # Returns 3
 #### Check Yourself
 
 <details>
-<summary>1. You have all <code>n</code> values up front. What does <code>heapify(values)</code> cost, compared with <code>n</code> calls to <code>heappush</code>?</summary>
+<summary>1. You have all <code>{"n"}</code> values up front. What does <code>{"heapify(values)"}</code> cost, compared with <code>{"n"}</code> calls to <code>{"heappush"}</code>?</summary>
 
 `heapify` is $O(n)$. Pushing one at a time is $O(n \log n)$.
 
 </details>
 
 <details>
-<summary>2. You need the 10 largest out of $10^6$ numbers. Compare <code>heapq.nlargest(10, nums)</code> with <code>sorted(nums)[-10:]</code>.</summary>
+<summary>2. You need the 10 largest out of $10^6$ numbers. Compare <code>{"heapq.nlargest(10, nums)"}</code> with <code>{"sorted(nums)[-10:]"}</code>.</summary>
 
 `nlargest` is $O(n \log k)$ with $k = 10$, which is close to linear. `sorted` is $O(n \log n)$ and builds a full sorted copy.
 
 </details>
 
 <details>
-<summary>3. What does <code>dq[len(dq) // 2]</code> cost on a <code>deque</code>, and why?</summary>
+<summary>3. What does <code>{"dq[len(dq) // 2]"}</code> cost on a <code>{"deque"}</code>, and why?</summary>
 
 $O(n)$. A deque is a linked list of blocks, so reaching the middle means walking from one end. Use a `list` when you need random access.
 

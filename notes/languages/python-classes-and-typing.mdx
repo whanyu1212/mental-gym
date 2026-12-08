@@ -123,14 +123,14 @@ assert temperature.celsius == 25
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>Temperature.celsius</code> store into <code>self._celsius</code> inside the setter instead of <code>self.celsius</code>?</summary>
+<summary>1. Why does <code>{"Temperature.celsius"}</code> store into <code>{"self._celsius"}</code> inside the setter instead of <code>{"self.celsius"}</code>?</summary>
 
 Assigning `self.celsius = value` inside the setter calls the `celsius` setter again recursively until Python raises `RecursionError`. Using `self._celsius` writes directly to the instance dictionary.
 
 </details>
 
 <details>
-<summary>2. Why should container length implement <code>__len__</code> instead of a <code>@property</code>?</summary>
+<summary>2. Why should container length implement <code>{"__len__"}</code> instead of a <code>{"@property"}</code>?</summary>
 
 `len(container)` is Python's standard protocol (`__len__`), which built-ins and callers expect; `@property` fits separate derived properties like `capacity`.
 
@@ -178,7 +178,7 @@ assert User.normalize_name(" Alice ") == "Alice"
 #### Check Yourself
 
 <details>
-<summary>1. What breaks for subclasses if <code>User.from_dict</code> returns <code>User(data["name"])</code> instead of <code>cls(data["name"])</code>?</summary>
+<summary>1. What breaks for subclasses if <code>{"User.from_dict"}</code> returns <code>{"User(data[\"name\"])"}</code> instead of <code>{"cls(data[\"name\"])"}</code>?</summary>
 
 Calling `AdminUser.from_dict(...)` would return a plain `User` instead of an `AdminUser` instance.
 
@@ -229,7 +229,7 @@ assert repr(point) == "Point(x=2.0, y=3.0)"
 #### Check Yourself
 
 <details>
-<summary>1. Does <code>@dataclass(frozen=True)</code> stop a caller from appending to a <code>list</code> field on the instance?</summary>
+<summary>1. Does <code>{"@dataclass(frozen=True)"}</code> stop a caller from appending to a <code>{"list"}</code> field on the instance?</summary>
 
 No—`frozen=True` blocks reassigning `obj.items = ...`, not mutating an existing mutable container inside `obj.items.append(...)`.
 
@@ -278,14 +278,14 @@ assert parse_fields.cache_info().hits == 1
 #### Check Yourself
 
 <details>
-<summary>1. Why does passing a <code>list</code> argument to a <code>@cache</code>-decorated function fail?</summary>
+<summary>1. Why does passing a <code>{"list"}</code> argument to a <code>{"@cache"}</code>-decorated function fail?</summary>
 
 Cache lookups key by argument tuple, which requires every argument to be hashable; a mutable `list` raises `TypeError: unhashable type: 'list'`.
 
 </details>
 
 <details>
-<summary>2. What goes wrong if a <code>@cache</code> function returns a newly created mutable <code>list</code> and a caller mutates it?</summary>
+<summary>2. What goes wrong if a <code>{"@cache"}</code> function returns a newly created mutable <code>{"list"}</code> and a caller mutates it?</summary>
 
 The cache returns the exact same cached list object to subsequent callers, so one caller's mutation silently corrupts later cached reads.
 
@@ -373,14 +373,14 @@ assert greet.__doc__ == "Return a greeting."
 #### Check Yourself
 
 <details>
-<summary>1. Why would <code>@cached_property</code> be the wrong choice for a dynamic array's <code>capacity</code>?</summary>
+<summary>1. Why would <code>{"@cached_property"}</code> be the wrong choice for a dynamic array's <code>{"capacity"}</code>?</summary>
 
 Capacity changes whenever the array resizes, and computing `len(self._data)` is already $O(1)$. `@cached_property` would return stale values after a resize unless manually deleted every time.
 
 </details>
 
 <details>
-<summary>2. What breaks in debugging/docs if a custom decorator forgets <code>@wraps(function)</code>?</summary>
+<summary>2. What breaks in debugging/docs if a custom decorator forgets <code>{"@wraps(function)"}</code>?</summary>
 
 The decorated function's `__name__` becomes `"wrapper"`, its `__doc__` is lost (`None`), and `__wrapped__` is missing.
 
@@ -430,7 +430,7 @@ assert count + 1 == 11
 #### Check Yourself
 
 <details>
-<summary>1. What error does <code>TypeVar</code> catch on <code>first([10, 20]).upper()</code> that <code>list[Any] -&gt; Any</code> misses?</summary>
+<summary>1. What error does <code>{"TypeVar"}</code> catch on <code>{"first([10, 20]).upper()"}</code> that <code>{"list[Any] -> Any"}</code> misses?</summary>
 
 With `TypeVar`, the checker infers `count: int` and flags `.upper()` statically before running; with `Any`, the checker permits `.upper()` and the bug crashes at runtime.
 
@@ -489,7 +489,7 @@ assert counts.get("missing") is None
 #### Check Yourself
 
 <details>
-<summary>1. Does instantiating <code>Cache[int]()</code> raise a runtime error if someone ignores the type checker and calls <code>counts.put("k", "text")</code>?</summary>
+<summary>1. Does instantiating <code>{"Cache[int]()"}</code> raise a runtime error if someone ignores the type checker and calls <code>{"counts.put(\"k\", \"text\")"}</code>?</summary>
 
 No. `Generic[T]` is purely for static type checkers and editors; Python's runtime stores `"text"` in `_data` normally.
 
@@ -540,14 +540,14 @@ assert int("123") == 123  # int(), unlike cast(), actually converts
 #### Check Yourself
 
 <details>
-<summary>1. What does <code>type(cast(int, "123"))</code> evaluate to at runtime?</summary>
+<summary>1. What does <code>{"type(cast(int, \"123\"))"}</code> evaluate to at runtime?</summary>
 
 `str`. `cast` is a no-op identity return at runtime; only `int("123")` converts the string to an `int`.
 
 </details>
 
 <details>
-<summary>2. Why is <code>cast(UserPayload, response.json())</code> risky on an API response?</summary>
+<summary>2. Why is <code>{"cast(UserPayload, response.json())"}</code> risky on an API response?</summary>
 
 `cast` performs zero field or type validation at runtime, so missing or malformed JSON fields pass silently until a later `KeyError` or type crash.
 

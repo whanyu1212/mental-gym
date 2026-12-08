@@ -257,7 +257,7 @@ Average Posts per Posting User
 #### Check Yourself
 
 <details>
-<summary>产品推出“一键发布模板”后，<code>Average Posts per Active User</code> 上升，但 <code>Average Posts per Posting User</code> 反而下降，如何解释？</summary>
+<summary>产品推出“一键发布模板”后，<code>{"Average Posts per Active User"}</code> 上升，但 <code>{"Average Posts per Posting User"}</code> 反而下降，如何解释？</summary>
 
 新模板降低了发布门槛，吸引了大量原本不发内容的轻度用户变成 Posting Users（发布渗透率上升，拉高了总发布量/活跃用户），但新加入的发布者通常只发 1 篇，稀释了“每位实际发布者的平均发布篇数”。
 
@@ -594,7 +594,7 @@ GMV unchanged or ↓
 #### Check Yourself
 
 <details>
-<summary>某电商推荐实验显示 <code>CTR +3%</code>、<code>Orders +2%</code>，为什么 Net GMV 仍可能下降？</summary>
+<summary>某电商推荐实验显示 <code>{"CTR +3%"}</code>、<code>{"Orders +2%"}</code>，为什么 Net GMV 仍可能下降？</summary>
 
 根据 GMV 分解与净值定义：如果新增点击和订单集中在客单价（AOV）更低的商品，或者低质商品导致退款率/取消率上升，即使点击和订单量涨了，Net GMV 依然可能持平甚至下降。
 
@@ -867,7 +867,7 @@ GMV ↑ + Refund Rate ↑ + Customer Complaints ↑
 #### Check Yourself
 
 <details>
-<summary>实验中 Primary Metric（人均有效观看时长）涨了 +2%，但护栏指标 <code>Negative Feedback Rate</code> 显著上升、<code>D1 Retention</code> 下滑，能上线吗？</summary>
+<summary>实验中 Primary Metric（人均有效观看时长）涨了 +2%，但护栏指标 <code>{"Negative Feedback Rate"}</code> 显著上升、<code>{"D1 Retention"}</code> 下滑，能上线吗？</summary>
 
 不能直接上线。护栏指标触发红灯说明时长增长可能伴随了强刺激/低质或诱导性内容，正在损伤短期满意度与长期留存，应排查原因或调整多目标权重。
 
@@ -934,7 +934,7 @@ Average of Ratios
 #### Check Yourself
 
 <details>
-<summary>在以 User ID 为随机化单位的 A/B 实验中，如果想直接用普通双样本 t-test 检验整体 CTR（<code>Sum(Clicks)/Sum(Impressions)</code>），会有什么统计问题？应该怎么处理？</summary>
+<summary>在以 User ID 为随机化单位的 A/B 实验中，如果想直接用普通双样本 t-test 检验整体 CTR（<code>{"Sum(Clicks)/Sum(Impressions)"}</code>），会有什么统计问题？应该怎么处理？</summary>
 
 `Ratio of Sums` 的分子和分母在同一用户内高度相关，且分母（曝光数）本身是随机变量，不能直接按曝光级或简单把用户率直接算均值代替。工业界通常对 User-level Ratio 用用户级均值 + t-test，或对 Ratio of Sums 使用 **Delta Method** 或 **Bootstrap** 估计方差。
 

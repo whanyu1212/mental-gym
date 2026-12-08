@@ -706,7 +706,7 @@ They hit $O(V)$ on opposite graph shapes: BFS fills its queue with $V - 1$ neigh
 </details>
 
 <details>
-<summary>5. Why does dynamic-array <code>append</code> temporarily use $O(n)$ space during a resize?</summary>
+<summary>5. Why does dynamic-array <code>{"append"}</code> temporarily use $O(n)$ space during a resize?</summary>
 
 When capacity is full, the runtime allocates a larger backing array and copies all $n$ elements before freeing the old one — briefly holding both buffers in memory at once.
 

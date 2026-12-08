@@ -95,14 +95,14 @@ end
 #### Check Yourself
 
 <details>
-<summary>1. Why do <code>-7 ÷ 2</code> and <code>fld(-7, 2)</code> return different integers?</summary>
+<summary>1. Why do <code>{"-7 ÷ 2"}</code> and <code>{"fld(-7, 2)"}</code> return different integers?</summary>
 
 `÷` (`div`) truncates toward zero (`-3.5 -> -3`), whereas `fld` floors toward $-\infty$ (`-3.5 -> -4`, matching Python's `//`).
 
 </details>
 
 <details>
-<summary>2. What happens if you write <code>if length(arr)</code> in Julia?</summary>
+<summary>2. What happens if you write <code>{"if length(arr)"}</code> in Julia?</summary>
 
 Julia throws `TypeError: non-boolean (Int64) used in boolean context`—write `if !isempty(arr)` or `if length(arr) > 0`.
 
@@ -146,14 +146,14 @@ attempts["cy"] = get(attempts, "cy", 0) + 1
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>collect(4:1)</code> return an empty vector instead of <code>[4, 3, 2, 1]</code>?</summary>
+<summary>1. Why does <code>{"collect(4:1)"}</code> return an empty vector instead of <code>{"[4, 3, 2, 1]"}</code>?</summary>
 
 Default range step is `+1`, so `4:1` is an empty range (`start > stop`). Stepping downward requires an explicit negative step: `4:-1:1`.
 
 </details>
 
 <details>
-<summary>2. How does <code>numbers[2:3]</code> in Julia differ from Python's <code>numbers[2:3]</code>?</summary>
+<summary>2. How does <code>{"numbers[2:3]"}</code> in Julia differ from Python's <code>{"numbers[2:3]"}</code>?</summary>
 
 Julia's `2:3` is **1-based** and **inclusive** on both ends (`[20, 30]`), whereas Python's slice is 0-based and excludes the stop index.
 
@@ -193,7 +193,7 @@ end
 #### Check Yourself
 
 <details>
-<summary>1. For <code>text = "éx"</code>, why is <code>length(text) == 2</code> while <code>eachindex(text)</code> yields <code>[1, 3]</code>?</summary>
+<summary>1. For <code>{"text = \"éx\""}</code>, why is <code>{"length(text) == 2"}</code> while <code>{"eachindex(text)"}</code> yields <code>{"[1, 3]"}</code>?</summary>
 
 `'é'` takes 2 UTF-8 bytes (indices 1–2), so the second character `'x'` starts at byte index `3`. Accessing `text[2]` lands mid-character and throws `StringIndexError`.
 
@@ -251,7 +251,7 @@ shared_view[1] = 99
 #### Check Yourself
 
 <details>
-<summary>1. After <code>copied = values[1:2]</code> vs. <code>viewed = @view values[1:2]</code>, what happens when you mutate index <code>1</code> of each?</summary>
+<summary>1. After <code>{"copied = values[1:2]"}</code> vs. <code>{"viewed = @view values[1:2]"}</code>, what happens when you mutate index <code>{"1"}</code> of each?</summary>
 
 `copied[1] = 99` leaves `values` untouched (the slice allocated a copy), whereas `viewed[1] = 99` mutates `values[1]` directly in $O(1)$ extra space.
 
@@ -288,7 +288,7 @@ doubled .*= 2
 #### Check Yourself
 
 <details>
-<summary>1. What is the difference between <code>doubled = doubled .* 2</code> and <code>doubled .*= 2</code>?</summary>
+<summary>1. What is the difference between <code>{"doubled = doubled .* 2"}</code> and <code>{"doubled .*= 2"}</code>?</summary>
 
 `doubled .* 2` allocates a new array and rebinds `doubled`, whereas `doubled .*= 2` updates every element of `doubled` in place.
 
@@ -329,7 +329,7 @@ combine(x::AbstractString, y::AbstractString) = x * y
 #### Check Yourself
 
 <details>
-<summary>1. What happens when you call <code>combine(1, "one")</code> on the definitions above?</summary>
+<summary>1. What happens when you call <code>{"combine(1, \"one\")"}</code> on the definitions above?</summary>
 
 Julia finds no method matching `(::Int, ::String)` and throws `MethodError`.
 
@@ -375,7 +375,7 @@ end
 #### Check Yourself
 
 <details>
-<summary>1. Why use <code>eachindex(values)</code> instead of <code>1:length(values)</code>?</summary>
+<summary>1. Why use <code>{"eachindex(values)"}</code> instead of <code>{"1:length(values)"}</code>?</summary>
 
 `eachindex` works cleanly across 1-based vectors, custom offset arrays, and UTF-8 strings (returning valid indices for every collection type).
 
@@ -419,7 +419,7 @@ head.val = 10
 #### Check Yourself
 
 <details>
-<summary>1. Why is <code>ListNode</code> declared <code>mutable struct</code> while <code>Point</code> is plain <code>struct</code>?</summary>
+<summary>1. Why is <code>{"ListNode"}</code> declared <code>{"mutable struct"}</code> while <code>{"Point"}</code> is plain <code>{"struct"}</code>?</summary>
 
 Rewiring linked-list pointers (`head.next = ...`) or updating `head.val` requires reassigning fields after construction, whereas coordinates in `Point` don't change in place.
 
@@ -508,7 +508,7 @@ source = [-2, 3, -1]
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>@assert clamp_negatives!(source) === source</code> check <code>===</code> instead of <code>==</code>?</summary>
+<summary>1. Why does <code>{"@assert clamp_negatives!(source) === source"}</code> check <code>{"==="}</code> instead of <code>{"=="}</code>?</summary>
 
 `===` verifies `clamp_negatives!` mutated and returned the **exact same** `Vector` object in place rather than allocating a new copy with equal elements.
 

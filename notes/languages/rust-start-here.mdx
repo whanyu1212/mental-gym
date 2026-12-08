@@ -68,7 +68,7 @@ cargo --version
 #### Check Yourself
 
 <details>
-<summary>1. What three components does <code>rustup</code> set up together?</summary>
+<summary>1. What three components does <code>{"rustup"}</code> set up together?</summary>
 
 The Rust compiler (`rustc`), the build/package tool (`cargo`), and the `rustup` toolchain manager itself.
 
@@ -113,7 +113,7 @@ rust_first/
 #### Check Yourself
 
 <details>
-<summary>1. Why pass <code>--vcs none</code> to <code>cargo new</code> inside <code>build/scratch/</code>?</summary>
+<summary>1. Why pass <code>{"--vcs none"}</code> to <code>{"cargo new"}</code> inside <code>{"build/scratch/"}</code>?</summary>
 
 By default, `cargo new` initializes a `.git` repository; `--vcs none` skips nested Git setup inside Mental Gym's gitignored `build/` directory.
 
@@ -208,7 +208,7 @@ test result: ok. 2 passed; 0 failed
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>tests</code> need <code>use super::normalize_scores;</code> inside <code>mod tests</code>?</summary>
+<summary>1. Why does <code>{"tests"}</code> need <code>{"use super::normalize_scores;"}</code> inside <code>{"mod tests"}</code>?</summary>
 
 `mod tests` is a child module inside `src/main.rs`, so `use super::normalize_scores` brings the parent module's private `normalize_scores` function into scope for testing.
 
@@ -251,7 +251,7 @@ cargo fmt     # format Rust source
 #### Check Yourself
 
 <details>
-<summary>1. Why use <code>cargo check</code> instead of <code>cargo run</code> while iterating on compiler errors?</summary>
+<summary>1. Why use <code>{"cargo check"}</code> instead of <code>{"cargo run"}</code> while iterating on compiler errors?</summary>
 
 `cargo check` runs full type-checking and borrow-checking without spending time linking or emitting the final executable binary, giving faster feedback.
 

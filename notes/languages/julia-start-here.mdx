@@ -66,7 +66,7 @@ julia --version
 #### Check Yourself
 
 <details>
-<summary>1. Why does Julia recommend <code>juliaup</code> over manual archive installs?</summary>
+<summary>1. Why does Julia recommend <code>{"juliaup"}</code> over manual archive installs?</summary>
 
 `juliaup` puts `julia` on your `PATH` cleanly and manages version upgrades and release channels automatically.
 
@@ -105,7 +105,7 @@ julia --project=. -e 'using Pkg; Pkg.instantiate()'
 #### Check Yourself
 
 <details>
-<summary>1. What does <code>println(Base.active_project())</code> verify when passed <code>--project=.</code>?</summary>
+<summary>1. What does <code>{"println(Base.active_project())"}</code> verify when passed <code>{"--project=."}</code>?</summary>
 
 It confirms Julia loaded the repository's `Project.toml` (`.../mental-gym/Project.toml`) rather than falling back to the global default Julia environment.
 
@@ -180,7 +180,7 @@ julia --project=. build/scratch/julia_first.jl
 #### Check Yourself
 
 <details>
-<summary>1. What does <code>abspath(PROGRAM_FILE) == @__FILE__</code> prevent when a test file calls <code>include("julia_first.jl")</code>?</summary>
+<summary>1. What does <code>{"abspath(PROGRAM_FILE) == @__FILE__"}</code> prevent when a test file calls <code>{"include(\"julia_first.jl\")"}</code>?</summary>
 
 It prevents `main()` from executing and printing `[0.5, 0.75, 1.0]` as a side effect during test loading, while still running `main()` when invoked directly via `julia`.
 
@@ -225,7 +225,7 @@ julia --project=. build/scratch/test_julia_first.jl
 #### Check Yourself
 
 <details>
-<summary>1. Why does the test pass <code>Int[]</code> instead of <code>[]</code> to <code>normalize_scores</code>?</summary>
+<summary>1. Why does the test pass <code>{"Int[]"}</code> instead of <code>{"[]"}</code> to <code>{"normalize_scores"}</code>?</summary>
 
 `[]` creates `Vector{Any}`, whereas `normalize_scores` requires `AbstractVector{<:Real}`. `Int[]` creates an empty typed `Vector{Int}` so the call reaches `isempty(scores)` and throws `ArgumentError` (rather than failing dispatch with `MethodError`).
 

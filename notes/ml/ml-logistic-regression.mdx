@@ -95,7 +95,7 @@ y_hat = self._sigmoid(z)
 #### Check Yourself
 
 <details>
-<summary>1. What shape does <code>X @ self.weights + self.bias</code> have for 100 examples and 8 features?</summary>
+<summary>1. What shape does <code>{"X @ self.weights + self.bias"}</code> have for 100 examples and 8 features?</summary>
 
 `(100,)` — `(100, 8) @ (8,)` produces a 1D vector of 100 scores, and scalar `self.bias` broadcasts across all 100 entries.
 
@@ -155,7 +155,7 @@ self.bias -= self.learning_rate * db
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>dw = (1 / n) * X.T @ (y_hat - y)</code> match the shape of <code>weights</code>?</summary>
+<summary>1. Why does <code>{"dw = (1 / n) * X.T @ (y_hat - y)"}</code> match the shape of <code>{"weights"}</code>?</summary>
 
 `X.T` has shape `(d, n)` and `(y_hat - y)` has shape `(n,)`, so `(d, n) @ (n,)` returns `(d,)` — one gradient entry per feature weight.
 
@@ -219,7 +219,7 @@ return 1 / (1 + np.exp(-z))
 #### Check Yourself
 
 <details>
-<summary>1. Why can <code>np.exp(-z)</code> overflow for negative <code>z</code>?</summary>
+<summary>1. Why can <code>{"np.exp(-z)"}</code> overflow for negative <code>{"z"}</code>?</summary>
 
 If `z = -1000`, `-z = +1000` and $e^{1000}$ exceeds 64-bit IEEE-754 float range ($\approx 1.8 \times 10^{308}$), producing `inf` and `NaN` gradients. Clipping `z` to `[-250, 250]` keeps $e^{-z}$ finite.
 

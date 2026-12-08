@@ -322,7 +322,7 @@ fn f(n: u32) {
 #### Check Yourself
 
 <details>
-<summary>1. Why does TypeScript's <code>arr.sort()</code> without a comparator cause subtle bugs on numbers?</summary>
+<summary>1. Why does TypeScript's <code>{"arr.sort()"}</code> without a comparator cause subtle bugs on numbers?</summary>
 
 Without `(a, b) => a - b`, `Array.prototype.sort` converts elements to strings and sorts lexicographically (`[10, 2]` stays `[10, 2]`).
 
@@ -367,7 +367,7 @@ Without `(a, b) => a - b`, `Array.prototype.sort` converts elements to strings a
 #### Check Yourself
 
 <details>
-<summary>1. Constraints say <code>n &lt;= 10^5</code>. Why does an $O(n^2)$ nested loop time out?</summary>
+<summary>1. Constraints say <code>{"n <= 10^5"}</code>. Why does an $O(n^2)$ nested loop time out?</summary>
 
 $(10^5)^2 = 10^{10}$ operations — roughly 1,000$\times$ larger than a typical $\approx 10^7$ ops/sec budget, whereas $O(n \log n) \approx 1.7 \times 10^6$ finishes comfortably.
 
@@ -421,7 +421,7 @@ For exact standard-library operation tables (`list.pop(0)`, `deque`, `Vec`, `Has
 #### Check Yourself
 
 <details>
-<summary>1. Why is <code>Binary heap</code> search $O(n)$ even though insert and pop-min are $O(\log n)$?</summary>
+<summary>1. Why is <code>{"Binary heap"}</code> search $O(n)$ even though insert and pop-min are $O(\log n)$?</summary>
 
 A binary heap only enforces parent $\le$ children (heap property), not full sorted order across siblings, so finding an arbitrary key requires scanning the array.
 
@@ -684,7 +684,7 @@ $O(n^2)$ time and $O(n^2)$ space. The inner loop runs $n + (n-1) + \cdots + 1 = 
 </details>
 
 <details>
-<summary>2. Why is <code>list.pop(0)</code> $O(n)$ while <code>list.pop()</code> is $O(1)$?</summary>
+<summary>2. Why is <code>{"list.pop(0)"}</code> $O(n)$ while <code>{"list.pop()"}</code> is $O(1)$?</summary>
 
 A dynamic array stores items contiguously. Removing from the end only decrements the length ($O(1)$). Removing from index 0 requires shifting all $n - 1$ remaining elements left by one slot ($O(n)$). Use a deque if you need $O(1)$ removal from both ends.
 

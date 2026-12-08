@@ -494,7 +494,7 @@ fn inorder(root: Option<&TreeNode>) -> Vec<i32> {
 #### Check Yourself
 
 <details>
-<summary>1. In iterative preorder, why must <code>node.right</code> be pushed before <code>node.left</code>?</summary>
+<summary>1. In iterative preorder, why must <code>{"node.right"}</code> be pushed before <code>{"node.left"}</code>?</summary>
 
 A stack is LIFO. Pushing `right` first puts `left` on top so the left subtree is popped and visited before the right subtree, matching recursive preorder.
 
@@ -598,7 +598,7 @@ The visited-flag pattern works for **any** recursive function — it directly si
 #### Check Yourself
 
 <details>
-<summary>1. In postorder, why is <code>(node, True)</code> pushed <em>before</em> right and left children?</summary>
+<summary>1. In postorder, why is <code>{"(node, True)"}</code> pushed <em>before</em> right and left children?</summary>
 
 Stacks reverse order: pushing `(node, True)` first leaves it deepest among the three, so `left` runs first, then `right`, and `(node, True)` pops last after both subtrees finish.
 

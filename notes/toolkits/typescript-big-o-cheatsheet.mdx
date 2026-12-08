@@ -114,7 +114,7 @@ The costs below are what every mainstream engine delivers for ordinary arrays an
 #### Check Yourself
 
 <details>
-<summary>1. A BFS visits $10^5$ nodes and uses <code>queue.shift()</code>. It passes locally under Bun but times out on LeetCode. Why?</summary>
+<summary>1. A BFS visits $10^5$ nodes and uses <code>{"queue.shift()"}</code>. It passes locally under Bun but times out on LeetCode. Why?</summary>
 
 Bun's engine optimizes `shift()` to near $O(1)$, but Node's V8 copies the remaining array on each call, so the BFS becomes $O(n^2)$ there. Use `const node = queue[head++]`.
 
@@ -152,7 +152,7 @@ Strings are immutable, so every operation that "changes" one returns a new strin
 #### Check Yourself
 
 <details>
-<summary>1. You group $10^5$ words into anagrams, and each word has at most 100 letters. What does it cost to build every key with <code>[...word].sort().join("")</code>?</summary>
+<summary>1. You group $10^5$ words into anagrams, and each word has at most 100 letters. What does it cost to build every key with <code>{"[...word].sort().join(\"\")"}</code>?</summary>
 
 $O(n \cdot L \log L)$, with $n = 10^5$ strings and $L \le 100$. Each key sorts its own letters. A 26-slot count per string, joined into a key, brings that down to $O(n \cdot L)$.
 
@@ -271,7 +271,7 @@ function unique(nums: number[]): number[] {
 ```
 
 <details>
-<summary>1. Show answer — cost of <code>unique</code> above</summary>
+<summary>1. Show answer — cost of <code>{"unique"}</code> above</summary>
 
 $O(n^2)$ in the worst case. `out.includes(x)` scans up to `n` items on each of `n` iterations. Keep a `Set` alongside `out` (`if (!seen.has(x)) { seen.add(x); out.push(x); }`) to bring it to $O(n)$ expected.
 
@@ -287,7 +287,7 @@ function sumAll(nums: number[]): number {
 ```
 
 <details>
-<summary>2. Show answer — cost and fix for <code>sumAll</code> above</summary>
+<summary>2. Show answer — cost and fix for <code>{"sumAll"}</code> above</summary>
 
 $O(n^2)$ time and $O(n^2)$ total allocation. Each call copies the rest of the array with `slice(1)`, and there are `n` calls. It also recurses `n` deep, which can overflow the stack for large `n`. Pass an index instead (`sumFrom(nums, i + 1)`), or just use a loop.
 

@@ -129,14 +129,14 @@ console.log(report);
 #### Check Yourself
 
 <details>
-<summary>1. In <code>parseScores</code>, why doesn't the final <code>return [...input]</code> branch need an <code>Array.isArray(input)</code> check?</summary>
+<summary>1. In <code>{"parseScores"}</code>, why doesn't the final <code>{"return [...input]"}</code> branch need an <code>{"Array.isArray(input)"}</code> check?</summary>
 
 `ScoreInput` is `string | readonly number[] | null`. After `if (input === null)` and `if (typeof input === "string")` both return early, TypeScript narrows the remaining control flow to `readonly number[]`.
 
 </details>
 
 <details>
-<summary>2. What type does <code>labels.get(99)</code> return under strict TypeScript?</summary>
+<summary>2. What type does <code>{"labels.get(99)"}</code> return under strict TypeScript?</summary>
 
 `string | undefined` — `Map.get` returns `undefined` when a key is missing, forcing callers to check or use optional chaining (`?.`).
 
@@ -201,7 +201,7 @@ assert(left === 2 && right === 2, "pointers meet in the middle");
 #### Check Yourself
 
 <details>
-<summary>1. What is the critical difference between typing an unknown payload as <code>any</code> vs. <code>unknown</code>?</summary>
+<summary>1. What is the critical difference between typing an unknown payload as <code>{"any"}</code> vs. <code>{"unknown"}</code>?</summary>
 
 `any` lets you access any property or call any method with zero compiler errors (risking runtime crashes), whereas `unknown` blocks operations until you narrow the type with `typeof`, `instanceof`, or field checks.
 
@@ -239,7 +239,7 @@ assert(displayName(null) === "Anonymous", "null should use the fallback");
 #### Check Yourself
 
 <details>
-<summary>1. Why can <code>count || 10</code> introduce a bug when <code>count ?? 10</code> works properly?</summary>
+<summary>1. Why can <code>{"count || 10"}</code> introduce a bug when <code>{"count ?? 10"}</code> works properly?</summary>
 
 If `count` is validly `0`, `0 || 10` treats `0` as falsy and returns `10`, whereas `0 ?? 10` only falls back on `null` or `undefined` and preserves `0`.
 
@@ -294,14 +294,14 @@ assert(player !== independent, "different references");
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>map.get(&#123; row: 1, col: 2 &#125;)</code> miss an entry inserted with another <code>&#123; row: 1, col: 2 &#125;</code> object?</summary>
+<summary>1. Why does <code>{"map.get({ row: 1, col: 2 })"}</code> miss an entry inserted with another <code>{"{ row: 1, col: 2 }"}</code> object?</summary>
 
 `Map` and `Set` compare objects by SameValueZero reference equality (`===`), not structural contents—each `{ row: 1, col: 2 }` literal creates a distinct object reference.
 
 </details>
 
 <details>
-<summary>2. What does <code>const shallow = &#123; ...player &#125;</code> fail to clone?</summary>
+<summary>2. What does <code>{"const shallow = { ...player }"}</code> fail to clone?</summary>
 
 Nested mutable references inside `player` (like `player.scores`), so `shallow.scores.push(12)` still mutates `player.scores`.
 
@@ -353,7 +353,7 @@ assert(original.join(",") === "10,2,1", "copy preserved the input");
 #### Check Yourself
 
 <details>
-<summary>1. What does <code>[10, 2, 1].sort()</code> produce without a comparator, and why?</summary>
+<summary>1. What does <code>{"[10, 2, 1].sort()"}</code> produce without a comparator, and why?</summary>
 
 `[1, 10, 2]` — default `Array.prototype.sort` converts elements to UTF-16 strings (`"1"`, `"10"`, `"2"`) and sorts lexicographically, while mutating the array in place.
 
@@ -394,7 +394,7 @@ assert(limit + 1 === limit + 2, "distinct integers can collapse");
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>Number.MAX_SAFE_INTEGER + 1 === Number.MAX_SAFE_INTEGER + 2</code> evaluate to <code>true</code>?</summary>
+<summary>1. Why does <code>{"Number.MAX_SAFE_INTEGER + 1 === Number.MAX_SAFE_INTEGER + 2"}</code> evaluate to <code>{"true"}</code>?</summary>
 
 Above $2^{53} - 1$, IEEE-754 64-bit floats lack single-unit precision in the mantissa, so consecutive integers round to the exact same representable float.
 
@@ -438,7 +438,7 @@ assert(head.next?.val === 20, "linked node holds next reference");
 #### Check Yourself
 
 <details>
-<summary>1. Can an <code>interface</code> express a union type like <code>string | number</code> directly?</summary>
+<summary>1. Can an <code>{"interface"}</code> express a union type like <code>{"string | number"}</code> directly?</summary>
 
 No—unions, primitives, and tuples require `type`; use `interface` for extensible object shapes or contracts.
 
@@ -509,14 +509,14 @@ console.log("module check passed");
 #### Check Yourself
 
 <details>
-<summary>1. Why does strict TypeScript reject <code>error.message</code> directly inside <code>catch (error)</code>?</summary>
+<summary>1. Why does strict TypeScript reject <code>{"error.message"}</code> directly inside <code>{"catch (error)"}</code>?</summary>
 
 Under strict checking (`useUnknownInCatchVariables`), JavaScript allows throwing any value (strings, numbers, objects), so `error` is typed as `unknown` until narrowed with `error instanceof Error`.
 
 </details>
 
 <details>
-<summary>2. When should you write <code>import type &#123; Foo &#125;</code> instead of <code>import &#123; Foo &#125;</code>?</summary>
+<summary>2. When should you write <code>{"import type { Foo }"}</code> instead of <code>{"import { Foo }"}</code>?</summary>
 
 Whenever `Foo` is only used in type annotations (`verbatimModuleSyntax`), so transpilers strip the import cleanly without emitting a broken runtime import.
 
@@ -584,7 +584,7 @@ Save both files in `build/scratch/`, then run `bun test build/scratch/practice.t
 | Topic | Safe / Idiomatic Habit | Common Trap |
 |---|---|---|
 | Dynamic unknown values | `unknown` + narrowing (`typeof`, `instanceof`) | Using `any` (disables type checking) |
-| Missing values | Narrow `null` / `undefined`; use `??` for nullish fallback | Using `||` when `0` or `""` are valid values |
+| Missing values | Narrow `null` / `undefined`; use `??` for nullish fallback | Using `\|\|` when `0` or `""` are valid values |
 | Equality & `Map` keys | Primitive keys like `` `${row},${col}` `` | Separate `{ row, col }` object literals never match in `Map` |
 | Sorting numbers | `[...arr].sort((a, b) => a - b)` | `arr.sort()` mutates in place & sorts as strings (`10` before `2`) |
 | Large exact integers | `bigint` (all operands `bigint`) | Exceeding `Number.MAX_SAFE_INTEGER` (`2^53 - 1`) |

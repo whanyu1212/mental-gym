@@ -94,7 +94,7 @@ With one bracket type `()`, every opener is interchangeable so only the depth co
 </details>
 
 <details>
-<summary>2. What does <code>stack</code> contain after reading <code>"(&#123;["</code>? After <code>"(&#123;[]"</code>?</summary>
+<summary>2. What does <code>{"stack"}</code> contain after reading <code>{"\"({[\""}</code>? After <code>{"\"({[]\""}</code>?</summary>
 
 After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `['(', '{']`.
 
@@ -218,14 +218,14 @@ class MinStack:
 #### Check Yourself
 
 <details>
-<summary>1. Push <code>2, 1, 1</code>, then pop once. Why must the minimum still be <code>1</code>?</summary>
+<summary>1. Push <code>{"2, 1, 1"}</code>, then pop once. Why must the minimum still be <code>{"1"}</code>?</summary>
 
 `min_stack` records `[2, 1, 1]`. Popping the top removes one `1` from both stacks, leaving `min_stack[-1] == 1` — which is why duplicate minimums must still be pushed (or counted).
 
 </details>
 
 <details>
-<summary>2. Why would a single scalar <code>current_min</code> variable fail after a <code>pop()</code>?</summary>
+<summary>2. Why would a single scalar <code>{"current_min"}</code> variable fail after a <code>{"pop()"}</code>?</summary>
 
 Once the minimum element itself is popped, a single variable forgets what the second-smallest remaining value was, forcing an $O(n)$ rescan.
 
@@ -289,7 +289,7 @@ def next_greater(nums: list[int]) -> list[int]:
 #### Check Yourself
 
 <details>
-<summary>1. For <code>[2, 1, 2, 4, 3]</code>, what indices sit on the stack after each step?</summary>
+<summary>1. For <code>{"[2, 1, 2, 4, 3]"}</code>, what indices sit on the stack after each step?</summary>
 
 - `i=0 (2)`: `[0]`
 - `i=1 (1)`: `[0, 1]`
@@ -364,7 +364,7 @@ def max_sliding_window(nums: list[int], k: int) -> list[int]:
 #### Check Yourself
 
 <details>
-<summary>1. Why does the back-popping guard use <code>&lt;=</code> instead of <code>&lt;</code>?</summary>
+<summary>1. Why does the back-popping guard use <code>{"<="}</code> instead of <code>{"<"}</code>?</summary>
 
 If an older element and the newer `value` are equal, the newer index survives longer in future windows, so the older duplicate can never beat it and can be safely popped immediately.
 
@@ -427,14 +427,14 @@ def generate_parenthesis(n: int) -> list[str]:
 #### Check Yourself
 
 <details>
-<summary>1. Why is <code>closed &lt; opened</code> the only guard needed before adding <code>)</code>?</summary>
+<summary>1. Why is <code>{"closed < opened"}</code> the only guard needed before adding <code>{")"}</code>?</summary>
 
 Every `)` needs an unmatched `(` already earlier in `path`. Keeping `closed <= opened` guarantees `path` can always be completed into a valid string.
 
 </details>
 
 <details>
-<summary>2. How many strings are generated for <code>n = 3</code> and <code>n = 4</code>?</summary>
+<summary>2. How many strings are generated for <code>{"n = 3"}</code> and <code>{"n = 4"}</code>?</summary>
 
 The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4 = 14$.
 

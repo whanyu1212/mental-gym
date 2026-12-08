@@ -185,7 +185,7 @@ This is the TypeScript version of `[[]] * n`.
 #### Check Yourself
 
 <details>
-<summary>1. What does <code>[3, 20, 100].sort()</code> return, and how do you fix it?</summary>
+<summary>1. What does <code>{"[3, 20, 100].sort()"}</code> return, and how do you fix it?</summary>
 
 `[100, 20, 3]`, because the default sort compares numbers as strings. Pass `(a, b) => a - b`.
 
@@ -246,7 +246,7 @@ A `Set`, with `seen.has(x)`. The `in` operator checks object keys, not set membe
 </details>
 
 <details>
-<summary>2. A grid BFS stores visited cells as <code>visited.add([r, c])</code> and checks with <code>visited.has([r, c])</code>. What goes wrong?</summary>
+<summary>2. A grid BFS stores visited cells as <code>{"visited.add([r, c])"}</code> and checks with <code>{"visited.has([r, c])"}</code>. What goes wrong?</summary>
 
 `has` never finds anything. Each `[r, c]` is a new array, and arrays compare by identity. Encode the cell as a string (`` `${r},${c}` ``) or a number (`r * cols + c`).
 
@@ -316,7 +316,7 @@ Bitwise operators on `number` are limited to 32-bit work: value operands are coe
 #### Check Yourself
 
 <details>
-<summary>1. Translate Python's <code>-7 // 2</code> into TypeScript.</summary>
+<summary>1. Translate Python's <code>{"-7 // 2"}</code> into TypeScript.</summary>
 
 `Math.floor(-7 / 2)`, which is `-4`. `Math.trunc` would give `-3`.
 

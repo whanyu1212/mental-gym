@@ -152,21 +152,21 @@ The comparator returns a **number**: negative means `a` comes first, positive me
 ### Check yourself: Arrays
 
 <details>
-<summary>1. What does <code>[10, 9, 1].sort()</code> return?</summary>
+<summary>1. What does <code>{"[10, 9, 1].sort()"}</code> return?</summary>
 
 `[1, 10, 9]`. Without a comparator the items are compared as strings, and `"10" < "9"`. Pass `(a, b) => a - b`.
 
 </details>
 
 <details>
-<summary>2. What is <code>x</code> after <code>const x = [1, 2, 3].push(4);</code>?</summary>
+<summary>2. What is <code>{"x"}</code> after <code>{"const x = [1, 2, 3].push(4);"}</code>?</summary>
 
 `4`. `push` returns the new length, not the array.
 
 </details>
 
 <details>
-<summary>3. Spot the bug: <code>const buckets: number[][] = Array(3).fill([]); buckets[0].push(7);</code></summary>
+<summary>3. Spot the bug: <code>{"const buckets: number[][] = Array(3).fill([]); buckets[0].push(7);"}</code></summary>
 
 `fill([])` puts the **same** empty array in all three slots, so after the push every bucket shows `[7]`. Use `Array.from({ length: 3 }, () => [])`.
 
@@ -249,21 +249,21 @@ parts.join("-"); // "A-B-C"
 ### Check yourself: Strings
 
 <details>
-<summary>1. What does <code>"banana".replace("a", "o")</code> return?</summary>
+<summary>1. What does <code>{"\"banana\".replace(\"a\", \"o\")"}</code> return?</summary>
 
 `"bonana"`. `replace` with a string pattern changes only the first match. Use `replaceAll` for all of them.
 
 </details>
 
 <details>
-<summary>2. Write one expression that turns <code>"hello"</code> into <code>"olleh"</code>.</summary>
+<summary>2. Write one expression that turns <code>{"\"hello\""}</code> into <code>{"\"olleh\""}</code>.</summary>
 
 `[..."hello"].reverse().join("")`. Strings have no `reverse`, so go through an array.
 
 </details>
 
 <details>
-<summary>3. What is <code>"abc"[5]</code>, and what would Python do instead?</summary>
+<summary>3. What is <code>{"\"abc\"[5]"}</code>, and what would Python do instead?</summary>
 
 `undefined`. Python raises `IndexError`. TypeScript's type for `s[i]` is `string`, so the compiler won't warn you either.
 
@@ -347,21 +347,21 @@ Use `Map` rather than a plain object `{}` for counting. Object keys are always s
 ### Check yourself: Map and Set
 
 <details>
-<summary>1. What is <code>new Set([[1, 2], [1, 2]]).size</code>?</summary>
+<summary>1. What is <code>{"new Set([[1, 2], [1, 2]]).size"}</code>?</summary>
 
 `2`. The two arrays are separate objects, so the set treats them as different values.
 
 </details>
 
 <details>
-<summary>2. Write one line that increments <code>count</code> for key <code>ch</code>, starting from 0.</summary>
+<summary>2. Write one line that increments <code>{"count"}</code> for key <code>{"ch"}</code>, starting from 0.</summary>
 
 `count.set(ch, (count.get(ch) ?? 0) + 1);`
 
 </details>
 
 <details>
-<summary>3. <code>count.get("x")</code> returned <code>undefined</code>. Does that prove <code>"x"</code> is missing?</summary>
+<summary>3. <code>{"count.get(\"x\")"}</code> returned <code>{"undefined"}</code>. Does that prove <code>{"\"x\""}</code> is missing?</summary>
 
 No. The key could exist with the value `undefined` stored in it. `count.has("x")` answers the question directly. For counters this almost never matters, but it does for maps that store optional values.
 
@@ -466,21 +466,21 @@ function popcount(n: number): number {
 ### Check yourself: Numbers
 
 <details>
-<summary>1. What is <code>-7 % 3</code> in TypeScript?</summary>
+<summary>1. What is <code>{"-7 % 3"}</code> in TypeScript?</summary>
 
 `-1`. TypeScript's `%` keeps the sign of the left operand, while Python's keeps the sign of the right. Use `((a % m) + m) % m` for Python behavior.
 
 </details>
 
 <details>
-<summary>2. <code>2 ** 53 + 1 === 2 ** 53</code>. True or false?</summary>
+<summary>2. <code>{"2 ** 53 + 1 === 2 ** 53"}</code>. True or false?</summary>
 
 True. Past `2^53` the gaps between floats are wider than 1, so `2^53 + 1` rounds back down to `2^53`. Switch to `bigint`.
 
 </details>
 
 <details>
-<summary>3. What does <code>Math.max(...[])</code> return, and why does it matter in a "max of subarray" solution?</summary>
+<summary>3. What does <code>{"Math.max(...[])"}</code> return, and why does it matter in a "max of subarray" solution?</summary>
 
 `-Infinity`. Spreading an empty array silently produces `-Infinity` instead of an error, so a missing empty-input check shows up as a strange answer rather than a crash.
 
@@ -546,21 +546,21 @@ const sumOf1to3 = prefix[4] - prefix[1];       // 1 + 4 + 1 = 6
 ### Check yourself: Iteration
 
 <details>
-<summary>1. What does <code>for (const i in ["a", "b"]) console.log(typeof i)</code> print?</summary>
+<summary>1. What does <code>{"for (const i in [\"a\", \"b\"]) console.log(typeof i)"}</code> print?</summary>
 
 `string` twice. `for...in` gives the keys `"0"` and `"1"` as strings. `for...of` gives the values.
 
 </details>
 
 <details>
-<summary>2. Why does <code>reduce((acc, x) =&gt; acc + x)</code> without the <code>0</code> crash on <code>[]</code>?</summary>
+<summary>2. Why does <code>{"reduce((acc, x) => acc + x)"}</code> without the <code>{"0"}</code> crash on <code>{"[]"}</code>?</summary>
 
 With no initial value, `reduce` uses the first element as the starting accumulator. An empty array has no first element, so it throws a `TypeError` ("reduce of empty array with no initial value").
 
 </details>
 
 <details>
-<summary>3. Write <code>range(2, 10, 3)</code> as an array expression.</summary>
+<summary>3. Write <code>{"range(2, 10, 3)"}</code> as an array expression.</summary>
 
 `Array.from({ length: 3 }, (_, i) => 2 + 3 * i)` gives `[2, 5, 8]`.
 
@@ -728,7 +728,7 @@ When the state is small integers, a 2D array (`Array.from({ length: rows }, () =
 ### Check yourself: Substitutes
 
 <details>
-<summary>1. Which comparison do you change to turn <code>lowerBound</code> into <code>bisect_right</code>?</summary>
+<summary>1. Which comparison do you change to turn <code>{"lowerBound"}</code> into <code>{"bisect_right"}</code>?</summary>
 
 `sorted[mid] < target` becomes `sorted[mid] <= target`, so equal values are skipped and you land after them.
 
@@ -742,7 +742,7 @@ A **max**-heap (`new MinHeap((a, b) => a > b)`) capped at 3 items. When it holds
 </details>
 
 <details>
-<summary>3. Why does the BFS queue use <code>head++</code> instead of <code>queue.shift()</code>?</summary>
+<summary>3. Why does the BFS queue use <code>{"head++"}</code> instead of <code>{"queue.shift()"}</code>?</summary>
 
 `shift()` moves every remaining element down one slot, which is $O(n)$ per dequeue and $O(n^2)$ for the whole BFS. Moving an index is $O(1)$.
 

@@ -94,21 +94,21 @@ Integer types matter. `i32` is the LeetCode default, `i64` holds sums and produc
 #### Check Yourself
 
 <details>
-<summary>1. Translate <code>count[x] = count.get(x, 0) + 1</code> into Rust.</summary>
+<summary>1. Translate <code>{"count[x] = count.get(x, 0) + 1"}</code> into Rust.</summary>
 
 `*count.entry(x).or_insert(0) += 1;`
 
 </details>
 
 <details>
-<summary>2. What do <code>-7 / 2</code> and <code>-7 % 3</code> evaluate to in Rust? What do they give in Python?</summary>
+<summary>2. What do <code>{"-7 / 2"}</code> and <code>{"-7 % 3"}</code> evaluate to in Rust? What do they give in Python?</summary>
 
 Rust gives `-3` and `-1`: division rounds toward zero and `%` takes the sign of the left operand. Python gives `-4` and `2`. Use `(-7i32).div_euclid(2)` and `(-7i32).rem_euclid(3)` to get Python's answers.
 
 </details>
 
 <details>
-<summary>3. <code>nums</code> is a <code>Vec&lt;i32&gt;</code> and <code>i</code> is an <code>i32</code>. Why doesn't <code>nums[i]</code> compile?</summary>
+<summary>3. <code>{"nums"}</code> is a <code>{"Vec<i32>"}</code> and <code>{"i"}</code> is an <code>{"i32"}</code>. Why doesn't <code>{"nums[i]"}</code> compile?</summary>
 
 Rust only indexes with `usize`. Write `nums[i as usize]`, or keep `i` as a `usize` from the start.
 
@@ -181,14 +181,14 @@ for b in "banana".bytes() {
 #### Check Yourself
 
 <details>
-<summary>1. Write the one line that counts <code>x</code> in a <code>HashMap&lt;i32, i32&gt;</code> named <code>freq</code>.</summary>
+<summary>1. Write the one line that counts <code>{"x"}</code> in a <code>{"HashMap<i32, i32>"}</code> named <code>{"freq"}</code>.</summary>
 
 `*freq.entry(x).or_insert(0) += 1;`
 
 </details>
 
 <details>
-<summary>2. What does <code>HashSet::insert</code> return the second time you insert the same value?</summary>
+<summary>2. What does <code>{"HashSet::insert"}</code> return the second time you insert the same value?</summary>
 
 `false`. That return value is the duplicate check.
 
@@ -359,14 +359,14 @@ println!("{:?} {:?}", h.pop(), h.peek());
 ```
 
 <details>
-<summary>1. Show answer — predict the <code>BinaryHeap</code> output above</summary>
+<summary>1. Show answer — predict the <code>{"BinaryHeap"}</code> output above</summary>
 
 `Some(9) Some(7)`. It's a max-heap, so `pop` removes `9` and `peek` shows the new largest, `7`.
 
 </details>
 
 <details>
-<summary>2. You need the 3 smallest values out of a stream. Is that a <code>BinaryHeap&lt;i32&gt;</code> or a <code>BinaryHeap&lt;Reverse&lt;i32&gt;&gt;</code> capped at 3?</summary>
+<summary>2. You need the 3 smallest values out of a stream. Is that a <code>{"BinaryHeap<i32>"}</code> or a <code>{"BinaryHeap<Reverse<i32>>"}</code> capped at 3?</summary>
 
 A plain `BinaryHeap<i32>` (max-heap) capped at 3. The top is the largest of your 3 keepers, which is the one to evict when a smaller value arrives. This mirrors the k-largest case, where you keep a min-heap.
 
@@ -421,7 +421,7 @@ assert_eq!(order, vec![1, 2, 0]);
 #### Check Yourself
 
 <details>
-<summary>1. <code>nums</code> is sorted. Write one line that finds the first index whose value is at least <code>t</code>.</summary>
+<summary>1. <code>{"nums"}</code> is sorted. Write one line that finds the first index whose value is at least <code>{"t"}</code>.</summary>
 
 `let i = nums.partition_point(|&x| x < t);`
 
@@ -578,21 +578,21 @@ for r in 0..rows {
 ```
 
 <details>
-<summary>1. Show answer — spot the <code>usize</code> bug above</summary>
+<summary>1. Show answer — spot the <code>{"usize"}</code> bug above</summary>
 
 When `r` is `0`, `r - 1` underflows a `usize`. Debug builds panic with "attempt to subtract with overflow". Release builds wrap to a huge index, which then panics on the bounds check. Start the loop at `1`, or use `r.checked_sub(1)`.
 
 </details>
 
 <details>
-<summary>2. You wrote <code>let dfs = |i: usize| -&gt; i32 &#123; dfs(i + 1) &#125;;</code> and it won't compile. What's the usual fix?</summary>
+<summary>2. You wrote <code>{"let dfs = |i: usize| -> i32 { dfs(i + 1) };"}</code> and it won't compile. What's the usual fix?</summary>
 
 Make it a named `fn` and pass any shared state in as `&mut` parameters. Closures can't refer to themselves.
 
 </details>
 
 <details>
-<summary>3. Does <code>vec![vec![0; 3]; 2]</code> share one inner vector the way Python's <code>[[0] * 3] * 2</code> does?</summary>
+<summary>3. Does <code>{"vec![vec![0; 3]; 2]"}</code> share one inner vector the way Python's <code>{"[[0] * 3] * 2"}</code> does?</summary>
 
 No. `vec![elem; n]` clones `elem` for each row, so the rows are independent.
 

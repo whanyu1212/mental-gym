@@ -100,14 +100,14 @@ sum(0, 2) = sum([1, 2, 3]) = prefix[3] - prefix[0] =  6 - 0 = 6
 #### Check Yourself
 
 <details>
-<summary>1. Why use a padded array of length <code>N + 1</code> instead of length <code>N</code>?</summary>
+<summary>1. Why use a padded array of length <code>{"N + 1"}</code> instead of length <code>{"N"}</code>?</summary>
 
 `prefix[0] = 0` represents the empty prefix before index `0`, so querying `[0, R]` uses `prefix[R + 1] - prefix[0]` with zero `if left == 0:` branching.
 
 </details>
 
 <details>
-<summary>2. Why does an inclusive range <code>[L, R]</code> subtract <code>prefix[L]</code> instead of <code>prefix[L - 1]</code>?</summary>
+<summary>2. Why does an inclusive range <code>{"[L, R]"}</code> subtract <code>{"prefix[L]"}</code> instead of <code>{"prefix[L - 1]"}</code>?</summary>
 
 Because `prefix[i]` stores the sum of `arr[0..i-1]` (excluding index `i`). Subtracting `prefix[L]` removes `arr[0..L-1]` and keeps `arr[L]` inside the range.
 
@@ -177,14 +177,14 @@ def subarray_sum(nums: list[int], k: int) -> int:
 #### Check Yourself
 
 <details>
-<summary>1. What breaks when <code>k == 0</code> if you insert <code>seen[prefix]</code> before checking <code>seen.get(prefix - k, 0)</code>?</summary>
+<summary>1. What breaks when <code>{"k == 0"}</code> if you insert <code>{"seen[prefix]"}</code> before checking <code>{"seen.get(prefix - k, 0)"}</code>?</summary>
 
 `prefix - 0 == prefix` would match the prefix you just inserted for the current index, adding `1` for an empty zero-length subarray on every step.
 
 </details>
 
 <details>
-<summary>2. Why does <code>seen = &#123;0: 1&#125;</code> start with count <code>1</code> instead of <code>&#123;0: -1&#125;</code>?</summary>
+<summary>2. Why does <code>{"seen = {0: 1}"}</code> start with count <code>{"1"}</code> instead of <code>{"{0: -1}"}</code>?</summary>
 
 When **counting** matching subarrays, `seen` maps `sum -> frequency`, and the empty prefix before index `0` occurred once (`1`). Use `{0: -1}` only when maximizing **span** (`i - first_seen[...]` — see Sprint 5).
 
@@ -260,14 +260,14 @@ result:       0    0    8    0    (handles zero cleanly in O(N) time, O(1) extra
 #### Check Yourself
 
 <details>
-<summary>1. Why does this run in $O(1)$ extra space even though <code>result</code> has length <code>n</code>?</summary>
+<summary>1. Why does this run in $O(1)$ extra space even though <code>{"result"}</code> has length <code>{"n"}</code>?</summary>
 
 `result` is the required return array (usually excluded from auxiliary space), and the suffix pass folds into `result` using a single scalar `suffix` variable instead of allocating a second `suffix[]` array.
 
 </details>
 
 <details>
-<summary>2. What happens in the trace when <code>nums</code> contains two zeros?</summary>
+<summary>2. What happens in the trace when <code>{"nums"}</code> contains two zeros?</summary>
 
 Every element has at least one `0` either to its left (`prefix = 0`) or to its right (`suffix = 0`), so every position in `result` multiplies to `0` automatically with no special-case code.
 
@@ -313,7 +313,7 @@ def xor_queries(arr: list[int], queries: list[list[int]]) -> list[int]:
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>P[R + 1] ^ P[L]</code> work for both subtracting and cancelling bits?</summary>
+<summary>1. Why does <code>{"P[R + 1] ^ P[L]"}</code> work for both subtracting and cancelling bits?</summary>
 
 XOR is its own inverse: for every element `v` in the prefix `0..L-1`, `v ^ v = 0`, and `0 ^ x = x`, leaving only the elements in `[L..R]`.
 
@@ -376,7 +376,7 @@ def check_subarray_sum(nums: list[int], k: int) -> bool:
 #### Check Yourself
 
 <details>
-<summary>1. Why seed <code>first_seen = &#123;0: -1&#125;</code> and refuse to overwrite existing keys?</summary>
+<summary>1. Why seed <code>{"first_seen = {0: -1}"}</code> and refuse to overwrite existing keys?</summary>
 
 Index `-1` represents the empty prefix before index `0`, so a matching prefix ending at index `i` has span `i - (-1) = i + 1`. Keeping the earliest index maximizes `i - first_seen[rem]`.
 
@@ -475,7 +475,7 @@ def query_2d(P: list[list[int]], r1: int, c1: int, r2: int, c2: int) -> int:
 #### Check Yourself
 
 <details>
-<summary>1. Why do we ADD <code>P[r1][c1]</code> back at the end of <code>query_2d</code>?</summary>
+<summary>1. Why do we ADD <code>{"P[r1][c1]"}</code> back at the end of <code>{"query_2d"}</code>?</summary>
 
 Subtracting `P[r1][c2 + 1]` (rows above `r1`) and `P[r2 + 1][c1]` (columns left of `c1`) both subtract the top-left corner `P[r1][c1]`. Adding `P[r1][c1]` once restores the double subtraction.
 

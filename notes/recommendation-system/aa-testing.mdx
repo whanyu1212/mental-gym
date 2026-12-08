@@ -287,7 +287,7 @@ SRM 是 A/A Testing 的重要组成部分，但也必须独立应用于正式 A/
 #### Check Yourself
 
 <details>
-<summary>1. 在 5% 显著性水平下，一次 A/A Test 同时观察 20 个独立指标，出现 1 个显著结果（<code>p &lt; 0.05</code>）意味着平台有 Bug 吗？</summary>
+<summary>1. 在 5% 显著性水平下，一次 A/A Test 同时观察 20 个独立指标，出现 1 个显著结果（<code>{"p < 0.05"}</code>）意味着平台有 Bug 吗？</summary>
 
 不一定。即使零假设完全成立，在 $\alpha = 0.05$ 下检验 20 个指标，期望假阳性数就是 $20 \times 0.05 = 1$ 个。需要结合 SRM、日志覆盖、时间趋势和多重检验再判断，而不是看到单个显著指标就断定平台故障。
 
@@ -405,7 +405,7 @@ Relative Difference = +12.0%
 ```
 
 <details>
-<summary>点击展开排查推演 / Walkthrough: Why could Ranking Model V1 show <code>+12.0%</code> CTR?</summary>
+<summary>点击展开排查推演 / Walkthrough: Why could Ranking Model V1 show <code>{"+12.0%"}</code> CTR?</summary>
 
 由于两组策略相同，应按以下优先级依次排查：
 

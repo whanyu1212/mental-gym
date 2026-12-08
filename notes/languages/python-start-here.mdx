@@ -62,7 +62,7 @@ Work through these **4 short sprints** from the repository root so your Python e
 #### Check Yourself
 
 <details>
-<summary>1. Why does this repository rely on <code>uv</code> instead of global <code>pip</code>?</summary>
+<summary>1. Why does this repository rely on <code>{"uv"}</code> instead of global <code>{"pip"}</code>?</summary>
 
 `uv` creates an isolated environment tied to `pyproject.toml` and `uv.lock` (and can install the right Python version if missing), keeping every developer and CI run on identical locked versions.
 
@@ -103,7 +103,7 @@ uv run pytest --version
 #### Check Yourself
 
 <details>
-<summary>1. Why is <code>uv run python</code> safer than bare <code>python</code> in this repo?</summary>
+<summary>1. Why is <code>{"uv run python"}</code> safer than bare <code>{"python"}</code> in this repo?</summary>
 
 Bare `python` resolves to whatever global or system interpreter happens to be on `PATH`. `uv run python` always executes inside the repository's synced environment without needing manual `source .venv/bin/activate`.
 
@@ -179,7 +179,7 @@ uv run python build/scratch/python_first.py
 #### Check Yourself
 
 <details>
-<summary>1. What happens during <code>pytest</code> import if you omit <code>if __name__ == "__main__":</code> and call <code>main()</code> at top level?</summary>
+<summary>1. What happens during <code>{"pytest"}</code> import if you omit <code>{"if __name__ == \"__main__\":"}</code> and call <code>{"main()"}</code> at top level?</summary>
 
 Importing `normalize_scores` from `python_first` would immediately execute `main()` and print to stdout as a side effect of importing the module.
 
@@ -226,14 +226,14 @@ uv run pytest build/scratch/test_python_first.py -q
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>with pytest.raises(ValueError, match="must not be empty"):</code> fail if the function returns <code>[]</code> instead of raising?</summary>
+<summary>1. Why does <code>{"with pytest.raises(ValueError, match=\"must not be empty\"):"}</code> fail if the function returns <code>{"[]"}</code> instead of raising?</summary>
 
 `pytest.raises` expects the wrapped block to raise the specified exception type matching the regex pattern; if the call returns normally, the context manager marks the test as failed.
 
 </details>
 
 <details>
-<summary>2. Why does <code>from python_first import normalize_scores</code> work inside <code>build/scratch/test_python_first.py</code>?</summary>
+<summary>2. Why does <code>{"from python_first import normalize_scores"}</code> work inside <code>{"build/scratch/test_python_first.py"}</code>?</summary>
 
 Pytest adds the test file's directory (`build/scratch/`) to `sys.path`, so keeping both `python_first.py` and `test_python_first.py` in `build/scratch/` lets the import resolve directly.
 

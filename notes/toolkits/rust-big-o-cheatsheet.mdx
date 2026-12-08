@@ -126,21 +126,21 @@ for x in 0..n {
 ```
 
 <details>
-<summary>1. Show answer — cost of <code>v.insert(0, x)</code> loop above</summary>
+<summary>1. Show answer — cost of <code>{"v.insert(0, x)"}</code> loop above</summary>
 
 $O(n^2)$. Each `insert(0, x)` shifts everything already in the vector.
 
 </details>
 
 <details>
-<summary>2. Rewrite it so the total cost is $O(n)$ and <code>v</code> ends in the same order.</summary>
+<summary>2. Rewrite it so the total cost is $O(n)$ and <code>{"v"}</code> ends in the same order.</summary>
 
 Push to the end, then reverse once: `for x in 0..n { v.push(x); } v.reverse();` That's $O(n)$ amortized for the pushes, plus $O(n)$ for the reverse.
 
 </details>
 
 <details>
-<summary>3. What does <code>for w in nums.windows(k) &#123; total = total.max(w.iter().sum::&lt;i32&gt;()); &#125;</code> cost? What would make it $O(n)$?</summary>
+<summary>3. What does <code>{"for w in nums.windows(k) { total = total.max(w.iter().sum::<i32>()); }"}</code> cost? What would make it $O(n)$?</summary>
 
 $O(nk)$, since each of the $n - k + 1$ windows is summed from scratch. Keep a running sum instead: add the element that enters the window and subtract the one that leaves. See [Sliding Window](../sliding_window/).
 
@@ -194,14 +194,14 @@ for i in 0..s.len() {
 ```
 
 <details>
-<summary>1. Show answer — cost and fix for <code>chars().nth(i)</code> loop above</summary>
+<summary>1. Show answer — cost and fix for <code>{"chars().nth(i)"}</code> loop above</summary>
 
 $O(n^2)$, because `nth(i)` walks from the start each time. Iterate once instead: `let count = s.chars().filter(|&c| c == 'a').count();` For ASCII you can also index `s.as_bytes()[i]` in $O(1)$.
 
 </details>
 
 <details>
-<summary>2. Which is linear overall: <code>acc.push_str(piece)</code> in a loop, or <code>acc = format!("&#123;acc&#125;&#123;piece&#125;")</code> in a loop?</summary>
+<summary>2. Which is linear overall: <code>{"acc.push_str(piece)"}</code> in a loop, or <code>{"acc = format!(\"{acc}{piece}\")"}</code> in a loop?</summary>
 
 `push_str` is linear overall because it appends in place (amortized). `format!` copies the whole accumulator every time, which makes the loop $O(n^2)$.
 
@@ -255,21 +255,21 @@ Three things the $O(1)$ hides:
 #### Check Yourself
 
 <details>
-<summary>1. You check <code>x</code> against a <code>Vec</code> of <code>n</code> values, <code>q</code> times. What does that cost, and what does it cost if you build a <code>HashSet</code> first?</summary>
+<summary>1. You check <code>{"x"}</code> against a <code>{"Vec"}</code> of <code>{"n"}</code> values, <code>{"q"}</code> times. What does that cost, and what does it cost if you build a <code>{"HashSet"}</code> first?</summary>
 
 $O(qn)$ with `contains` on the `Vec`. Building the set is $O(n)$, then each lookup is $O(1)$ expected, so $O(n + q)$ in total.
 
 </details>
 
 <details>
-<summary>2. You need "the largest key below <code>x</code>" after each of many inserts. Why is <code>BTreeSet</code> the right tool, and what does each query cost?</summary>
+<summary>2. You need "the largest key below <code>{"x"}</code>" after each of many inserts. Why is <code>{"BTreeSet"}</code> the right tool, and what does each query cost?</summary>
 
 A `HashSet` has no order, so finding the largest key below `x` means scanning everything, at $O(n)$ per query. `set.range(..x).next_back()` answers it in $O(\log n)$.
 
 </details>
 
 <details>
-<summary>3. What does looking up a 1,000-character <code>String</code> key in a <code>HashMap</code> cost?</summary>
+<summary>3. What does looking up a 1,000-character <code>{"String"}</code> key in a <code>{"HashMap"}</code> cost?</summary>
 
 About 1,000 steps to hash the key, plus up to that many to compare it with a match. "$O(1)$" means independent of the number of entries, not of the key's size.
 
@@ -330,21 +330,21 @@ A single `push` can still cost $O(n)$ when the buffer has to grow. The figures a
 #### Check Yourself
 
 <details>
-<summary>1. You have all <code>n</code> values up front and need the heap once. Should you <code>push</code> them one at a time or call <code>BinaryHeap::from(vec)</code>?</summary>
+<summary>1. You have all <code>{"n"}</code> values up front and need the heap once. Should you <code>{"push"}</code> them one at a time or call <code>{"BinaryHeap::from(vec)"}</code>?</summary>
 
 `BinaryHeap::from(vec)`, which is $O(n)$. Pushing one at a time is $O(n)$ expected on random data but $O(n \log n)$ in the worst case.
 
 </details>
 
 <details>
-<summary>2. What does the "keep a size-<code>k</code> heap" top-k loop cost over <code>n</code> values?</summary>
+<summary>2. What does the "keep a size-<code>{"k"}</code> heap" top-k loop cost over <code>{"n"}</code> values?</summary>
 
 $O(n \log k)$ time and $O(k)$ space. Each push and pop works on a heap of at most $k + 1$ items.
 
 </details>
 
 <details>
-<summary>3. Your BFS uses <code>v.remove(0)</code> on a <code>Vec</code> to dequeue. What does it cost overall, and what's the fix?</summary>
+<summary>3. Your BFS uses <code>{"v.remove(0)"}</code> on a <code>{"Vec"}</code> to dequeue. What does it cost overall, and what's the fix?</summary>
 
 $O(V^2)$ for $V$ dequeued nodes, since each `remove(0)` shifts the rest. Use a `VecDeque` with `pop_front()`, which is $O(1)$.
 
@@ -408,14 +408,14 @@ Passing a `Vec` to a function by value moves it. It doesn't copy the elements. T
 #### Check Yourself
 
 <details>
-<summary>1. In a DFS over a tree with <code>n</code> nodes, you call <code>path.clone()</code> at every node. The path can be <code>n</code> long. What's the worst-case cost?</summary>
+<summary>1. In a DFS over a tree with <code>{"n"}</code> nodes, you call <code>{"path.clone()"}</code> at every node. The path can be <code>{"n"}</code> long. What's the worst-case cost?</summary>
 
 $O(n^2)$, since you copy up to `n` elements at each of `n` nodes. Push before recursing and pop after instead, and clone only when you record an answer.
 
 </details>
 
 <details>
-<summary>2. Does <code>let b = a;</code> copy the elements of <code>a: Vec&lt;i32&gt;</code>?</summary>
+<summary>2. Does <code>{"let b = a;"}</code> copy the elements of <code>{"a: Vec<i32>"}</code>?</summary>
 
 No. It moves the vector: an $O(1)$ copy of the pointer, length and capacity. You can't use `a` afterwards.
 

@@ -69,7 +69,7 @@ bun --version
 #### Check Yourself
 
 <details>
-<summary>1. Why does this repository invoke <code>./node_modules/.bin/tsc</code> instead of assuming a global <code>tsc</code>?</summary>
+<summary>1. Why does this repository invoke <code>{"./node_modules/.bin/tsc"}</code> instead of assuming a global <code>{"tsc"}</code>?</summary>
 
 Declaring TypeScript in `devDependencies` guarantees every contributor runs the exact compiler version specified in `package.json` and `bun.lock`.
 
@@ -139,7 +139,7 @@ bun run build/scratch/ts_first.ts
 #### Check Yourself
 
 <details>
-<summary>1. Why must <code>if (scores.length === 0)</code> run before <code>Math.max(...scores)</code>?</summary>
+<summary>1. Why must <code>{"if (scores.length === 0)"}</code> run before <code>{"Math.max(...scores)"}</code>?</summary>
 
 Calling `Math.max()` with zero arguments returns `-Infinity` in JavaScript rather than throwing, so an explicit length check gives a clear error message.
 
@@ -196,7 +196,7 @@ bun test build/scratch/ts_first.test.ts
 #### Check Yourself
 
 <details>
-<summary>1. Why pass a thunk <code>() =&gt; normalizeScores([])</code> to <code>expect(...).toThrow(...)</code>?</summary>
+<summary>1. Why pass a thunk <code>{"() => normalizeScores([])"}</code> to <code>{"expect(...).toThrow(...)"}</code>?</summary>
 
 If you passed `normalizeScores([])` directly, it would throw before `expect(...)` is even called. Wrapping it in a function lets `expect` catch and assert on the error.
 
@@ -230,7 +230,7 @@ bun run typecheck:file build/scratch/ts_first.ts build/scratch/ts_first.test.ts
 #### Check Yourself
 
 <details>
-<summary>1. Why can a file pass <code>bun run</code> and <code>bun test</code> while still failing <code>bun run typecheck:file</code>?</summary>
+<summary>1. Why can a file pass <code>{"bun run"}</code> and <code>{"bun test"}</code> while still failing <code>{"bun run typecheck:file"}</code>?</summary>
 
 Bun transpiles `.ts` files by stripping type annotations before execution without running full TypeScript type checking, so `tsc` must be invoked separately.
 

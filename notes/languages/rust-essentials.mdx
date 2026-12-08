@@ -89,14 +89,14 @@ fn main() {
 #### Check Yourself
 
 <details>
-<summary>1. What compiler error happens if you put a semicolon after <code>result</code> on the last line of <code>adjusted_score</code>?</summary>
+<summary>1. What compiler error happens if you put a semicolon after <code>{"result"}</code> on the last line of <code>{"adjusted_score"}</code>?</summary>
 
 Adding `;` turns `result` into a statement returning `()` (unit) instead of `i32`, failing the function's `-> i32` return type check.
 
 </details>
 
 <details>
-<summary>2. How do you safely compute <code>i - 1</code> when <code>i: usize</code> might be <code>0</code>?</summary>
+<summary>2. How do you safely compute <code>{"i - 1"}</code> when <code>{"i: usize"}</code> might be <code>{"0"}</code>?</summary>
 
 Start the loop at `1` (`for i in 1..n`) or use `i.checked_sub(1)` (which returns `Option<usize>` instead of panicking or wrapping).
 
@@ -132,7 +132,7 @@ fn check_move() {
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>let second = first;</code> invalidate <code>first</code> for <code>String</code>, whereas <code>let y = x;</code> leaves <code>x: i32</code> usable?</summary>
+<summary>1. Why does <code>{"let second = first;"}</code> invalidate <code>{"first"}</code> for <code>{"String"}</code>, whereas <code>{"let y = x;"}</code> leaves <code>{"x: i32"}</code> usable?</summary>
 
 `String` owns heap memory and is moved (preventing double-free), whereas stack-only scalars like `i32` implement `Copy`.
 
@@ -177,7 +177,7 @@ fn check_borrows() {
 #### Check Yourself
 
 <details>
-<summary>1. Why does Rust forbid holding both an active <code>&amp;nums</code> and an active <code>&amp;mut nums</code> at the same time?</summary>
+<summary>1. Why does Rust forbid holding both an active <code>{"&nums"}</code> and an active <code>{"&mut nums"}</code> at the same time?</summary>
 
 Simultaneous reading and mutating (like reallocating a `Vec` while another reference points into its buffer) causes data races or dangling pointers; exclusive `&mut T` prevents aliasing bugs at compile time.
 
@@ -226,7 +226,7 @@ fn check_slices() {
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>fn first(values: &amp;[i32])</code> accept both <code>&amp;[4, 8, 15]</code> and <code>&amp;vec![16, 23, 42][1..]</code> while <code>&amp;Vec&lt;i32&gt;</code> cannot?</summary>
+<summary>1. Why does <code>{"fn first(values: &[i32])"}</code> accept both <code>{"&[4, 8, 15]"}</code> and <code>{"&vec![16, 23, 42][1..]"}</code> while <code>{"&Vec<i32>"}</code> cannot?</summary>
 
 `&[i32]` represents any contiguous borrowed slice of `i32`s (from an array, `Vec`, or subslice), whereas `&Vec<i32>` restricts callers to owning a full `Vec`.
 
@@ -267,7 +267,7 @@ fn check_utf8() {
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>String::from("café").len()</code> return <code>5</code> instead of <code>4</code>?</summary>
+<summary>1. Why does <code>{"String::from(\"café\").len()"}</code> return <code>{"5"}</code> instead of <code>{"4"}</code>?</summary>
 
 `len()` counts UTF-8 bytes, and `'é'` occupies 2 bytes in UTF-8 (`c`, `a`, `f` = 3 bytes + `é` = 2 bytes). Use `.chars().count()` for Unicode scalar values.
 
@@ -328,7 +328,7 @@ impl Tally {
 #### Check Yourself
 
 <details>
-<summary>1. How do <code>fn new()</code>, <code>fn band(&amp;self)</code>, and <code>fn add(&amp;mut self, ...)</code> differ in receiver ownership?</summary>
+<summary>1. How do <code>{"fn new()"}</code>, <code>{"fn band(&self)"}</code>, and <code>{"fn add(&mut self, ...)"}</code> differ in receiver ownership?</summary>
 
 `new()` is an associated function taking no `self` (constructor), `&self` borrows the struct read-only, and `&mut self` borrows it exclusively to mutate fields.
 
@@ -367,7 +367,7 @@ fn parse_positive(text: &str) -> Result<i32, String> {
 #### Check Yourself
 
 <details>
-<summary>1. What does the trailing <code>?</code> on <code>.map_err(...)?</code> do when parsing fails?</summary>
+<summary>1. What does the trailing <code>{"?"}</code> on <code>{".map_err(...)?"}</code> do when parsing fails?</summary>
 
 It immediately returns `Err(String)` from `parse_positive`; when parsing succeeds, it unwraps the `Ok(i32)` value into `value`.
 
@@ -418,7 +418,7 @@ fn count_unique_and_freq(nums: &[i32]) -> (usize, HashMap<i32, usize>) {
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>&#42;freq.entry(x).or_insert(0) += 1;</code> require the leading <code>&#42;</code>?</summary>
+<summary>1. Why does <code>{"*freq.entry(x).or_insert(0) += 1;"}</code> require the leading <code>{"*"}</code>?</summary>
 
 `or_insert(0)` returns a mutable reference `&mut usize` to the slot inside `HashMap`; `*` dereferences it so `+= 1` updates the stored count in place.
 
@@ -549,7 +549,7 @@ summary: Summary { total: 27, unique: 2 }
 #### Check Yourself
 
 <details>
-<summary>1. Why does <code>parse_scores</code> use <code>.collect()</code> directly to produce <code>Result&lt;Vec&lt;i32&gt;, String&gt;</code>?</summary>
+<summary>1. Why does <code>{"parse_scores"}</code> use <code>{".collect()"}</code> directly to produce <code>{"Result<Vec<i32>, String>"}</code>?</summary>
 
 `Result` implements `FromIterator`: collecting an iterator of `Result<i32, String>` short-circuits on the first `Err` or gathers all `Ok` items into `Ok(Vec<i32>)`.
 

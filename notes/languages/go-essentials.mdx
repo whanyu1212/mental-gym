@@ -69,7 +69,7 @@ fmt.Println(nums) // [99 2 3]
 #### Check Yourself
 
 <details>
-<summary>1. What does <code>fmt.Println(nums)</code> output after <code>firstTwo[0] = 99</code>, and how does Python differ?</summary>
+<summary>1. What does <code>{"fmt.Println(nums)"}</code> output after <code>{"firstTwo[0] = 99"}</code>, and how does Python differ?</summary>
 
 In Go it prints `[99 2 3]` because `firstTwo` and `nums` share the same underlying array. In Python, `first_two = nums[:2]` creates a separate list copy, leaving `nums` as `[1, 2, 3]`.
 
@@ -106,14 +106,14 @@ fmt.Println(len(unique), exists) // 1 true
 #### Check Yourself
 
 <details>
-<summary>1. In <code>unique[7] = struct&#123;&#125;&#123;&#125;</code>, what do the first <code>&#123;&#125;</code> and second <code>&#123;&#125;</code> mean?</summary>
+<summary>1. In <code>{"unique[7] = struct{}{}"}</code>, what do the first <code>{"{}"}</code> and second <code>{"{}"}</code> mean?</summary>
 
 `struct{}` is the empty-struct type (zero fields, zero payload bytes), and the second `{}` instantiates a literal value of that type.
 
 </details>
 
 <details>
-<summary>2. What does <code>_, exists := unique[7]</code> do if key <code>7</code> is absent?</summary>
+<summary>2. What does <code>{"_, exists := unique[7]"}</code> do if key <code>{"7"}</code> is absent?</summary>
 
 `_` discards the zero-value `struct{}` placeholder and `exists` is `false`, cleanly distinguishing presence from absence.
 

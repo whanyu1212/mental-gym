@@ -342,7 +342,7 @@ Salt 改变了哈希输入字符串（即使 `unit_id` 相同），使得哈希�
 </details>
 
 <details>
-<summary>2. 为什么不能用 Python 内置的 <code>hash(user_id)</code> 做分流？</summary>
+<summary>2. 为什么不能用 Python 内置的 <code>{"hash(user_id)"}</code> 做分流？</summary>
 
 Python 默认启用哈希随机化（`PYTHONHASHSEED`），每次启动新进程或不同机器/版本间 `hash()` 输出都会改变，无法保证线上服务、离线 ETL 与回放结果一致。
 
@@ -511,7 +511,7 @@ Treatment Phase 3: Bucket 500–2,499
 #### Check Yourself
 
 <details>
-<summary>在上面 <code>Permanent Control: 0–499</code> 的方案中，从 Phase 1（5% Treatment）放量到 Phase 2（10% Treatment）时，新增的 5% Treatment 用户原本处于什么状态？</summary>
+<summary>在上面 <code>{"Permanent Control: 0–499"}</code> 的方案中，从 Phase 1（5% Treatment）放量到 Phase 2（10% Treatment）时，新增的 5% Treatment 用户原本处于什么状态？</summary>
 
 原本处于 `1000–1499`（`not_in_experiment`，默认线上基准策略），从未进入过旧版 Treatment，也没有占用原 Control 桶 `0–499`，因此既不会导致原 Control 用户反切，也不会破坏原 Treatment 用户的连续体验。
 
@@ -539,7 +539,7 @@ Treatment Phase 3: Bucket 500–2,499
 
 ### 6. 实验层与正交设计｜Experiment Layers and Orthogonality <a id="sec-6"></a>
 
-> **核心结论 / Core takeaway:** **同层互斥**防策略冲突、**跨层正交（不同 Salt）**复用流量，但正交分流≠零交互作用（强交互需 `2×2 Factorial`）；同时必须在实验前锁定 Primary/Secondary/Guardrail 指标角色。
+> **核心结论 / Core takeaway:** **同层互斥**防策略冲突、<strong>跨层正交（不同 Salt）</strong>复用流量，但正交分流≠零交互作用（强交互需 `2×2 Factorial`）；同时必须在实验前锁定 Primary/Secondary/Guardrail 指标角色。
 
 大型推荐系统会同时运行大量实验，需要通过实验层管理流量：
 
@@ -734,7 +734,7 @@ SRM 检查应在分析实验效果之前完成，并且需要在实验运行期�
 #### Check Yourself
 
 <details>
-<summary>实验中检查了 25 个用户基线特征，有 1 个次要特征显示 <code>p = 0.03</code>，应该立刻换 Salt 重分流吗？</summary>
+<summary>实验中检查了 25 个用户基线特征，有 1 个次要特征显示 <code>{"p = 0.03"}</code>，应该立刻换 Salt 重分流吗？</summary>
 
 不应该。同时检查 25 个特征在随机情况下出现 1 个 `p < 0.05` 属于正常偶然波动；反复“挑一个看起来顺眼的 Salt”会引入人工选择偏差。应先确认 SRM 正常、核心历史指标均衡，必要时在分析阶段用 CUPED 协变量校正或预先分层随机化。
 
@@ -871,7 +871,7 @@ print(control_n)
 #### Check Yourself
 
 <details>
-<summary>大促期间某实验在 48 小时内就凑够了算出来的样本量且 <code>p &lt; 0.01</code>，可以直接宣布实验胜出并停掉吗？</summary>
+<summary>大促期间某实验在 48 小时内就凑够了算出来的样本量且 <code>{"p < 0.01"}</code>，可以直接宣布实验胜出并停掉吗？</summary>
 
 不能。48 小时既没有覆盖完整工作日/周末周期，也受到促销期与新奇效应（Novelty Effect）干扰，且点击后的延迟转化尚未完整回流；周期必须同时满足样本量和业务周期约束。
 
@@ -1039,7 +1039,7 @@ Day 3: p = 0.03 → Stop and Ship   # 错误流程！
 </details>
 
 <details>
-<summary>2. 为什么 <code>Relative Lift = +0.02%</code> 且 <code>p &lt; 0.001</code> 往往不应该盲目全量？</summary>
+<summary>2. 为什么 <code>{"Relative Lift = +0.02%"}</code> 且 <code>{"p < 0.001"}</code> 往往不应该盲目全量？</summary>
 
 亿级样本下极微小的差异就能达到统计显著，但 `0.02%` 的收益可能低于最小业务阈值（Practical Significance），不足以抵消新模型的计算成本、延迟代价与长期维护开销。
 
@@ -1529,7 +1529,7 @@ def compare_watch_time(
 #### Check Yourself
 
 <details>
-<summary>如果省掉 <code>aggregate_to_user_level</code>，直接把事件表里的 <code>watch_time</code> 喂给 <code>ttest_ind</code>，结果会发生什么失真？</summary>
+<summary>如果省掉 <code>{"aggregate_to_user_level"}</code>，直接把事件表里的 <code>{"watch_time"}</code> 喂给 <code>{"ttest_ind"}</code>，结果会发生什么失真？</summary>
 
 同一用户的多次曝光/观看事件被当成相互独立样本，表面样本量被虚增，**低估标准误**并造成假阳性率虚高；同时 `equal_var=False` 也无法修复同一用户内部观察值相关的结构性问题。
 

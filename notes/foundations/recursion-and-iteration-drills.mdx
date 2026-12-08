@@ -254,7 +254,7 @@ Each call recurses on `n // 2` exactly once (compute `half = power(x, n // 2)` o
 | 12 | Print every binary string of length `n` | Your first tree of choices, which leads into backtracking |
 
 <details>
-<summary>Checkpoint: Draw the call tree for naive <code>fib(5)</code> — how many calls and which repeat?</summary>
+<summary>Checkpoint: Draw the call tree for naive <code>{"fib(5)"}</code> — how many calls and which repeat?</summary>
 
 There are **15** calls in total. `fib(4)` is computed once, `fib(3)` twice, `fib(2)` three times, `fib(1)` five times, and `fib(0)` three times. Memoization reduces this to one computation per distinct `n`, so $O(n)$ time. The maximum stack depth is $O(n)$ either way.
 

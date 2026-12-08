@@ -134,21 +134,21 @@ println!("{x} {:?}", v);
 ```
 
 <details>
-<summary>1. Show answer — predict the <code>swap_remove</code> output above</summary>
+<summary>1. Show answer — predict the <code>{"swap_remove"}</code> output above</summary>
 
 `10 [40, 20, 30]`. The last element moves into the gap at index `0`.
 
 </details>
 
 <details>
-<summary>2. What does <code>vec![3, 3, 1, 3].dedup()</code> leave in the vector?</summary>
+<summary>2. What does <code>{"vec![3, 3, 1, 3].dedup()"}</code> leave in the vector?</summary>
 
 `[3, 1, 3]`. Only *consecutive* duplicates are removed.
 
 </details>
 
 <details>
-<summary>3. <code>v</code> might be empty. Write a line that reads the last element without panicking and falls back to <code>0</code>.</summary>
+<summary>3. <code>{"v"}</code> might be empty. Write a line that reads the last element without panicking and falls back to <code>{"0"}</code>.</summary>
 
 `let last = v.last().copied().unwrap_or(0);`
 
@@ -230,21 +230,21 @@ Build strings by pushing into one `String` (`s.push(c)`, `s.push_str(t)`, or `s 
 #### Check Yourself
 
 <details>
-<summary>1. What is <code>"héllo".len()</code>? What is <code>"héllo".chars().count()</code>?</summary>
+<summary>1. What is <code>{"\"héllo\".len()"}</code>? What is <code>{"\"héllo\".chars().count()"}</code>?</summary>
 
 `6` and `5`. `é` takes two bytes in UTF-8.
 
 </details>
 
 <details>
-<summary>2. Why doesn't <code>let first = s[0];</code> compile for a <code>String</code>, and what do you write instead for ASCII input?</summary>
+<summary>2. Why doesn't <code>{"let first = s[0];"}</code> compile for a <code>{"String"}</code>, and what do you write instead for ASCII input?</summary>
 
 `String` doesn't implement integer indexing, because a byte position might land in the middle of a character. Use `s.as_bytes()[0]` (a `u8`), or `s.chars().next()` for an `Option<char>`.
 
 </details>
 
 <details>
-<summary>3. Predict: <code>((b'z' - b'a' + 1) % 26 + b'a') as char</code></summary>
+<summary>3. Predict: <code>{"((b'z' - b'a' + 1) % 26 + b'a') as char"}</code></summary>
 
 `'a'`. `'z'` shifted by one wraps back to the start of the alphabet.
 
@@ -309,14 +309,14 @@ let only_s: HashSet<i32> = s.difference(&t).copied().collect(); // s - t
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>m.insert("k", 1); let r = m.insert("k", 2);</code> What is <code>r</code>, and what does <code>m["k"]</code> hold now?</summary>
+<summary>1. Predict: <code>{"m.insert(\"k\", 1); let r = m.insert(\"k\", 2);"}</code> What is <code>{"r"}</code>, and what does <code>{"m[\"k\"]"}</code> hold now?</summary>
 
 `r` is `Some(1)`, the old value, and `m["k"]` is `2`.
 
 </details>
 
 <details>
-<summary>2. You <code>println!</code> the contents of a <code>HashMap</code> and a test fails because the order differs from the expected output. What are two fixes?</summary>
+<summary>2. You <code>{"println!"}</code> the contents of a <code>{"HashMap"}</code> and a test fails because the order differs from the expected output. What are two fixes?</summary>
 
 Collect the entries into a `Vec` and sort it before printing, or use a `BTreeMap`, which iterates in key order.
 
@@ -423,7 +423,7 @@ let in_range: Vec<_> = map.range(2..=5).collect(); // [(&3, &"c")]
 #### Check Yourself
 
 <details>
-<summary>1. A <code>BTreeSet&lt;i32&gt;</code> holds <code>&#123;2, 5, 9&#125;</code>. Write the expression for the smallest value that is at least <code>6</code>, and give its result.</summary>
+<summary>1. A <code>{"BTreeSet<i32>"}</code> holds <code>{"{2, 5, 9}"}</code>. Write the expression for the smallest value that is at least <code>{"6"}</code>, and give its result.</summary>
 
 `set.range(6..).next()` gives `Some(&9)`.
 
@@ -481,7 +481,7 @@ To insert while keeping the order, use `let i = v.partition_point(|&x| x < val);
 #### Check Yourself
 
 <details>
-<summary>1. What is <code>v.partition_point(|&amp;x| x &lt; 4)</code> for <code>v = [1, 3, 3, 5]</code>?</summary>
+<summary>1. What is <code>{"v.partition_point(|&x| x < 4)"}</code> for <code>{"v = [1, 3, 3, 5]"}</code>?</summary>
 
 `3`. Three values are less than `4`.
 
@@ -549,14 +549,14 @@ let running = nums.iter().fold(0, |acc, &x| acc + x); // reduce()
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>vec![2, 9, 9, 1].iter().enumerate().max_by_key(|&amp;(_, &amp;x)| x).unwrap().0</code></summary>
+<summary>1. Predict: <code>{"vec![2, 9, 9, 1].iter().enumerate().max_by_key(|&(_, &x)| x).unwrap().0"}</code></summary>
 
 `2`. The two 9s tie, and `max_by_key` returns the later one, at index `2`.
 
 </details>
 
 <details>
-<summary>2. <code>let total: i32 = nums.iter().sum();</code> panics on a large input. Rewrite it so it doesn't.</summary>
+<summary>2. <code>{"let total: i32 = nums.iter().sum();"}</code> panics on a large input. Rewrite it so it doesn't.</summary>
 
 `let total: i64 = nums.iter().map(|&x| x as i64).sum();`
 
@@ -646,21 +646,21 @@ let maybe = "x".parse::<i32>().ok();            // None
 #### Check Yourself
 
 <details>
-<summary>1. Predict: <code>300i32 as u8</code>, <code>(-7i32).rem_euclid(3)</code>, <code>5u32.checked_sub(7)</code></summary>
+<summary>1. Predict: <code>{"300i32 as u8"}</code>, <code>{"(-7i32).rem_euclid(3)"}</code>, <code>{"5u32.checked_sub(7)"}</code></summary>
 
 `44`, `2`, `None`
 
 </details>
 
 <details>
-<summary>2. What does <code>3i32.abs_diff(-4)</code> return, and what type is it?</summary>
+<summary>2. What does <code>{"3i32.abs_diff(-4)"}</code> return, and what type is it?</summary>
 
 `7`, as a `u32`. The unsigned result can hold any difference without overflowing.
 
 </details>
 
 <details>
-<summary>3. Rewrite <code>let x = v.get(i).unwrap();</code> so an out-of-range <code>i</code> gives <code>0</code> instead of a panic, assuming <code>v: Vec&lt;i32&gt;</code>.</summary>
+<summary>3. Rewrite <code>{"let x = v.get(i).unwrap();"}</code> so an out-of-range <code>{"i"}</code> gives <code>{"0"}</code> instead of a panic, assuming <code>{"v: Vec<i32>"}</code>.</summary>
 
 `let x = v.get(i).copied().unwrap_or(0);`
 
