@@ -83,7 +83,7 @@ const kindLabel = note.data.kind === "template"
 
 	{hasStudyModes ? (
 		<NoteStudyShell noteId={note.id}>
-			<article class="prose">
+			<article class:list={["prose", { "asymptotic-note": note.id === "asymptotic-analysis" }]}>
 				<Content />
 			</article>
 		</NoteStudyShell>
@@ -122,14 +122,14 @@ const kindLabel = note.data.kind === "template"
 		text-transform: none;
 		letter-spacing: normal;
 	}
-	.asymptotic-note :global(> h2) {
+	.asymptotic-note :global(h2) {
 		position: relative;
-		margin: 3.5rem 0 1.25rem;
+		margin: 2.5rem 0 1.25rem;
 		padding-bottom: 0.85rem;
-		font-size: clamp(1.6rem, 3vw, 2rem);
+		font-size: clamp(1.5rem, 2.8vw, 1.9rem);
 		letter-spacing: -0.015em;
 	}
-	.asymptotic-note :global(> h2::after) {
+	.asymptotic-note :global(h2::after) {
 		content: "";
 		position: absolute;
 		bottom: -1px;
@@ -138,9 +138,9 @@ const kindLabel = note.data.kind === "template"
 		border-bottom: 2px solid var(--accent);
 	}
 	.asymptotic-note :global(.note-callout),
-	.asymptotic-note :global(> blockquote) {
-		margin: 1.75rem 0;
-		padding: 1.25rem;
+	.asymptotic-note :global(blockquote) {
+		margin: 1.5rem 0;
+		padding: 1.1rem 1.25rem;
 		border-left: 3px solid var(--accent-ring);
 		border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
 		background: var(--panel);
@@ -155,7 +155,7 @@ const kindLabel = note.data.kind === "template"
 		text-transform: uppercase;
 	}
 	.asymptotic-note :global(.note-callout > :last-child) { margin-bottom: 0; }
-	.asymptotic-note :global(> blockquote p) {
+	.asymptotic-note :global(blockquote p) {
 		color: var(--text);
 		font-style: normal;
 	}
@@ -236,131 +236,6 @@ const kindLabel = note.data.kind === "template"
 	}
 	.asymptotic-note :global(#common-mistakes + ol > li:last-child) { border-bottom: 0; }
 	.asymptotic-note :global(#common-mistakes + ol p) { margin-bottom: 0; }
-	.asymptotic-note :global(.note-toc) {
-		box-sizing: border-box;
-		max-width: 56rem;
-		padding: clamp(1rem, 3vw, 1.75rem);
-		margin: 0 0 3rem;
-		border: 1px solid var(--border);
-		border-top: 2px solid var(--accent-ring);
-		border-radius: var(--radius-lg);
-		background: linear-gradient(135deg, var(--accent-glow), transparent 60%), var(--panel);
-		font-family: var(--font-sans);
-	}
-	.asymptotic-note :global(.note-toc-header),
-	.asymptotic-note :global(.note-toc-heading) {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-	}
-	.asymptotic-note :global(.note-toc-header) {
-		justify-content: space-between;
-		flex-wrap: wrap;
-	}
-	.asymptotic-note :global(.note-toc-icon) {
-		flex-shrink: 0;
-		color: var(--accent);
-	}
-	.asymptotic-note :global(.note-toc-label) {
-		margin: 0;
-		color: var(--text);
-		font: 600 var(--fs-display)/1.2 var(--font-serif);
-		letter-spacing: -0.02em;
-	}
-	.asymptotic-note :global(.note-toc-count) {
-		padding: 0.3rem 0.65rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-pill);
-		color: var(--muted);
-		font-size: var(--fs-fine);
-		line-height: 1.5;
-	}
-	.asymptotic-note :global(.note-toc-intro) {
-		margin: 0.65rem 0 1.25rem;
-		color: var(--muted);
-		font-size: var(--fs-sm);
-		line-height: 1.6;
-	}
-	.asymptotic-note :global(.note-toc ol) {
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		grid-template-rows: repeat(4, auto);
-		grid-auto-flow: column;
-		gap: 0.5rem 0.75rem;
-		list-style: none;
-		padding: 0;
-		margin: 0;
-		counter-reset: toc-section;
-	}
-	.asymptotic-note :global(.note-toc li) {
-		margin: 0;
-		min-width: 0;
-		counter-increment: toc-section;
-	}
-	.asymptotic-note :global(.note-toc a) {
-		display: flex;
-		align-items: center;
-		gap: 0.75rem;
-		height: 100%;
-		box-sizing: border-box;
-		padding: 0.85rem 0.75rem;
-		border: 1px solid var(--border);
-		border-radius: var(--radius-sm);
-		background: var(--bg);
-		color: var(--text);
-		font-size: var(--fs-sm);
-		line-height: 1.45;
-		text-decoration: none;
-		transition: border-color var(--dur-fast), background var(--dur-fast);
-	}
-	.asymptotic-note :global(.note-toc a::before) {
-		content: counter(toc-section, decimal-leading-zero);
-		flex-shrink: 0;
-		color: var(--accent);
-		font: 500 var(--fs-fine)/1 var(--font-mono);
-	}
-	.asymptotic-note :global(.note-toc a::after) {
-		content: "";
-		width: 0.4rem;
-		height: 0.4rem;
-		margin-left: auto;
-		flex-shrink: 0;
-		border-top: 1px solid var(--muted);
-		border-right: 1px solid var(--muted);
-		transform: rotate(45deg);
-	}
-	.asymptotic-note :global(.note-toc-copy) {
-		display: grid;
-		gap: 0.2rem;
-		min-width: 0;
-	}
-	.asymptotic-note :global(.note-toc-copy > span) {
-		color: var(--muted);
-		font-size: var(--fs-fine);
-	}
-	.asymptotic-note :global(.note-toc a:hover),
-	.asymptotic-note :global(.note-toc a:focus-visible) {
-		border-color: var(--accent-ring);
-		background: var(--accent-glow);
-	}
-	.asymptotic-note :global(.note-toc a:hover strong),
-	.asymptotic-note :global(.note-toc a:focus-visible strong) {
-		color: var(--accent);
-	}
-	.asymptotic-note :global(.note-toc a:focus-visible) {
-		outline: 2px solid var(--accent);
-		outline-offset: 2px;
-	}
-	@media (max-width: 620px) {
-		.asymptotic-note :global(.note-toc ol) {
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-rows: none;
-			grid-auto-flow: row;
-		}
-	}
-	@media (prefers-reduced-motion: reduce) {
-		.asymptotic-note :global(.note-toc a) { transition: none; }
-	}
 	.asymptotic-note :global(.review-question) {
 		margin: 2rem 0;
 		padding-bottom: 2rem;
@@ -389,15 +264,15 @@ const kindLabel = note.data.kind === "template"
 	}
 	.asymptotic-note :global(.review-answer > :last-child) { margin-bottom: 0; }
 
-	/* One reading layout for every worked example in this note. */
+	/* One reading layout for every worked example in this note.
+	   PatternSprint provides the outer card border/padding. */
 	.asymptotic-note :global(.worked-example) {
 		box-sizing: border-box;
 		width: 100%;
-		margin: 3rem 0;
-		padding: clamp(1rem, 3vw, 2rem);
-		border: 1px solid var(--border);
-		border-radius: var(--radius-md);
-		background: var(--bg);
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
 	}
 	.asymptotic-note :global(.worked-example h3) {
 		margin: 0 0 1rem;
@@ -476,12 +351,6 @@ const kindLabel = note.data.kind === "template"
 		.asymptotic-note :global(.notation-definition .katex-display) {
 			padding: 0.85rem;
 			font-size: 0.9em;
-		}
-		.asymptotic-note :global(.worked-example) {
-			padding: 1rem 0;
-			border-right: 0;
-			border-left: 0;
-			border-radius: 0;
 		}
 		.asymptotic-note :global(.worked-example pre) {
 			padding: 1rem;

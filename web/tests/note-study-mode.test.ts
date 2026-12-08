@@ -137,6 +137,18 @@ test("revealTarget switches tab and focus sprint for deep links", () => {
 	assert.equal(revealedHeading.focus, false);
 });
 
+test("asymptotic analysis note exposes launchpad, three study tabs, and sprint cards", () => {
+	const raw = readFileSync(
+		new URL("../../notes/foundations/asymptotic-analysis.mdx", import.meta.url),
+		"utf8",
+	);
+	assert.match(raw, /<NoteLaunchpad/);
+	assert.match(raw, /<StudySection\s+tab="core"/);
+	assert.match(raw, /<StudySection\s+tab="extensions"/);
+	assert.match(raw, /<StudySection\s+tab="reference"/);
+	assert.match(raw, /<PatternSprint/);
+});
+
 test("polished pattern notes expose launchpad, all three study tabs, and follow-ups", () => {
 	const notesRoot = new URL("../../notes/patterns/", import.meta.url);
 	for (const file of ["arrays_and_hashing.mdx", "two_pointers.mdx", "sliding_window.mdx"]) {

@@ -11,6 +11,14 @@ interface Props {
 	coreCount: number;
 	extCount?: number;
 	sprintTime?: string;
+	coreLabel?: string;
+	corePrompt?: string;
+	extLabel?: string;
+	extPrompt?: string;
+	extSub?: string;
+	refLabel?: string;
+	refPrompt?: string;
+	refSub?: string;
 }
 
 const {
@@ -19,6 +27,14 @@ const {
 	coreCount,
 	extCount = 0,
 	sprintTime = "~4–5 min each",
+	coreLabel = "Core 150",
+	corePrompt = "First time?",
+	extLabel = "Extensions 250",
+	extPrompt = "Going deeper?",
+	extSub = "Warmups + extras →",
+	refLabel = "Cheat Sheet & Debug",
+	refPrompt = "Interview refresh?",
+	refSub = "60-sec scan →",
 } = Astro.props;
 ---
 
@@ -56,18 +72,18 @@ const {
 		</p>
 		<div class="launchpad-modes">
 			<button type="button" class="launchpad-jump" data-study-jump="core">
-				<span><strong>First time?</strong> Core 150 ({coreCount} sprints)</span>
+				<span><strong>{corePrompt}</strong> {coreLabel} ({coreCount} sprints)</span>
 				<span class="launchpad-sub">{sprintTime} →</span>
 			</button>
 			{extCount > 0 && (
 				<button type="button" class="launchpad-jump" data-study-jump="extensions">
-					<span><strong>Going deeper?</strong> Extensions 250 ({extCount})</span>
-					<span class="launchpad-sub">Warmups + extras →</span>
+					<span><strong>{extPrompt}</strong> {extLabel} ({extCount})</span>
+					<span class="launchpad-sub">{extSub}</span>
 				</button>
 			)}
 			<button type="button" class="launchpad-jump" data-study-jump="reference">
-				<span><strong>Interview refresh?</strong> Cheat Sheet &amp; Debug</span>
-				<span class="launchpad-sub">60-sec scan →</span>
+				<span><strong>{refPrompt}</strong> {refLabel}</span>
+				<span class="launchpad-sub">{refSub}</span>
 			</button>
 			<button type="button" class="launchpad-jump" data-study-jump="all">
 				<span><strong>Prefer linear reading?</strong> Full Page</span>

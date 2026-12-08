@@ -11,47 +11,54 @@ tags:
   - big-o
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import ComplexityChart from '../../web/src/components/ComplexityChart.astro';
 
 # Asymptotic Analysis
 
 <p class="note-lead">Start with how work grows as inputs scale — then turn that intuition into counting rules, formal bounds, and recurrence shortcuts.</p>
 
-<nav class="note-toc" aria-labelledby="note-index-label">
+<NoteLaunchpad
+  coreCount={5}
+  extCount={8}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Concepts"
+  corePrompt="First time?"
+  extLabel="Worked Examples"
+  extPrompt="Want step-by-step reps?"
+  extSub="8 derivations →"
+  refLabel="Mistakes & Review"
+  refPrompt="Test your intuition?"
+  refSub="7 traps + 10 Qs →"
+  prerequisites={[
+    { label: "Basic for/while loops and function calls in any language" },
+    { label: "Powers of 2 & logarithms (halving n takes log₂ n steps)" },
+    { label: "Basic recursion (base case + recursive call)", linkText: "Recursion & Iteration", href: "../recursion-and-iteration/" },
+  ]}
+  readyIf="you know why doubling n turns 16 → 8 → 4 → 2 → 1 into just one extra halving step."
+/>
 
-<div class="note-toc-header">
-  <div class="note-toc-heading">
-    <svg class="note-toc-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-      <path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />
-    </svg>
-    <p id="note-index-label" class="note-toc-label">Contents</p>
-  </div>
-  <span class="note-toc-count">8 sections</span>
-</div>
+<StudySection tab="core" label="Core Concepts" badge="5 sprints">
 
-<p class="note-toc-intro">Move from visual growth intuition to formal notation, recursion trees, and worked derivations.</p>
-
-<ol role="list">
-  <li><a href="#why-growth-beats-constants"><span class="note-toc-copy"><strong>Why growth matters</strong><span>Compare curves &amp; work budgets</span></span></a></li>
-  <li><a href="#counting-rules"><span class="note-toc-copy"><strong>Counting rules</strong><span>Loops, branches &amp; dominant terms</span></span></a></li>
-  <li><a href="#formal-notation"><span class="note-toc-copy"><strong>Formal notation</strong><span>Big O, Omega &amp; Theta</span></span></a></li>
-  <li><a href="#analysing-recursive-algorithms"><span class="note-toc-copy"><strong>Recursion &amp; recurrences</strong><span>Trees first, then Master Theorem</span></span></a></li>
-  <li><a href="#amortized-analysis"><span class="note-toc-copy"><strong>Amortized analysis</strong><span>Cost across a sequence of operations</span></span></a></li>
-  <li><a href="#worked-examples"><span class="note-toc-copy"><strong>Worked examples</strong><span>Eight step-by-step derivations</span></span></a></li>
-  <li><a href="#common-mistakes"><span class="note-toc-copy"><strong>Common mistakes</strong><span>Hidden work &amp; misleading shortcuts</span></span></a></li>
-  <li><a href="#review-questions"><span class="note-toc-copy"><strong>Review questions</strong><span>Ten prompts to test your intuition</span></span></a></li>
-</ol>
-
-</nav>
+<PatternSprint
+  id="why-growth-matters"
+  tab="core"
+  num="1 / 5"
+  title="Why Growth Beats Constants"
+  complexity="Intuition + Curves"
+  minutes="4m"
+>
 
 ## Why Growth Beats Constants
 
-Suppose you want to check whether a list of $n$ numbers contains any duplicates. Two straightforward approaches:
+> **Core idea:** For large $n$, the **shape of the growth curve** ($n^2$ vs. $n$) dwarfs any constant-factor speedup.
 
-- **Compare every pair:** check item 0 against every later item, then item 1 against every later item, and so on. That takes roughly $\frac{n^2}{2}$ comparisons.
-- **Track what you have seen:** walk through the list once and check membership in a hash set. Even if hashing is 10× slower per step than a plain comparison, it takes roughly $10n$ work.
-
-Compare the two as $n$ grows:
+Suppose you want to check whether a list of $n$ numbers has any duplicates:
+- **Compare every pair:** roughly $\frac{n^2}{2}$ comparisons.
+- **Track seen values in a hash set:** even if hashing is 10× slower per step, it takes roughly $10n$ work.
 
 <div class="note-table" role="region" aria-label="Comparing quadratic and linear growth" tabindex="0">
 
@@ -64,9 +71,7 @@ Compare the two as $n$ grows:
 
 </div>
 
-At $n = 10$, the constant factor wins. At $n = 1{,}000{,}000$, the constant factor is irrelevant — the **shape** of the curve ($n^2$ vs. $n$) decides whether the code finishes in milliseconds or minutes.
-
-**Asymptotic analysis** captures that shape. Instead of predicting exact seconds on a specific CPU, it describes how an algorithm's time or memory scales as input size $n$ grows large.
+At $n = 10$, the constant wins. At $n = 1{,}000{,}000$, the curve shape decides whether code finishes in milliseconds or minutes. **Asymptotic analysis** captures that shape as $n$ grows large.
 
 ### Common Complexity Classes
 
@@ -87,6 +92,9 @@ At $n = 10$, the constant factor wins. At $n = 1{,}000{,}000$, the constant fact
 </div>
 
 <ComplexityChart />
+
+<details>
+<summary>Reference tables: growth values at $n = 1{,}000$ &amp; $10^7$ work budget</summary>
 
 ### Growth Rate Comparison
 
@@ -127,9 +135,22 @@ Suppose a problem allows roughly $10^7$ inexpensive operations in total. These a
 
 Factorial and exponential growth are not interchangeable: $20! \approx 2.43 \times 10^{18}$, far beyond this budget. Also remember that reading $n$ items already costs $\Omega(n)$; sublinear algorithms ($O(\log n)$, $O(1)$) assume random access or prior preprocessing.
 
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="counting-rules"
+  tab="core"
+  num="2 / 5"
+  title="Counting Rules (6 Shortcuts)"
+  complexity="Code → Big O"
+  minutes="5m"
+>
+
 ## Counting Rules
 
-Before introducing formal symbols, here is how you turn code into a growth class in practice.
+> **Core idea:** Drop constants and slower terms, keep independent variables separate, **add** sequential loops, and **multiply** (or sum) nested loops.
 
 <aside class="note-callout" aria-labelledby="cost-model-label">
 
@@ -145,7 +166,7 @@ $$
 O(2n) \to O(n) \qquad O(500) \to O(1) \qquad O\!\left(\frac{n}{2}\right) \to O(n)
 $$
 
-A constant multiplier scales the curve vertically without changing its shape. Constants still matter in real systems (especially for small $n$), which is why we keep them in mind when two algorithms share the same asymptotic class.
+Constants scale the curve vertically without changing its shape—still keep them in mind when two algorithms share the same asymptotic class.
 
 ### 2. Drop Lower-Order Terms
 
@@ -161,7 +182,7 @@ $$
 O(n + m) \text{ stays } O(n + m) \qquad O(n \cdot m) \text{ stays } O(n \cdot m)
 $$
 
-You can only simplify if you know how the variables relate. If $m = O(n)$, then $O(n + m) = O(n)$; if $m$ and $n$ are independent (like vertices $V$ and edges $E$, or two separate arrays), keep both.
+Only simplify if you know how the variables relate (e.g., if $m = O(n)$). Keep independent dimensions like vertices $V$ and edges $E$ separate.
 
 ### 4. Sequential Steps Add, Then Simplify
 
@@ -235,7 +256,7 @@ for i in 0..n {         // O(n)
 // Total: O(n²)
 ```
 
-When the inner loop bound depends on `i`, sum its iterations rather than guessing:
+When the inner bound depends on `i`, **sum** its iterations rather than guessing:
 
 ```python
 for i in range(n):          # O(n)
@@ -268,7 +289,7 @@ for i in 0..n {             // O(n)
 // Total: 0 + 1 + 2 + ... + (n-1) = n(n-1)/2 = O(n²)
 ```
 
-Here the triangular inner loop does half the work of a full square, which is still $\Theta(n^2)$ (derived in [Example 2](#example-2--triangular-sum)). By contrast, if the inner loop runs a *constant* number of times (say `100`), the total is $O(n)$; if it halves `i` each step, the total is $O(n \log n)$ (derived in [Example 4](#example-4--halving-inside-a-linear-loop)).
+The triangular loop does half the work of a full square, still $\Theta(n^2)$ ([Example 2](#example-2--triangular-sum)). By contrast, a constant inner limit gives $O(n)$, and halving `i` each step gives $O(n \log n)$ ([Example 4](#example-4--halving-inside-a-linear-loop)).
 
 ### 6. Conditionals: Respect Which Inputs Reach Each Branch
 
@@ -304,9 +325,22 @@ if arr.len() < 100 {
 // Worst-case growth: O(n log n)
 ```
 
-Do not blindly take the max of both branches. Here `bubble_sort` is capped at $n < 100$ (a fixed constant cost), so as $n \to \infty$ only `merge_sort` runs and the worst-case growth is $\Theta(n \log n)$. If *either* branch could be taken for arbitrarily large $n$, then the slower branch would dominate the worst case.
+Don't blindly take the max of both branches: `bubble_sort` is capped at $n < 100$ (constant), so for large $n$ only `merge_sort` runs ($\Theta(n \log n)$).
+
+</PatternSprint>
+
+<PatternSprint
+  id="formal-notation"
+  tab="core"
+  num="3 / 5"
+  title="Formal Notation (O, Ω, Θ)"
+  complexity="Upper / Lower / Tight"
+  minutes="4m"
+>
 
 ## Formal Notation
+
+> **Core idea:** Pick the **case** (best, average, or worst) first—then use $O$ ($\le$), $\Omega$ ($\ge$), or $\Theta$ ($=$) to bound *that* function.
 
 Think of asymptotic notation as **inequality symbols for growth rates**:
 
@@ -324,14 +358,11 @@ Think of asymptotic notation as **inequality symbols for growth rates**:
 
 ### Choose the Function Before the Bound
 
-A common misconception is that "$O$ means worst case and $\Omega$ means best case." They are separate ideas:
+"$O$ means worst case and $\Omega$ means best case" is a myth—they are independent axes:
+- **Case** (best, average, worst) picks *which* cost function $f(n)$ you analyse.
+- **Notation** ($O$, $\Omega$, $\Theta$) bounds *that* function.
 
-- **Case** (best, average, worst) picks *which* cost function $f(n)$ you are analysing.
-- **Notation** ($O$, $\Omega$, $\Theta$) describes a bound on *that* function.
-
-For linear search:
-- Best-case time is $\Theta(1)$ (target is at index 0).
-- Worst-case time is $\Theta(n)$ (target is at the end or absent) — so $O(n)$ is a tight upper bound, and $O(n^2)$ is also a true (just loose) upper bound.
+For linear search: best case is $\Theta(1)$ (index 0); worst case is $\Theta(n)$ (end or absent)—so $O(n)$ is a tight upper bound, and $O(n^2)$ is also a true (just loose) upper bound.
 
 <section class="notation-definition" aria-labelledby="big-o--upper-bound">
 
@@ -389,18 +420,35 @@ For example, $n = o(n^2)$ because $n / n^2 \to 0$, whereas $n \neq o(n)$ because
 
 </aside>
 
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Pause & lock in Foundations (Sprints 1–3)"
+  body="You now have growth curves, the 6 counting rules, and O/Ω/Θ. Jump into a couple of Worked Examples or Review Questions before tackling Recursion Trees and Amortized Analysis."
+  problems={[
+    { label: "Worked Examples 1–4", href: "#example-1--constant-inner-loop" },
+    { label: "Review Q1–Q4", href: "#q1--upper-bound-or-tight-bound" },
+  ]}
+/>
+
+<PatternSprint
+  id="recursion-master-theorem"
+  tab="core"
+  num="4 / 5"
+  title="Recursion & Master Theorem"
+  complexity="Trees → Formula"
+  minutes="6m"
+>
+
 ## Analysing Recursive Algorithms
 
-Loops let you multiply iteration counts directly. Recursion instead expresses an algorithm's cost in terms of itself — a **recurrence relation**.
+> **Core idea:** Every divide-and-conquer recursion tree is a **3-way tug-of-war** between leaf work ($n^{\log_b a}$) and root work ($f(n)$): leaves win, tie ($\times \log n$), or root wins.
 
 ### Step 1: Write the Recurrence
 
-For any recursive function, identify three things:
-1. **Non-recursive work** done at the current call
-2. **Number of recursive calls** made
-3. **Size of each subproblem**
+Identify three things: **(1) non-recursive work**, **(2) number of recursive calls**, and **(3) subproblem size**.
 
-**Example — binary search:**
+**Example — binary search** (one call on half the range + constant work):
 
 ```python
 def binary_search(arr, target, lo, hi):
@@ -463,23 +511,15 @@ fn binary_search(arr: &[i32], target: i32, lo: usize, hi: usize) -> Option<usize
 }
 ```
 
-One recursive call on half the range, plus constant work:
-
 $$
-T(n) = T\!\left(\frac{n}{2}\right) + c
+T(n) = T\!\left(\frac{n}{2}\right) + c = T\!\left(\tfrac{n}{4}\right) + 2c = \cdots = T\!\left(\tfrac{n}{2^k}\right) + kc
 $$
 
-Unrolling (repeated substitution) makes the total obvious:
-
-$$
-T(n) = T\!\left(\tfrac{n}{2}\right) + c = T\!\left(\tfrac{n}{4}\right) + 2c = \cdots = T\!\left(\tfrac{n}{2^k}\right) + kc
-$$
-
-It hits the base case when $n / 2^k = 1$, i.e. $k = \log_2 n$, giving $T(n) = T(1) + c\log_2 n = \Theta(\log n)$.
+Base case hits at $n / 2^k = 1 \implies k = \log_2 n$, giving $T(n) = \Theta(\log n)$.
 
 ### Step 2: Picture the Recursion Tree First
 
-Now consider **merge sort** — two recursive calls on size $n/2$, plus a linear merge:
+Now consider **merge sort** — two calls on size $n/2$, plus an $O(n)$ merge ($T(n) = 2T(n/2) + n$):
 
 ```python
 def merge_sort(arr):
@@ -525,8 +565,6 @@ fn merge_sort(arr: &[i32]) -> Vec<i32> {
 }
 ```
 
-Recurrence: $T(n) = 2T(n/2) + n$. Draw the work done at each level of the call tree:
-
 ```text
 Level 0:            n                     → total = n
                  /     \
@@ -537,25 +575,14 @@ Level 2:    n/4 n/4 n/4 n/4               → total = n
 Level log₂n: 1   1  ...  1   (n leaves)   → total = n
 ```
 
-Every level does $n$ work, and there are $\log_2 n + 1$ levels — so total work is $n(\log_2 n + 1) = \Theta(n \log n)$.
-
-In general, any divide-and-conquer tree has a **tug-of-war** between the branching factor (which creates more nodes as you go down) and the shrinking subproblem size (which makes each node cheaper). Only three things can happen as you move down the tree:
-
-1. **Work explodes toward the leaves** (branching wins) $\implies$ the **leaves** dominate total work.
-2. **Work stays equal at every level** (tie, like merge sort) $\implies$ total work is **(work per level) $\times$ (number of levels)**, picking up a $\log n$ factor.
-3. **Work shrinks toward the leaves** (root wins, like $n + n/2 + n/4 + \cdots \leq 2n$) $\implies$ the **root** dominates total work.
+Every level does $n$ work across $\log_2 n + 1$ levels $\implies \Theta(n \log n)$. In general, only three shapes occur:
+1. **Work explodes toward the leaves** $\implies$ **leaves** dominate.
+2. **Work stays equal at every level** (tie) $\implies$ **(work per level) $\times$ ($\log n$ levels)**.
+3. **Work shrinks toward the leaves** $\implies$ **root** dominates.
 
 ### Step 3: The Master Theorem (Shortcut for Those Three Shapes)
 
-The Master Theorem turns that three-way tug-of-war into a formula for recurrences of the form:
-
-$$
-T(n) = aT\!\left(\frac{n}{b}\right) + f(n)
-$$
-
-where $a \geq 1$ is the number of subproblems, $b > 1$ is the shrink factor, and $f(n)$ is the non-recursive work at the root (with $T(1) = \Theta(1)$).
-
-The tree has $\log_b n$ levels and $a^{\log_b n} = n^{\log_b a}$ leaves. Define the **critical exponent** $c^* = \log_b a$, so **$n^{c^*}$ is the leaf work** and **$f(n)$ is the root work**:
+For equal-size splits $T(n) = aT\!\left(\frac{n}{b}\right) + f(n)$ ($a \geq 1$, $b > 1$), define critical exponent $c^* = \log_b a$ so **$n^{c^*}$ is leaf work** and **$f(n)$ is root work**:
 
 <div class="note-table" role="region" aria-labelledby="step-3-the-master-theorem-shortcut-for-those-three-shapes" tabindex="0">
 
@@ -567,7 +594,8 @@ The tree has $\log_b n$ levels and $a^{\log_b n} = n^{\log_b a}$ leaves. Define 
 
 </div>
 
-**Applying it to five common recurrences:**
+<details>
+<summary>5 common Master Theorem examples (expand to practice)</summary>
 
 <div class="note-table" role="region" aria-label="Master Theorem recurrence examples" tabindex="0">
 
@@ -581,17 +609,28 @@ The tree has $\log_b n$ levels and $a^{\log_b n} = n^{\log_b a}$ leaves. Define 
 
 </div>
 
-> The Master Theorem only applies to equal-size splits $T(n) = aT(n/b) + f(n)$. It does **not** apply to unequal splits like $T(n) = T(n/3) + T(2n/3) + n$ or subtractive recurrences like $T(n) = T(n-1) + O(1)$ — draw the recursion tree or unroll instead.
+</details>
+
+> **Boundary:** The Master Theorem only applies to equal-size splits $T(n) = aT(n/b) + f(n)$—**not** unequal splits like $T(n/3) + T(2n/3) + n$ or subtractive recurrences like $T(n-1) + O(1)$. Draw the tree or unroll instead.
+
+</PatternSprint>
+
+<PatternSprint
+  id="amortized-analysis"
+  tab="core"
+  num="5 / 5"
+  title="Amortized Analysis"
+  complexity="Sequence Average (No RNG)"
+  minutes="4m"
+>
 
 ## Amortized Analysis
 
-Sometimes an operation is almost always cheap, with an occasional expensive spike. A dynamic array (Python `list`, Rust `Vec`, JS `Array`) appends in $O(1)$ normally, but when it runs out of capacity it allocates a larger buffer and copies all $n$ elements — an $O(n)$ spike.
+> **Core idea:** Bound the **total cost of any sequence of $n$ operations** and divide by $n$—unlike average-case analysis, amortized guarantees hold for **every** sequence with zero randomness assumptions.
 
-If you only looked at the single worst call, you might think $n$ appends cost $O(n^2)$. **Amortized analysis** bounds the *total* cost of any sequence of $n$ operations and divides by $n$. Unlike average-case analysis, it makes **no randomness assumption** — the guarantee holds for *every* sequence.
+A dynamic array (Python `list`, Rust `Vec`, JS `Array`) appends in $O(1)$ normally, with an occasional $O(n)$ resize spike. Start at capacity $1$ and double when full:
 
 ### Trace It First: Doubling a Dynamic Array
-
-Start with capacity $1$ and double whenever the array is full. Watch the first 9 appends:
 
 <div class="note-table" role="region" aria-label="Dynamic array doubling trace" tabindex="0">
 
@@ -609,19 +648,41 @@ Start with capacity $1$ and double whenever the array is full. Watch the first 9
 
 </div>
 
-Notice the pattern: every time a resize gets twice as expensive, you also get twice as many cheap $O(1)$ appends before the next resize. Across $n$ appends, the resize copies form a geometric sum $1 + 2 + 4 + \cdots < 2n$. Adding the $n$ new-element writes gives fewer than $3n$ total writes — **amortized $\Theta(1)$ per append**.
-
-*(CPython lists use a smaller over-allocation factor than 2×, which still grows geometrically and preserves amortized $O(1)$ append.)*
+Every time a resize doubles in cost, you get twice as many cheap $O(1)$ appends before the next spike. Resize copies sum to $1 + 2 + 4 + \cdots < 2n$; plus $n$ writes gives $< 3n$ total writes = **amortized $\Theta(1)$ per append**. *(CPython uses a smaller geometric factor than 2×, which still preserves amortized $O(1)$.)*
 
 ### Three Ways to Prove Amortized Bounds
 
-- **Aggregate method:** Sum the total cost of $n$ operations directly and divide by $n$ (what we just did above).
-- **Accounting (banker's) method:** Overcharge cheap operations and save the surplus as "credit" on elements to pay for future expensive operations. Example: a stack with `multipop(k)` charges 2 credits per `push` (1 to push, 1 stored on the item to pay for its eventual pop). Since every item can be popped at most once, $n$ total operations cost at most $2n = O(n)$, or amortized $O(1)$ each.
-- **Potential method:** Define a potential function $\Phi(\text{state}) \geq 0$ representing stored "energy" in the structure; amortized cost is $\text{actual cost} + \Delta\Phi$. Most general (used for splay trees and Fibonacci heaps), rarely required in standard interviews.
+- **Aggregate method:** Sum the total cost of $n$ operations directly and divide by $n$ (what we just did).
+- **Accounting (banker's) method:** Overcharge cheap ops and store credits on elements to pay for later spikes (e.g., charge `2` credits per `push` to pre-pay `multipop(k)` → $\le 2n = O(n)$ total).
+- **Potential method:** Define $\Phi(\text{state}) \geq 0$ as stored energy; amortized cost = $\text{actual cost} + \Delta\Phi$. Most general (splay trees, Fibonacci heaps), rarely needed in standard interviews.
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Concepts Complete — Practice with Worked Examples or 10 Qs!"
+  body="Switch to Worked Examples (8 step-by-step code derivations) or test yourself immediately on the 10 Review Questions."
+  problems={[
+    { label: "Worked Examples (8)", href: "#worked-examples" },
+    { label: "Common Mistakes & 10 Qs", href: "#common-mistakes" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Worked Examples" badge="8 sprints">
 
 ## Worked Examples
 
-Use the same sequence each time: identify the input size and assumptions, read the code, then count the work under the cost model above.
+Use the same sequence each time: identify the input size and assumptions, read the code, then count the work under the cost model. Turn on **Focus: On (1 card)** above to step through one example at a time.
+
+<PatternSprint
+  id="ex-1-constant-inner"
+  tab="extensions"
+  num="1 / 8"
+  title="Ex 1: Constant Inner Loop"
+  complexity="Θ(n) · O(1)"
+  minutes="2m"
+>
 
 <section class="worked-example" aria-labelledby="example-1--constant-inner-loop">
 
@@ -684,6 +745,17 @@ Since $1 \cdot n \leq 100n \leq 100 \cdot n$ for all $n \geq 1$, the bound is ti
 </div>
 
 </section>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ex-2-triangular-sum"
+  tab="extensions"
+  num="2 / 8"
+  title="Ex 2: Triangular Sum"
+  complexity="Θ(n²) · O(1)"
+  minutes="2m"
+>
 
 <section class="worked-example" aria-labelledby="example-2--triangular-sum">
 
@@ -750,6 +822,17 @@ So $S = \frac{n(n-1)}{2} = \frac{1}{2}n^2 - \frac{1}{2}n$. For $n \geq 2$, $\fra
 </div>
 
 </section>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ex-3-log-while"
+  tab="extensions"
+  num="3 / 8"
+  title="Ex 3: Logarithmic Halving"
+  complexity="Θ(log n) · O(1)"
+  minutes="3m"
+>
 
 <section class="worked-example" aria-labelledby="example-3--logarithmic-while-loop">
 
@@ -835,6 +918,17 @@ Doubling $n$ adds only one iteration because the first halving brings $2n$ back 
 
 </section>
 
+</PatternSprint>
+
+<PatternSprint
+  id="ex-4-halving-nested"
+  tab="extensions"
+  num="4 / 8"
+  title="Ex 4: Halving Inside Linear Loop"
+  complexity="Θ(n log n) · O(1)"
+  minutes="2m"
+>
+
 <section class="worked-example" aria-labelledby="example-4--halving-inside-a-linear-loop">
 
 ### Example 4 — Halving inside a linear loop
@@ -893,6 +987,26 @@ For the lower bound, look only at the top half $i \geq n/2$: each of those $\app
 </div>
 
 </section>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Halfway through Worked Examples (4 / 8)"
+  body="Take a breath! Examples 1–4 covered loop counting. Next up: sorts, worst-case duplicate traps, and branching recursion vs. memoisation."
+  problems={[
+    { label: "Jump to Review Q2", href: "#q2--a-logarithmic-loop-inside-a-linear-loop" },
+    { label: "Continue to Example 5", href: "#example-5--sequential-passes-plus-a-sort" },
+  ]}
+/>
+
+<PatternSprint
+  id="ex-5-passes-plus-sort"
+  tab="extensions"
+  num="5 / 8"
+  title="Ex 5: Passes + Sort"
+  complexity="Θ(n log n)"
+  minutes="2m"
+>
 
 <section class="worked-example" aria-labelledby="example-5--sequential-passes-plus-a-sort">
 
@@ -957,6 +1071,17 @@ The three sequential steps add: $T(n) = c_1 n + c_2 n\log_2 n + c_3 n$. For $n \
 </div>
 
 </section>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ex-6-bsearch-dup-scan"
+  tab="extensions"
+  num="6 / 8"
+  title="Ex 6: Binary Search + Linear Scan"
+  complexity="Θ(n) worst · O(1)"
+  minutes="3m"
+>
 
 <section class="worked-example" aria-labelledby="example-6--binary-search--linear-duplicate-scan">
 
@@ -1061,6 +1186,17 @@ fn example(arr: &[i32], target: i32) -> Option<usize> {
 
 </section>
 
+</PatternSprint>
+
+<PatternSprint
+  id="ex-7-fib-vs-memo"
+  tab="extensions"
+  num="7 / 8"
+  title="Ex 7: Branching Recursion vs. Memo"
+  complexity="Θ(φⁿ) vs Θ(n)"
+  minutes="3m"
+>
+
 <section class="worked-example" aria-labelledby="example-7--branching-recursion-vs-memoisation">
 
 ### Example 7 — Branching recursion vs. memoisation
@@ -1147,6 +1283,17 @@ fn fib_memo(n: u64, memo: &mut HashMap<u64, u64>) -> u64 {
 
 </section>
 
+</PatternSprint>
+
+<PatternSprint
+  id="ex-8-grid-recursion"
+  tab="extensions"
+  num="8 / 8"
+  title="Ex 8: Two-Variable Grid Recursion"
+  complexity="Exp vs Θ(n·m)"
+  minutes="3m"
+>
+
 <section class="worked-example" aria-labelledby="example-8--two-variable-grid-recursion">
 
 ### Example 8 — Two-variable grid recursion
@@ -1198,6 +1345,12 @@ fn paths(n: u64, m: u64) -> u64 {
 </div>
 
 </section>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Mistakes & Review" badge="10 Qs">
 
 ## Common Mistakes
 
@@ -1399,3 +1552,5 @@ Recursive DFS over an already-built **balanced binary tree** of $n$ nodes, doing
 - **Read code & algorithm costs:** [Time Complexity](../time-complexity/) — pattern recognition, constraint heuristics, data structures, sorting, and graphs.
 - **Reason about memory:** [Space Complexity](../space-complexity/) — auxiliary vs. total space, live call-stack traces, and time-space trade-offs.
 - **Practice drills:** [Time Complexity Interview Questions](../time_complexity_interview_questions/) and [Space Complexity Questions](../space-complexity-questions/).
+
+</StudySection>
