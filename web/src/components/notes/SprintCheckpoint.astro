@@ -1,0 +1,92 @@
+---
+export interface CheckpointProblem {
+	label: string;
+	href: string;
+}
+
+interface Props {
+	title: string;
+	body: string;
+	problems: CheckpointProblem[];
+}
+
+const { title, body, problems } = Astro.props;
+---
+
+<aside class="sprint-checkpoint" data-sprint-checkpoint data-no-highlight>
+	<div class="sprint-checkpoint__copy">
+		<p class="sprint-checkpoint__title">⏸ {title}</p>
+		<p class="sprint-checkpoint__body">{body}</p>
+	</div>
+	<div class="sprint-checkpoint__links">
+		{problems.map((problem) => (
+			<a class="sprint-checkpoint__pill" href={problem.href}>
+				{problem.label} →
+			</a>
+		))}
+	</div>
+</aside>
+
+<style>
+	.sprint-checkpoint {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding: var(--space-4) var(--space-5);
+		margin: var(--space-5) 0;
+		border-radius: var(--radius-md);
+		background: var(--easy-glow);
+		border: 1px solid color-mix(in srgb, var(--status-easy) 42%, transparent);
+	}
+
+	.sprint-checkpoint[hidden] {
+		display: none;
+	}
+
+	.sprint-checkpoint__copy {
+		flex: 1 1 260px;
+	}
+
+	.sprint-checkpoint__title {
+		margin: 0 0 0.25rem;
+		font-size: var(--fs-base);
+		font-weight: 700;
+		color: var(--status-easy);
+		line-height: var(--lh-tight);
+	}
+
+	.sprint-checkpoint__body {
+		margin: 0;
+		font-size: var(--fs-sm);
+		color: var(--muted);
+		line-height: var(--lh-snug);
+	}
+
+	.sprint-checkpoint__links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+	}
+
+	.sprint-checkpoint__pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.38rem 0.8rem;
+		border-radius: var(--radius-pill);
+		background: var(--panel);
+		border: 1px solid color-mix(in srgb, var(--status-easy) 55%, transparent);
+		color: var(--text);
+		font-size: var(--fs-fine);
+		font-weight: 600;
+		text-decoration: none;
+		transition: background var(--dur-fast), border-color var(--dur-fast);
+	}
+
+	.sprint-checkpoint__pill:hover {
+		background: var(--easy-soft);
+		border-color: var(--status-easy);
+		text-decoration: none;
+	}
+</style>

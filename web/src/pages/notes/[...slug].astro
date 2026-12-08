@@ -4,6 +4,7 @@ import CodeTabs from "../../components/CodeTabs.astro";
 import { withBase } from "../../lib/url";
 import LastVisited from "../../components/LastVisited.astro";
 import NoteHighlighter from "../../components/NoteHighlighter.astro";
+import NoteStudyShell from "../../components/notes/NoteStudyShell.astro";
 import Layout from "../../layouts/Layout.astro";
 import { courses, exerciseHref, moduleHref, modules } from "../../data/roadmap";
 
@@ -17,6 +18,7 @@ export async function getStaticPaths() {
 
 const { note } = Astro.props;
 const { Content } = await render(note);
+const hasStudyModes = Boolean(note.body?.includes("<StudySection"));
 const course = note.data.courseId ? courses.find((entry) => entry.id === note.data.courseId) : undefined;
 const module = note.data.moduleId ? modules.find((entry) => entry.id === note.data.moduleId) : undefined;
 const moduleLink = note.data.moduleId ? moduleHref(note.data.moduleId) : undefined;
@@ -79,9 +81,17 @@ const kindLabel = note.data.kind === "template"
 		</aside>
 	)}
 
-	<article class:list={["prose", { "asymptotic-note": note.id === "asymptotic-analysis" }]}>
-		<Content />
-	</article>
+	{hasStudyModes ? (
+		<NoteStudyShell noteId={note.id}>
+			<article class="prose">
+				<Content />
+			</article>
+		</NoteStudyShell>
+	) : (
+		<article class:list={["prose", { "asymptotic-note": note.id === "asymptotic-analysis" }]}>
+			<Content />
+		</article>
+	)}
 	<CodeTabs />
 	<NoteHighlighter noteId={note.id} />
 	<LastVisited title={note.data.title} kind="Notes" />

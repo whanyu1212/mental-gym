@@ -1,0 +1,24 @@
+---
+interface Props {
+	tab: "core" | "extensions" | "reference";
+	label: string;
+	badge?: string;
+}
+
+const { tab, label, badge = "" } = Astro.props;
+---
+
+<section
+	class="study-section"
+	data-study-tab={tab}
+	data-study-label={label}
+	data-study-badge={badge}
+>
+	<slot />
+</section>
+
+<style>
+	.study-section[hidden] {
+		display: none;
+	}
+</style>

@@ -1,0 +1,934 @@
+---
+interface Props {
+	noteId: string;
+}
+
+const { noteId } = Astro.props;
+---
+
+<note-study-shell data-study-note-id={noteId}>
+	<div class="study-controls" data-study-controls hidden>
+		<div class="study-top-progress" aria-hidden="true">
+			<div class="study-top-progress__fill" data-study-top-fill></div>
+		</div>
+
+		<div class="study-bar">
+			<div class="study-tabs" role="tablist" aria-label="Note sections" data-study-tabs></div>
+
+			<div class="study-actions">
+				<button
+					type="button"
+					class="study-action-btn"
+					data-study-focus-toggle
+					aria-pressed="false"
+					title="Show one pattern at a time"
+				>
+					Focus: Off
+				</button>
+				<button
+					type="button"
+					class="study-action-btn"
+					data-study-details-toggle
+					aria-pressed="false"
+					title="Expand or collapse all answers, proofs, and follow-ups"
+				>
+					Expand all
+				</button>
+			</div>
+		</div>
+
+		<div class="study-focus-bar" data-study-focus-bar hidden>
+			<div class="study-focus-head">
+				<span class="study-focus-label" data-study-focus-label></span>
+				<span class="study-focus-counter" data-study-focus-counter></span>
+			</div>
+			<div class="study-seg-bar" data-study-seg-bar aria-label="Sprint progress"></div>
+		</div>
+	</div>
+
+	<div class="study-body">
+		<div class="study-main">
+			<slot />
+
+			<nav class="study-focus-nav" data-study-focus-nav aria-label="Focus sprint navigation" hidden>
+				<button type="button" class="study-nav-btn" data-study-prev>← Previous Pattern</button>
+				<span class="study-nav-status" data-study-nav-status></span>
+				<button type="button" class="study-nav-btn study-nav-btn--primary" data-study-next>
+					Next Pattern →
+				</button>
+			</nav>
+		</div>
+
+		<aside class="study-rail" data-study-rail aria-label="Sprint progress" hidden>
+			<div class="study-rail__card">
+				<p class="study-rail__eyebrow">
+					<span data-study-rail-title>Progress</span>
+					<span class="study-rail__count" data-study-rail-count>0 / 0</span>
+				</p>
+				<div class="study-rail__bar" aria-hidden="true">
+					<div class="study-rail__fill" data-study-rail-fill></div>
+				</div>
+				<ul class="study-rail__list" data-study-rail-list></ul>
+			</div>
+		</aside>
+	</div>
+</note-study-shell>
+
+<script>
+	import {
+		computeVisibility,
+		loadNoteStudyState,
+		revealTarget,
+		saveNoteStudyState,
+		selectActiveSprint,
+		setStudyTab,
+		sprintsForTab,
+		stepFocusSprint,
+		toggleFocusMode,
+		toggleSprintCompleted,
+		type NoteStudyState,
+		type SectionMeta,
+		type SectionTabId,
+		type SprintMeta,
+		type StorageLike,
+		type StudyTabId,
+	} from "../../scripts/note-study-mode";
+
+	function safeStorage(): StorageLike | null {
+		try {
+			return window.localStorage;
+		} catch {
+			return null;
+		}
+	}
+
+	class NoteStudyShell extends HTMLElement {
+		private studyNoteId = "";
+		private sections: { meta: SectionMeta; el: HTMLElement }[] = [];
+		private sprints: { meta: SprintMeta; el: HTMLElement }[] = [];
+		private checkpoints: HTMLElement[] = [];
+		private launchpads: HTMLElement[] = [];
+		private state!: NoteStudyState;
+		private detailsExpanded = false;
+
+		private controlsEl!: HTMLElement;
+		private tabsEl!: HTMLElement;
+		private focusToggleBtn!: HTMLButtonElement;
+		private detailsToggleBtn!: HTMLButtonElement;
+		private topFillEl!: HTMLElement;
+		private focusBarEl!: HTMLElement;
+		private focusLabelEl!: HTMLElement;
+		private focusCounterEl!: HTMLElement;
+		private segBarEl!: HTMLElement;
+		private focusNavEl!: HTMLElement;
+		private prevBtn!: HTMLButtonElement;
+		private nextBtn!: HTMLButtonElement;
+		private navStatusEl!: HTMLElement;
+		private railEl!: HTMLElement;
+		private railTitleEl!: HTMLElement;
+		private railCountEl!: HTMLElement;
+		private railFillEl!: HTMLElement;
+		private railListEl!: HTMLElement;
+
+		connectedCallback() {
+			this.studyNoteId = this.dataset.studyNoteId ?? "";
+			const sectionEls = Array.from(
+				this.querySelectorAll<HTMLElement>("[data-study-tab]"),
+			);
+			if (sectionEls.length === 0) return;
+
+			this.sections = sectionEls.map((el) => ({
+				el,
+				meta: {
+					tab: (el.dataset.studyTab ?? "core") as SectionTabId,
+					label: el.dataset.studyLabel ?? el.dataset.studyTab ?? "",
+					badge: el.dataset.studyBadge ?? "",
+				},
+			}));
+
+			const sprintEls = Array.from(
+				this.querySelectorAll<HTMLElement>("[data-sprint-id]"),
+			);
+			this.sprints = sprintEls.map((el) => {
+				const heading = el.querySelector<HTMLElement>("h3[id], h4[id]");
+				return {
+					el,
+					meta: {
+						id: el.dataset.sprintId ?? "",
+						tab: (el.dataset.sprintTab ?? "core") as SectionTabId,
+						title: el.dataset.sprintTitle ?? heading?.textContent?.trim() ?? "",
+						num: el.dataset.sprintNum ?? "",
+						time: el.dataset.sprintTime ?? "",
+						anchorId: heading?.id ?? "",
+					},
+				};
+			});
+
+			this.checkpoints = Array.from(
+				this.querySelectorAll<HTMLElement>("[data-sprint-checkpoint]"),
+			);
+			this.launchpads = Array.from(
+				this.querySelectorAll<HTMLElement>(".note-launchpad"),
+			);
+
+			this.controlsEl = this.querySelector("[data-study-controls]") as HTMLElement;
+			this.tabsEl = this.querySelector("[data-study-tabs]") as HTMLElement;
+			this.focusToggleBtn = this.querySelector("[data-study-focus-toggle]") as HTMLButtonElement;
+			this.detailsToggleBtn = this.querySelector("[data-study-details-toggle]") as HTMLButtonElement;
+			this.topFillEl = this.querySelector("[data-study-top-fill]") as HTMLElement;
+			this.focusBarEl = this.querySelector("[data-study-focus-bar]") as HTMLElement;
+			this.focusLabelEl = this.querySelector("[data-study-focus-label]") as HTMLElement;
+			this.focusCounterEl = this.querySelector("[data-study-focus-counter]") as HTMLElement;
+			this.segBarEl = this.querySelector("[data-study-seg-bar]") as HTMLElement;
+			this.focusNavEl = this.querySelector("[data-study-focus-nav]") as HTMLElement;
+			this.prevBtn = this.querySelector("[data-study-prev]") as HTMLButtonElement;
+			this.nextBtn = this.querySelector("[data-study-next]") as HTMLButtonElement;
+			this.navStatusEl = this.querySelector("[data-study-nav-status]") as HTMLElement;
+			this.railEl = this.querySelector("[data-study-rail]") as HTMLElement;
+			this.railTitleEl = this.querySelector("[data-study-rail-title]") as HTMLElement;
+			this.railCountEl = this.querySelector("[data-study-rail-count]") as HTMLElement;
+			this.railFillEl = this.querySelector("[data-study-rail-fill]") as HTMLElement;
+			this.railListEl = this.querySelector("[data-study-rail-list]") as HTMLElement;
+
+			this.state = loadNoteStudyState(
+				this.studyNoteId,
+				this.sections.map((s) => s.meta),
+				this.sprints.map((s) => s.meta),
+				safeStorage(),
+			);
+
+			this.classList.add("is-enhanced");
+			this.controlsEl.hidden = false;
+			this.railEl.hidden = this.sprints.length === 0;
+
+			this.buildTabButtons();
+			this.bindEvents();
+			const initialHashId = this.handleHash(false);
+			this.render();
+			if (initialHashId) {
+				requestAnimationFrame(() =>
+					document.getElementById(initialHashId)?.scrollIntoView(),
+				);
+			}
+		}
+
+		private buildTabButtons() {
+			this.tabsEl.innerHTML = "";
+			const defs: { id: StudyTabId; label: string; badge: string }[] = [
+				...this.sections.map((s) => ({
+					id: s.meta.tab as StudyTabId,
+					label: s.meta.label,
+					badge: s.meta.badge ?? "",
+				})),
+				{ id: "all", label: "All", badge: "Full" },
+			];
+
+			for (const def of defs) {
+				const btn = document.createElement("button");
+				btn.type = "button";
+				btn.className = "study-tab";
+				btn.setAttribute("role", "tab");
+				btn.dataset.tabId = def.id;
+				btn.textContent = def.label;
+				if (def.badge) {
+					const badge = document.createElement("span");
+					badge.className = "study-tab__badge";
+					badge.textContent = def.badge;
+					btn.append(" ", badge);
+				}
+				btn.addEventListener("click", () => {
+					this.state = setStudyTab(
+						this.state,
+						def.id,
+						this.sprints.map((s) => s.meta),
+					);
+					this.persistAndRender();
+				});
+				btn.addEventListener("keydown", (event) => {
+					const tabs = Array.from(
+						this.tabsEl.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+					);
+					const index = tabs.indexOf(btn);
+					let nextIndex = -1;
+					if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+					else if (event.key === "ArrowLeft")
+						nextIndex = (index - 1 + tabs.length) % tabs.length;
+					else if (event.key === "Home") nextIndex = 0;
+					else if (event.key === "End") nextIndex = tabs.length - 1;
+					if (nextIndex < 0) return;
+
+					event.preventDefault();
+					const nextTab = tabs[nextIndex];
+					const targetId = nextTab.dataset.tabId as StudyTabId | undefined;
+					if (!targetId) return;
+					this.state = setStudyTab(
+						this.state,
+						targetId,
+						this.sprints.map((s) => s.meta),
+					);
+					this.persistAndRender();
+					nextTab.focus();
+				});
+				this.tabsEl.appendChild(btn);
+			}
+		}
+
+		private bindEvents() {
+			this.focusToggleBtn.addEventListener("click", () => {
+				this.state = toggleFocusMode(
+					this.state,
+					this.sprints.map((s) => s.meta),
+				);
+				this.persistAndRender();
+			});
+
+			this.detailsToggleBtn.addEventListener("click", () => {
+				this.detailsExpanded = !this.detailsExpanded;
+				const detailsList = this.querySelectorAll<HTMLDetailsElement>("article.prose details");
+				for (const el of detailsList) {
+					el.open = this.detailsExpanded;
+				}
+				this.detailsToggleBtn.setAttribute("aria-pressed", String(this.detailsExpanded));
+				this.detailsToggleBtn.textContent = this.detailsExpanded
+					? "Collapse all"
+					: "Expand all";
+			});
+
+			this.prevBtn.addEventListener("click", () => {
+				this.state = stepFocusSprint(
+					this.state,
+					-1,
+					this.sprints.map((s) => s.meta),
+				);
+				this.persistAndRender();
+				this.scrollToControls();
+			});
+
+			this.nextBtn.addEventListener("click", () => {
+				this.state = stepFocusSprint(
+					this.state,
+					1,
+					this.sprints.map((s) => s.meta),
+				);
+				this.persistAndRender();
+				this.scrollToControls();
+			});
+
+			// Launchpad jump chips
+			for (const jump of this.querySelectorAll<HTMLElement>("[data-study-jump]")) {
+				jump.addEventListener("click", () => {
+					const target = jump.dataset.studyJump as StudyTabId | undefined;
+					if (!target) return;
+					this.state = setStudyTab(
+						this.state,
+						target,
+						this.sprints.map((s) => s.meta),
+					);
+					if (target === "all" || target === "reference") {
+						this.state = { ...this.state, focus: false };
+					}
+					this.persistAndRender();
+					this.scrollToControls();
+				});
+			}
+
+			// Per-sprint "Mark done" buttons inside PatternSprint
+			for (const btn of this.querySelectorAll<HTMLButtonElement>("[data-sprint-toggle]")) {
+				btn.addEventListener("click", () => {
+					const id = btn.dataset.sprintToggle;
+					if (!id) return;
+					this.state = toggleSprintCompleted(this.state, id);
+					this.persistAndRender();
+				});
+			}
+
+			// Intercept internal #hash links so clicking a link pointing into a hidden
+			// tab/sprint reveals that section first.
+			this.addEventListener("click", (event) => {
+				const link = (event.target as HTMLElement | null)?.closest<HTMLAnchorElement>(
+					'a[href^="#"]',
+				);
+				if (!link) return;
+				const hash = link.getAttribute("href");
+				if (!hash || hash.length <= 1) return;
+				const revealed = this.revealElementById(hash.slice(1));
+				if (revealed) {
+					this.persistAndRender();
+				}
+			});
+
+			window.addEventListener("hashchange", () => {
+				if (this.handleHash(true)) {
+					this.persistAndRender();
+				}
+			});
+		}
+
+		private handleHash(shouldScroll: boolean): string | null {
+			const raw = window.location.hash;
+			if (!raw || raw.length <= 1) return null;
+			let id = raw.slice(1);
+			try {
+				id = decodeURIComponent(id);
+			} catch {
+				// Keep raw fragment if percent-encoding is malformed.
+			}
+			const target = document.getElementById(id);
+			if (!target || !this.contains(target)) return null;
+			this.revealElementById(id);
+			if (shouldScroll) {
+				requestAnimationFrame(() => target.scrollIntoView({ behavior: "smooth" }));
+			}
+			return id;
+		}
+
+		private revealElementById(id: string): boolean {
+			const target = document.getElementById(id);
+			if (!target || !this.contains(target)) return false;
+
+			const sectionEl = target.closest<HTMLElement>("[data-study-tab]");
+			const sprintEl = target.closest<HTMLElement>("[data-sprint-id]");
+			const targetTab = (sectionEl?.dataset.studyTab as SectionTabId | undefined) ?? null;
+			const targetSprintId = sprintEl?.dataset.sprintId ?? null;
+
+			// Open any enclosing <details> so the target is visible
+			let parent: HTMLElement | null = target.parentElement;
+			while (parent && parent !== this) {
+				if (parent.tagName === "DETAILS") {
+					(parent as HTMLDetailsElement).open = true;
+				}
+				parent = parent.parentElement;
+			}
+
+			const next = revealTarget(
+				this.state,
+				targetTab,
+				targetSprintId,
+				this.sprints.map((s) => s.meta),
+			);
+			const changed =
+				next.tab !== this.state.tab ||
+				next.focus !== this.state.focus ||
+				next.activeSprintId !== this.state.activeSprintId;
+			this.state = next;
+			return changed;
+		}
+
+		private scrollToControls() {
+			this.controlsEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+		}
+
+		private persistAndRender() {
+			saveNoteStudyState(this.studyNoteId, this.state, safeStorage());
+			this.render();
+		}
+
+		private render() {
+			const activeEl = document.activeElement as HTMLElement | null;
+			const focusedRailId =
+				activeEl && this.railListEl.contains(activeEl)
+					? (activeEl.dataset.railFocusKey ?? null)
+					: null;
+			const focusedSegId =
+				activeEl && this.segBarEl.contains(activeEl)
+					? (activeEl.dataset.segSprintId ?? null)
+					: null;
+
+			const sprintMetas = this.sprints.map((s) => s.meta);
+			const sectionMetas = this.sections.map((s) => s.meta);
+			const plan = computeVisibility(this.state, sectionMetas, sprintMetas);
+			const completedSet = new Set(this.state.completed);
+
+			// Update tab buttons
+			for (const btn of this.tabsEl.querySelectorAll<HTMLButtonElement>(".study-tab")) {
+				const selected = btn.dataset.tabId === this.state.tab;
+				btn.setAttribute("aria-selected", String(selected));
+				btn.tabIndex = selected ? 0 : -1;
+				btn.classList.toggle("is-active", selected);
+			}
+
+			// Update Focus button
+			this.focusToggleBtn.setAttribute("aria-pressed", String(this.state.focus));
+			this.focusToggleBtn.classList.toggle("is-active", this.state.focus);
+			this.focusToggleBtn.textContent = this.state.focus ? "Focus: On (1 card)" : "Focus: Off";
+
+			// Show/hide study sections
+			for (const section of this.sections) {
+				section.el.hidden = !plan.visibleTabs.has(section.meta.tab);
+			}
+
+			// Show/hide individual sprints
+			for (const sprint of this.sprints) {
+				sprint.el.hidden = !plan.visibleSprintIds.has(sprint.meta.id);
+				const doneBtn = sprint.el.querySelector<HTMLButtonElement>("[data-sprint-toggle]");
+				if (doneBtn) {
+					const isDone = completedSet.has(sprint.meta.id);
+					doneBtn.setAttribute("aria-pressed", String(isDone));
+					doneBtn.textContent = isDone ? "✓ Done" : "○ Mark done";
+				}
+			}
+
+			// Show/hide checkpoints (hidden in Focus mode)
+			for (const cp of this.checkpoints) {
+				const ownerSection = cp.closest<HTMLElement>("[data-study-tab]");
+				const tabVisible = ownerSection
+					? plan.visibleTabs.has(ownerSection.dataset.studyTab as SectionTabId)
+					: true;
+				cp.hidden = !plan.showCheckpoints || !tabVisible;
+			}
+
+			// Focus stepper UI
+			const showFocus = this.state.focus && plan.focusSprints.length > 0;
+			this.classList.toggle("is-focus", showFocus);
+			for (const launchpad of this.launchpads) {
+				launchpad.hidden = showFocus;
+			}
+			this.focusBarEl.hidden = !showFocus;
+			this.focusNavEl.hidden = !showFocus;
+			if (showFocus) {
+				const active = plan.focusSprints[plan.activeFocusIndex];
+				this.focusLabelEl.textContent = active ? active.title : "";
+				this.focusCounterEl.textContent = `Sprint ${plan.activeFocusIndex + 1} of ${plan.focusSprints.length}`;
+				this.navStatusEl.textContent = `${plan.activeFocusIndex + 1} / ${plan.focusSprints.length}`;
+				this.prevBtn.disabled = plan.activeFocusIndex === 0;
+				this.nextBtn.disabled = plan.activeFocusIndex >= plan.focusSprints.length - 1;
+
+				this.segBarEl.innerHTML = "";
+				this.segBarEl.style.gridTemplateColumns = `repeat(${plan.focusSprints.length}, minmax(0, 1fr))`;
+				for (const [idx, sprint] of plan.focusSprints.entries()) {
+					const seg = document.createElement("button");
+					seg.type = "button";
+					seg.className = "study-seg";
+					seg.dataset.segSprintId = sprint.id;
+					if (completedSet.has(sprint.id)) seg.classList.add("is-done");
+					if (idx === plan.activeFocusIndex) seg.classList.add("is-active");
+					seg.title = `${sprint.num}: ${sprint.title}`;
+					seg.setAttribute("aria-label", `Jump to ${sprint.title}`);
+					seg.addEventListener("click", () => {
+						this.state = selectActiveSprint(this.state, sprint.id, sprintMetas);
+						this.persistAndRender();
+					});
+					this.segBarEl.appendChild(seg);
+				}
+				if (focusedSegId) {
+					this.segBarEl
+						.querySelector<HTMLElement>(`[data-seg-sprint-id="${CSS.escape(focusedSegId)}"]`)
+						?.focus();
+				}
+			}
+
+			// Progress rail
+			const railSprints =
+				this.state.tab === "reference"
+					? sprintsForTab("core", sprintMetas)
+					: sprintsForTab(this.state.tab, sprintMetas);
+			const railTotal = railSprints.length;
+			const railDone = railSprints.filter((s) => completedSet.has(s.id)).length;
+			const overallDone = sprintMetas.filter((s) => completedSet.has(s.id)).length;
+			const overallPct =
+				sprintMetas.length > 0 ? Math.round((overallDone / sprintMetas.length) * 100) : 0;
+			const railPct = railTotal > 0 ? Math.round((railDone / railTotal) * 100) : 0;
+
+			this.topFillEl.style.width = `${overallPct}%`;
+			this.railTitleEl.textContent =
+				this.state.tab === "extensions"
+					? "Extensions Progress"
+					: this.state.tab === "all"
+						? "All Patterns"
+						: "Core 150 Progress";
+			this.railCountEl.textContent = `${railDone} / ${railTotal}`;
+			this.railFillEl.style.width = `${railPct}%`;
+
+			this.railListEl.innerHTML = "";
+			for (const sprint of railSprints) {
+				const li = document.createElement("li");
+				li.className = "study-rail__item";
+				if (completedSet.has(sprint.id)) li.classList.add("is-done");
+				if (this.state.focus && sprint.id === this.state.activeSprintId) {
+					li.classList.add("is-current");
+				}
+
+				const cb = document.createElement("input");
+				cb.type = "checkbox";
+				cb.checked = completedSet.has(sprint.id);
+				cb.dataset.railFocusKey = `cb:${sprint.id}`;
+				cb.setAttribute("aria-label", `Mark ${sprint.title} done`);
+				cb.addEventListener("change", () => {
+					this.state = toggleSprintCompleted(this.state, sprint.id);
+					this.persistAndRender();
+				});
+
+				const link = document.createElement("a");
+				link.href = sprint.anchorId ? `#${sprint.anchorId}` : "#";
+				link.dataset.railFocusKey = `link:${sprint.id}`;
+				link.textContent = sprint.title;
+				link.addEventListener("click", (event) => {
+					event.preventDefault();
+					this.state = selectActiveSprint(this.state, sprint.id, sprintMetas);
+					this.persistAndRender();
+					if (!this.state.focus && sprint.anchorId) {
+						document.getElementById(sprint.anchorId)?.scrollIntoView({ behavior: "smooth" });
+					} else {
+						this.scrollToControls();
+					}
+				});
+
+				li.append(cb, link);
+				if (sprint.time) {
+					const time = document.createElement("span");
+					time.className = "study-rail__time";
+					time.textContent = sprint.time;
+					li.append(time);
+				}
+				this.railListEl.appendChild(li);
+			}
+			if (focusedRailId) {
+				this.railListEl
+					.querySelector<HTMLElement>(`[data-rail-focus-key="${CSS.escape(focusedRailId)}"]`)
+					?.focus();
+			}
+		}
+	}
+
+	if (!customElements.get("note-study-shell")) {
+		customElements.define("note-study-shell", NoteStudyShell);
+	}
+</script>
+
+<style>
+	note-study-shell {
+		display: block;
+	}
+
+	.study-controls {
+		margin: 0 0 var(--space-5);
+	}
+
+	.study-top-progress {
+		height: 3px;
+		background: var(--border);
+		border-radius: var(--radius-pill);
+		overflow: hidden;
+		margin-bottom: var(--space-3);
+	}
+
+	.study-top-progress__fill {
+		height: 100%;
+		width: 0%;
+		background: var(--status-easy);
+		transition: width 0.25s ease;
+	}
+
+	.study-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		padding-bottom: var(--space-3);
+		border-bottom: 1px solid var(--border);
+	}
+
+	.study-tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	.study-tabs :global(.study-tab) {
+		appearance: none;
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--muted);
+		font-family: var(--font-sans);
+		font-size: var(--fs-sm);
+		font-weight: 600;
+		padding: 0.45rem 0.85rem;
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+	}
+
+	.study-tabs :global(.study-tab:hover) {
+		color: var(--text);
+		border-color: var(--accent-ring);
+	}
+
+	.study-tabs :global(.study-tab.is-active) {
+		background: var(--accent-soft);
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+
+	.study-tabs :global(.study-tab__badge) {
+		font-family: var(--font-mono);
+		font-size: var(--fs-micro);
+		padding: 0.1rem 0.4rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-strong);
+		color: var(--muted);
+	}
+
+	.study-tabs :global(.study-tab.is-active .study-tab__badge) {
+		background: var(--accent);
+		color: var(--on-accent);
+	}
+
+	.study-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+
+	.study-action-btn {
+		appearance: none;
+		border: 1px solid var(--border);
+		background: var(--surface-base);
+		color: var(--muted);
+		font-family: var(--font-sans);
+		font-size: var(--fs-fine);
+		font-weight: 600;
+		padding: 0.42rem 0.78rem;
+		border-radius: var(--radius-pill);
+		cursor: pointer;
+		transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast);
+	}
+
+	.study-action-btn:hover {
+		color: var(--text);
+		border-color: var(--accent-ring);
+	}
+
+	.study-action-btn.is-active,
+	.study-action-btn[aria-pressed="true"] {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
+	}
+
+	.study-focus-bar {
+		margin-top: var(--space-3);
+		padding: var(--space-3) var(--space-4);
+		border-radius: var(--radius-md);
+		background: var(--panel);
+		border: 1px solid var(--border);
+	}
+
+	.study-focus-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin-bottom: var(--space-2);
+		font-size: var(--fs-sm);
+	}
+
+	.study-focus-label {
+		font-weight: 600;
+		color: var(--text);
+	}
+
+	.study-focus-counter {
+		font-family: var(--font-mono);
+		font-size: var(--fs-fine);
+		color: var(--accent);
+	}
+
+	.study-seg-bar {
+		display: grid;
+		gap: 0.35rem;
+	}
+
+	.study-seg-bar :global(.study-seg) {
+		appearance: none;
+		border: none;
+		padding: 0;
+		height: 8px;
+		border-radius: var(--radius-pill);
+		background: var(--border);
+		cursor: pointer;
+		transition: background var(--dur-fast), transform var(--dur-fast);
+	}
+
+	.study-seg-bar :global(.study-seg.is-done) {
+		background: var(--status-easy);
+	}
+
+	.study-seg-bar :global(.study-seg.is-active) {
+		background: var(--accent);
+		transform: scaleY(1.25);
+	}
+
+	/* Two-column layout only when study mode is active */
+	note-study-shell.is-enhanced .study-body {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) 260px;
+		gap: var(--space-6);
+		align-items: start;
+	}
+
+	.study-main {
+		min-width: 0;
+	}
+
+	.study-rail {
+		position: sticky;
+		top: 4.75rem;
+	}
+
+	.study-rail[hidden] {
+		display: none;
+	}
+
+	.study-rail__card {
+		background: var(--panel);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-md);
+		padding: var(--space-4);
+	}
+
+	.study-rail__eyebrow {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		margin: 0;
+		font-size: var(--fs-eyebrow);
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+
+	.study-rail__count {
+		color: var(--accent);
+		font-family: var(--font-mono);
+	}
+
+	.study-rail__bar {
+		height: 6px;
+		border-radius: var(--radius-pill);
+		background: var(--surface-strong);
+		overflow: hidden;
+		margin: 0.55rem 0 0.9rem;
+	}
+
+	.study-rail__fill {
+		height: 100%;
+		width: 0%;
+		background: var(--status-easy);
+		transition: width 0.25s ease;
+	}
+
+	.study-rail__list {
+		list-style: none;
+		padding: 0;
+		margin: 0;
+		display: grid;
+		gap: 0.3rem;
+	}
+
+	.study-rail__list :global(.study-rail__item) {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.32rem 0.45rem;
+		border-radius: var(--radius-xs);
+		font-size: var(--fs-fine);
+		line-height: 1.35;
+	}
+
+	.study-rail__list :global(.study-rail__item.is-current) {
+		background: var(--accent-glow);
+	}
+
+	.study-rail__list :global(.study-rail__item input[type="checkbox"]) {
+		accent-color: var(--status-easy);
+		width: 15px;
+		height: 15px;
+		cursor: pointer;
+		flex-shrink: 0;
+	}
+
+	.study-rail__list :global(.study-rail__item a) {
+		color: var(--text);
+		text-decoration: none;
+		flex: 1;
+		min-width: 0;
+	}
+
+	.study-rail__list :global(.study-rail__item a:hover) {
+		color: var(--accent);
+	}
+
+	.study-rail__list :global(.study-rail__item.is-done a) {
+		color: var(--muted);
+		text-decoration: line-through;
+	}
+
+	.study-rail__list :global(.study-rail__time) {
+		font-family: var(--font-mono);
+		font-size: var(--fs-micro);
+		color: var(--muted);
+		flex-shrink: 0;
+	}
+
+	.study-focus-nav {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-3);
+		margin-top: var(--space-4);
+		padding-top: var(--space-4);
+		border-top: 1px solid var(--border);
+	}
+
+	.study-focus-nav[hidden] {
+		display: none;
+	}
+
+	.study-nav-btn {
+		appearance: none;
+		border: 1px solid var(--border);
+		background: var(--panel);
+		color: var(--text);
+		font-family: var(--font-sans);
+		font-size: var(--fs-sm);
+		font-weight: 600;
+		padding: 0.5rem 0.95rem;
+		border-radius: var(--radius-sm);
+		cursor: pointer;
+	}
+
+	.study-nav-btn:disabled {
+		opacity: 0.4;
+		cursor: not-allowed;
+	}
+
+	.study-nav-btn--primary {
+		background: var(--accent);
+		border-color: var(--accent);
+		color: var(--on-accent);
+	}
+
+	.study-nav-status {
+		font-family: var(--font-mono);
+		font-size: var(--fs-fine);
+		color: var(--muted);
+	}
+
+	:global(.note-launchpad[hidden]) {
+		display: none;
+	}
+
+	@media (max-width: 1024px) {
+		note-study-shell.is-enhanced .study-body {
+			grid-template-columns: 1fr;
+		}
+		.study-rail {
+			position: static;
+		}
+	}
+</style>
