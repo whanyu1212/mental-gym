@@ -800,6 +800,7 @@ const { noteId } = Astro.props;
 		display: flex;
 		align-items: center;
 		justify-content: space-between;
+		gap: var(--space-2);
 		margin: 0;
 		font-size: var(--fs-eyebrow);
 		font-weight: 700;
@@ -811,6 +812,8 @@ const { noteId } = Astro.props;
 	.study-rail__count {
 		color: var(--accent);
 		font-family: var(--font-mono);
+		white-space: nowrap;
+		flex-shrink: 0;
 	}
 
 	.study-rail__bar {
@@ -923,10 +926,6 @@ const { noteId } = Astro.props;
 		font-family: var(--font-mono);
 		font-size: var(--fs-fine);
 		color: var(--muted);
-	}
-
-	:global(.note-launchpad[hidden]) {
-		display: none;
 	}
 
 	@media (max-width: 1024px) {
