@@ -7,14 +7,18 @@ const { noteId } = Astro.props;
 
 <note-highlighter data-note-id={noteId}>
   <div class="hl-popover" data-hl-popover hidden role="dialog" aria-label="Highlight options">
-    <div class="hl-swatches" role="group" aria-label="Highlight colour">
-      <button class="hl-swatch hl-yellow" data-hl-color="yellow" type="button" aria-label="Yellow"></button>
-      <button class="hl-swatch hl-green" data-hl-color="green" type="button" aria-label="Green"></button>
-      <button class="hl-swatch hl-blue" data-hl-color="blue" type="button" aria-label="Blue"></button>
-      <button class="hl-swatch hl-pink" data-hl-color="pink" type="button" aria-label="Pink"></button>
-      <span class="hl-divider" aria-hidden="true"></span>
-      <button class="hl-action" data-hl-toggle-note type="button">Note</button>
-      <button class="hl-action hl-remove" data-hl-remove type="button" hidden>Remove</button>
+    <div class="hl-toolbar">
+      <div class="hl-swatches" role="group" aria-label="Highlight colour">
+        <button class="hl-swatch hl-yellow" data-hl-color="yellow" type="button" aria-label="Yellow" aria-pressed="false"></button>
+        <button class="hl-swatch hl-green" data-hl-color="green" type="button" aria-label="Green" aria-pressed="false"></button>
+        <button class="hl-swatch hl-blue" data-hl-color="blue" type="button" aria-label="Blue" aria-pressed="false"></button>
+        <button class="hl-swatch hl-pink" data-hl-color="pink" type="button" aria-label="Pink" aria-pressed="false"></button>
+      </div>
+      <div class="hl-actions">
+        <button class="hl-action" data-hl-toggle-note type="button" aria-expanded="false">Note</button>
+        <a class="hl-action hl-open-link" data-hl-open-link hidden>Open link</a>
+        <button class="hl-action hl-remove" data-hl-remove type="button" hidden>Remove</button>
+      </div>
     </div>
     <div class="hl-note-editor" data-hl-note-editor hidden>
       <textarea
@@ -26,8 +30,8 @@ const { noteId } = Astro.props;
         placeholder="Add a note…"
         aria-label="Highlight note"></textarea>
       <div class="hl-note-actions">
-        <button class="hl-action" data-hl-note-save type="button">Save</button>
         <button class="hl-action hl-muted" data-hl-note-cancel type="button">Cancel</button>
+        <button class="hl-action hl-save" data-hl-note-save type="button">Save</button>
       </div>
     </div>
   </div>
@@ -37,11 +41,16 @@ const { noteId } = Astro.props;
 
 <script>
   import {
+    INTERACTIVE_CONTROL_SELECTOR,
+    computePopoverPosition,
+    findEnclosingLinkForHighlight,
+    findHighlightFocusTarget,
     isAnchorValid,
     migrateLegacyAnchor,
     rangePieces,
     rangeTouchesHighlight,
     recoverAnchor,
+    resolveRootClick,
     serializeRange,
   } from "../scripts/highlight-anchor";
   import {
@@ -56,13 +65,15 @@ const { noteId } = Astro.props;
   } from "../scripts/highlight-types";
 
   class NoteHighlighter extends HTMLElement {
-    orphanCount!: number;
     private noteId = "";
     private root: HTMLElement | null = null;
-    private popover!: HTMLElement;
+    private popoverEl!: HTMLElement;
     private noteEditor!: HTMLElement;
     private noteInput!: HTMLTextAreaElement;
+    private toggleNoteButton!: HTMLButtonElement;
+    private openLinkEl!: HTMLAnchorElement;
     private removeButton!: HTMLButtonElement;
+    private swatchButtons!: NodeListOf<HTMLButtonElement>;
     private statusEl!: HTMLElement;
 
     /** Highlights that could not be re-anchored, surfaced to the reader. */
@@ -75,6 +86,8 @@ const { noteId } = Astro.props;
     } | null = null;
     /** Existing highlight currently open in the popover. */
     private activeId: string | null = null;
+    /** Live anchor rect supplier for positioning and re-clamping after editor toggles. */
+    private anchorRectSupplier: (() => DOMRect) | null = null;
     /** The highlight whose mark opened the popover via keyboard, so closing
      * can restore focus to it. Tracked by id rather than the DOM element
      * itself: applyColor/saveNote repaint the note after closing, which
@@ -86,16 +99,23 @@ const { noteId } = Astro.props;
     async connectedCallback() {
       this.noteId = this.dataset.noteId ?? "";
       this.root = document.querySelector<HTMLElement>("article.prose");
-      this.popover = this.querySelector("[data-hl-popover]") as HTMLElement;
+      this.popoverEl = this.querySelector("[data-hl-popover]") as HTMLElement;
       this.noteEditor = this.querySelector(
         "[data-hl-note-editor]"
       ) as HTMLElement;
       this.noteInput = this.querySelector(
         "[data-hl-note-input]"
       ) as HTMLTextAreaElement;
+      this.toggleNoteButton = this.querySelector(
+        "[data-hl-toggle-note]"
+      ) as HTMLButtonElement;
+      this.openLinkEl = this.querySelector(
+        "[data-hl-open-link]"
+      ) as HTMLAnchorElement;
       this.removeButton = this.querySelector(
         "[data-hl-remove]"
       ) as HTMLButtonElement;
+      this.swatchButtons = this.querySelectorAll<HTMLButtonElement>("[data-hl-color]");
       this.statusEl = this.querySelector("[data-hl-status]") as HTMLElement;
 
       if (!this.root) return;
@@ -108,8 +128,12 @@ const { noteId } = Astro.props;
       // Keep the browser's text selection intact when clicking popover buttons
       // (swatches, Note, Save, Cancel, Remove) so selectionchange doesn't fire
       // mid-click and discard pendingRange before the click handler runs.
-      this.popover.addEventListener("mousedown", (event) => {
-        if ((event.target as HTMLElement | null)?.closest?.("textarea, input")) {
+      this.popoverEl.addEventListener("mousedown", (event) => {
+        if (
+          (event.target as HTMLElement | null)?.closest?.(
+            "textarea, input, a[href]"
+          )
+        ) {
           return;
         }
         event.preventDefault();
@@ -118,45 +142,76 @@ const { noteId } = Astro.props;
       // Selecting text opens the create popover.
       document.addEventListener("selectionchange", () => this.onSelectionChange());
 
-      // Clicking an existing highlight opens the edit popover. Notes contain
-      // links, and a highlight can sit inside one — suppressing the default
-      // unconditionally would break navigation for any marked link text, so
-      // only cancel it when the mark is not inside an interactive control.
-      this.root?.addEventListener("click", (event) => {
-        const target = event.target as HTMLElement | null;
-        const mark = target?.closest?.(
-          "mark[data-highlight-id]"
-        ) as HTMLElement | null;
-        if (!mark) return;
+      // Setting draggable=false in the DOM (in addition to -webkit-user-drag)
+      // prevents Blink/WebKit from swallowing mouse drags that start inside
+      // prose links as link-drag operations instead of text selections.
+      this.root
+        ?.querySelectorAll<HTMLAnchorElement>("a[href]")
+        .forEach((link) => {
+          if (link.closest("[data-no-highlight]")) return;
+          for (
+            let el: Element | null = link.parentElement;
+            el && el !== this.root;
+            el = el.parentElement
+          ) {
+            if (el.tagName.includes("-")) return;
+          }
+          link.draggable = false;
+        });
 
-        // paint() gives the mark itself role="button" for keyboard access,
-        // so closest() run from a click on the mark matches the mark against
-        // its own [role='button'] selector -- closest() includes the
-        // starting element. Searching from the mark's *parent* excludes the
-        // mark itself, leaving only a genuine enclosing link or button.
-        const control = mark.parentElement?.closest(
-          "a[href], button, [role='button']"
-        );
-        if (control && this.root?.contains(control)) {
-          // Let the link or button do its job; the popover stays closed so the
-          // click is not ambiguous.
-          return;
+      // Fallback dragstart cancellation for links without draggable=false (e.g.
+      // in Firefox or dynamically inserted nodes).
+      this.root?.addEventListener("dragstart", (event) => {
+        const link = (event.target as HTMLElement | null)?.closest?.("a[href]");
+        if (
+          link &&
+          this.root?.contains(link) &&
+          !link.closest("[data-no-highlight]")
+        ) {
+          event.preventDefault();
         }
+      });
 
+      // Clicking an existing highlight (including one inside a link) opens the
+      // edit popover; modifier clicks still follow the link, and a click fired
+      // at the end of a drag selection inside a link is suppressed so the
+      // selection popover stays open.
+      this.root?.addEventListener("click", (event) => {
+        if (!this.root) return;
+        const action = resolveRootClick(this.root, event.target, {
+          selection: document.getSelection(),
+          primaryPlainClick:
+            event.button === 0 &&
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.shiftKey &&
+            !event.altKey,
+          detail: event.detail,
+        });
+        if (action.kind === "ignore") return;
         event.preventDefault();
-        this.openForExisting(mark);
+        if (action.kind === "open-mark") {
+          void this.openForExisting(action.mark, {
+            moveFocusIn: action.moveFocusIn,
+          });
+        }
       });
 
       // Dismiss when clicking away or pressing Escape.
       document.addEventListener("pointerdown", (event) => {
-        if (this.popover.hidden) return;
-        if (this.popover.contains(event.target as Node)) return;
-        if ((event.target as HTMLElement)?.closest?.("mark[data-highlight-id]"))
+        if (this.popoverEl.hidden) return;
+        if (this.popoverEl.contains(event.target as Node)) return;
+        if (
+          (event.target as HTMLElement | null)?.closest?.(
+            "mark[data-highlight-id], [data-highlight-trigger]"
+          )
+        ) {
           return;
+        }
         this.close();
       });
       document.addEventListener("keydown", (event) => {
-        if (event.key === "Escape" && !this.popover.hidden) {
+        if (event.key === "Escape" && !this.popoverEl.hidden) {
           this.close();
           return;
         }
@@ -171,35 +226,46 @@ const { noteId } = Astro.props;
         void this.openForExisting(mark, { moveFocusIn: true });
       });
 
-      this.querySelectorAll<HTMLButtonElement>("[data-hl-color]").forEach(
-        (button) => {
-          button.addEventListener("click", () => {
-            const color = button.dataset.hlColor as HighlightColor;
-            void this.applyColor(color);
-          });
-        }
-      );
+      this.swatchButtons.forEach((button) => {
+        button.addEventListener("click", () => {
+          const color = button.dataset.hlColor as HighlightColor;
+          void this.applyColor(color);
+        });
+      });
+
+      this.openLinkEl.addEventListener("click", () => {
+        // Following the link intentionally leaves the highlight, so do not snap
+        // focus/scroll back to the mark/trigger when the popover closes.
+        // Defer closing to a macrotask: microtasks drain before the browser's
+        // post-dispatch link activation step, so removing href synchronously or
+        // in a microtask would cancel navigation.
+        this.returnFocusToId = null;
+        window.setTimeout(() => this.close(), 0);
+      });
 
       this.removeButton.addEventListener("click", () => void this.removeActive());
 
-      (
-        this.querySelector("[data-hl-toggle-note]") as HTMLButtonElement
-      ).addEventListener("click", () => {
-        this.noteEditor.hidden = !this.noteEditor.hidden;
-        if (!this.noteEditor.hidden) this.noteInput.focus();
-        // The note editor changes the popover's width after it was already
-        // positioned and clamped for the collapsed state.
-        this.clampPopoverToViewport();
+      this.toggleNoteButton.addEventListener("click", () => {
+        const opening = this.noteEditor.hidden;
+        this.setNoteEditorOpen(opening);
+        if (opening) this.noteInput.focus({ preventScroll: true });
       });
 
       (
         this.querySelector("[data-hl-note-save]") as HTMLButtonElement
       ).addEventListener("click", () => void this.saveNote());
 
+      this.noteInput.addEventListener("keydown", (event) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+          event.preventDefault();
+          void this.saveNote();
+        }
+      });
+
       (
         this.querySelector("[data-hl-note-cancel]") as HTMLButtonElement
       ).addEventListener("click", () => {
-        this.noteEditor.hidden = true;
+        this.setNoteEditorOpen(false);
       });
     }
 
@@ -209,18 +275,18 @@ const { noteId } = Astro.props;
       // Interacting with the popover (e.g. focusing or selecting inside the
       // note textarea) moves selection/focus out of the note body and must not
       // discard pendingRange.
-      if (this.popover.contains(document.activeElement)) return;
+      if (this.popoverEl.contains(document.activeElement)) return;
 
       const selection = document.getSelection();
       if (!selection || selection.isCollapsed || !this.root) {
-        if (this.pendingRange !== null && !this.popover.hidden) this.close();
+        if (this.pendingRange !== null && !this.popoverEl.hidden) this.close();
         return;
       }
 
       const range = selection.getRangeAt(0);
       if (
-        this.popover.contains(range.startContainer) ||
-        this.popover.contains(range.endContainer)
+        this.popoverEl.contains(range.startContainer) ||
+        this.popoverEl.contains(range.endContainer)
       ) {
         return;
       }
@@ -230,41 +296,46 @@ const { noteId } = Astro.props;
         !this.root.contains(range.startContainer) ||
         !this.root.contains(range.endContainer)
       ) {
-        if (this.pendingRange !== null && !this.popover.hidden) this.close();
+        if (this.pendingRange !== null && !this.popoverEl.hidden) this.close();
         return;
       }
       // Don't hijack a click on an existing highlight, and don't let a new
-      // one overlap a saved one. Checking only the start point would still
-      // admit a selection that begins in clean text and then crosses or
-      // encloses an existing mark; paint() would nest one
-      // mark[role="button"] inside another, and the click handler -- which
-      // looks for an enclosing control from the mark's parent -- would treat
-      // the outer mark as that control and open neither editor, stranding the
-      // enclosed highlight. Reject the whole range instead.
-      //
-      // close() rather than a bare return: selectionchange fires throughout a
-      // drag, so an earlier frame may already have stored a valid prefix in
-      // pendingRange and opened the popover. Returning would leave that
-      // popover live over a rejected selection, and picking a colour would
-      // silently highlight the prefix the user dragged past.
+      // one overlap a saved one. Reject the whole range and dismiss any stale
+      // popover prefix from an earlier frame of the drag.
       if (rangeTouchesHighlight(this.root, range)) {
-        if (!this.popover.hidden) this.close();
+        if (!this.popoverEl.hidden) this.close();
         return;
       }
 
       const serialized = serializeRange(this.root, range);
       if (!serialized) {
-        if (this.pendingRange !== null && !this.popover.hidden) this.close();
+        if (this.pendingRange !== null && !this.popoverEl.hidden) this.close();
         return;
       }
 
       this.pendingRange = serialized;
       this.activeId = null;
+      this.setActiveColor(null);
+      this.setOpenLink(null);
       this.removeButton.hidden = true;
-      this.noteEditor.hidden = true;
       this.noteInput.value = "";
+      this.setNoteEditorOpen(false);
+      const initialRect = this.selectionRect(
+        range,
+        serialized.startOffset,
+        serialized.endOffset
+      );
       this.showPopoverAt(
-        this.selectionRect(range, serialized.startOffset, serialized.endOffset)
+        () => {
+          const liveRect = this.selectionRect(
+            range,
+            serialized.startOffset,
+            serialized.endOffset
+          );
+          return liveRect.width > 0 || liveRect.height > 0
+            ? liveRect
+            : initialRect;
+        }
       );
     }
 
@@ -292,33 +363,67 @@ const { noteId } = Astro.props;
       options: { moveFocusIn?: boolean } = {}
     ) {
       const id = mark.dataset.highlightId;
-      if (!id) return;
+      if (!id || !this.root) return;
       const stored = await getHighlightsForNote(this.noteId);
       const highlight = stored.find((item) => item.id === id);
       if (!highlight) return;
 
       this.activeId = id;
       this.pendingRange = null;
+      this.setActiveColor(highlight.color);
+      this.setOpenLink(findEnclosingLinkForHighlight(this.root, mark, id));
       this.removeButton.hidden = false;
       this.noteInput.value = highlight.note ?? "";
-      this.noteEditor.hidden = !highlight.note;
-      this.showPopoverAt(mark.getBoundingClientRect(), {
-        moveFocusIn: options.moveFocusIn,
-        returnFocusToId: options.moveFocusIn ? id : null,
+      this.setNoteEditorOpen(Boolean(highlight.note));
+      const fallbackRect = mark.getBoundingClientRect();
+      this.showPopoverAt(
+        () => (mark.isConnected ? mark.getBoundingClientRect() : fallbackRect),
+        {
+          moveFocusIn: options.moveFocusIn,
+          returnFocusToId: options.moveFocusIn ? id : null,
+        }
+      );
+    }
+
+    private setActiveColor(activeColor: HighlightColor | null) {
+      this.swatchButtons.forEach((button) => {
+        const selected =
+          activeColor !== null && button.dataset.hlColor === activeColor;
+        button.setAttribute("aria-pressed", String(selected));
       });
     }
 
+    private setOpenLink(link: HTMLAnchorElement | null) {
+      if (!link) {
+        this.openLinkEl.hidden = true;
+        this.openLinkEl.removeAttribute("href");
+        this.openLinkEl.removeAttribute("target");
+        this.openLinkEl.removeAttribute("rel");
+        return;
+      }
+      this.openLinkEl.setAttribute("href", link.getAttribute("href") ?? link.href);
+      if (link.target) this.openLinkEl.target = link.target;
+      else this.openLinkEl.removeAttribute("target");
+      if (link.rel) this.openLinkEl.rel = link.rel;
+      else this.openLinkEl.removeAttribute("rel");
+      this.openLinkEl.hidden = false;
+    }
+
+    private setNoteEditorOpen(open: boolean) {
+      this.noteEditor.hidden = !open;
+      this.toggleNoteButton.setAttribute("aria-expanded", String(open));
+      if (!this.popoverEl.hidden) {
+        this.positionPopover();
+      }
+    }
+
     private showPopoverAt(
-      rect: DOMRect,
+      anchorRectSupplier: () => DOMRect,
       options: { moveFocusIn?: boolean; returnFocusToId?: string | null } = {}
     ) {
-      this.popover.hidden = false;
-      // Position in document space so the popover scrolls with the text.
-      const top = rect.bottom + window.scrollY + 8;
-      const centeredLeft = rect.left + window.scrollX + rect.width / 2;
-      this.popover.style.top = `${top}px`;
-      this.popover.style.left = `${centeredLeft}px`;
-      this.clampPopoverToViewport();
+      this.anchorRectSupplier = anchorRectSupplier;
+      this.popoverEl.hidden = false;
+      this.positionPopover();
 
       this.returnFocusToId = options.returnFocusToId ?? null;
       if (options.moveFocusIn) {
@@ -327,7 +432,7 @@ const { noteId } = Astro.props;
         // remaining link and highlight in the note before ever reaching this
         // dialog. Only do this for keyboard activation -- a mouse selection
         // should not have focus yanked away from wherever the user was.
-        const firstSwatch = this.popover.querySelector<HTMLElement>(
+        const firstSwatch = this.popoverEl.querySelector<HTMLElement>(
           "[data-hl-color]"
         );
         firstSwatch?.focus();
@@ -335,53 +440,35 @@ const { noteId } = Astro.props;
     }
 
     /**
-     * The popover is centred on the selection via `left` + CSS
-     * translateX(-50%), with no bounds check -- a selection near either
-     * viewport edge, especially on a narrow screen, can leave it partly
-     * off-screen and its controls unreachable. This nudges `left` back
-     * inside the viewport (with a small margin) after layout, so it must
-     * run after the popover is unhidden and sized for its current content
-     * -- toggling the note editor open changes that width, so callers that
-     * change popover content after showing it should re-run this too.
+     * Place the popover cleanly within the viewport after resetting `left` to
+     * `0px` so CSS shrink-to-fit near the right viewport edge never squishes
+     * the popover before measuring its width.
      */
-    private clampPopoverToViewport() {
-      const margin = 8;
-      const width = this.popover.offsetWidth;
-      const currentLeft = parseFloat(this.popover.style.left || "0");
-      // translateX(-50%) means the rendered box spans
-      // [currentLeft - width/2, currentLeft + width/2] in viewport space,
-      // offset by however far the page has scrolled horizontally.
-      const viewportLeft = currentLeft - window.scrollX - width / 2;
-      const viewportRight = viewportLeft + width;
-      const viewportWidth = window.innerWidth;
-
-      let shift = 0;
-      if (viewportLeft < margin) {
-        shift = margin - viewportLeft;
-      } else if (viewportRight > viewportWidth - margin) {
-        shift = viewportWidth - margin - viewportRight;
-      }
-      if (shift !== 0) {
-        this.popover.style.left = `${currentLeft + shift}px`;
-      }
+    private positionPopover() {
+      if (!this.anchorRectSupplier) return;
+      const rect = this.anchorRectSupplier();
+      this.popoverEl.style.left = "0px";
+      const box = this.popoverEl.getBoundingClientRect();
+      const { left, top } = computePopoverPosition({
+        anchor: rect,
+        popoverWidth: Math.ceil(box.width) || this.popoverEl.offsetWidth,
+        popoverHeight: Math.ceil(box.height) || this.popoverEl.offsetHeight,
+        viewportWidth:
+          document.documentElement.clientWidth || window.innerWidth,
+        viewportHeight:
+          document.documentElement.clientHeight || window.innerHeight,
+        scrollX: window.scrollX,
+        scrollY: window.scrollY,
+      });
+      this.popoverEl.style.left = `${left}px`;
+      this.popoverEl.style.top = `${top}px`;
     }
 
-    /** Focus the mark for `returnFocusToId`, if the popover was opened via
-     * keyboard. Called after renderStored() finishes repainting, since a
-     * colour change or note save destroys and recreates every <mark> --
-     * focusing a pre-repaint element reference would target a node already
-     * removed from the document. */
+    /** Focus the mark or trigger for `returnFocusToId`, if opened via keyboard. */
     private restoreFocusAfterRepaint() {
       if (!this.returnFocusToId || !this.root) return;
-      // A multi-piece highlight only makes its first eligible piece
-      // focusable (see paint()); querying for that piece specifically,
-      // rather than just the first mark for this id, matters when the
-      // highlight starts inside a link -- there the focusable piece is not
-      // the first one in document order.
-      const mark = this.root.querySelector<HTMLElement>(
-        `mark[data-highlight-id="${this.returnFocusToId}"][tabindex]`
-      );
-      mark?.focus();
+      const target = findHighlightFocusTarget(this.root, this.returnFocusToId);
+      target?.focus();
       this.returnFocusToId = null;
     }
 
@@ -394,8 +481,12 @@ const { noteId } = Astro.props;
      * renderStored() has painted the replacement mark.
      */
     private close(options: { deferFocusRestore?: boolean } = {}) {
-      this.popover.hidden = true;
+      this.popoverEl.hidden = true;
       this.noteEditor.hidden = true;
+      this.toggleNoteButton.setAttribute("aria-expanded", "false");
+      this.setActiveColor(null);
+      this.setOpenLink(null);
+      this.anchorRectSupplier = null;
       this.pendingRange = null;
       this.activeId = null;
       if (!options.deferFocusRestore) this.restoreFocusAfterRepaint();
@@ -475,9 +566,12 @@ const { noteId } = Astro.props;
 
     // ── Rendering ──────────────────────────────────────────────
 
-    /** Remove every <mark> we added, restoring the original text nodes. */
+    /** Remove every <mark> and trigger we added, restoring original text nodes. */
     private clearMarks() {
       if (!this.root) return;
+      this.root
+        .querySelectorAll<HTMLElement>("[data-highlight-trigger]")
+        .forEach((trigger) => trigger.remove());
       this.root
         .querySelectorAll<HTMLElement>("mark[data-highlight-id]")
         .forEach((mark) => {
@@ -616,23 +710,26 @@ const { noteId } = Astro.props;
       // or a keyboard/screen-reader user would hit the same highlight, and hear
       // the same full snippet read out, once per piece.
       let tabStopAssigned = false;
+      let firstControl: HTMLElement | null = null;
+      const ariaLabel = highlight.note
+        ? `Highlighted: "${highlight.textSnippet}". Note: ${highlight.note}. Activate to edit.`
+        : `Highlighted: "${highlight.textSnippet}". Activate to edit.`;
 
       for (const piece of pieces) {
-        // A mark inside a link or button is already keyboard-reachable via
-        // that control, and its own click handler already lets the control's
-        // default action through (see the click listener above) rather than
-        // opening the editor — so making the mark itself focusable here would
-        // add a redundant, dead stop in the tab order and nest one
-        // interactive role inside another, which assistive tech disallows.
-        // Such a piece is also not eligible to carry the highlight's single
-        // tab stop, since the link already provides one.
+        // A mark inside a link or button must not get role="button" / tabindex
+        // itself because nested interactive roles violate HTML/ARIA rules. If
+        // every piece sits inside a control, a sibling trigger button is placed
+        // right after the enclosing control below.
         const parentElement =
           piece.kind === "text"
             ? piece.node.parentElement
             : piece.element.parentElement;
-        const insideControl = parentElement?.closest(
-          "a[href], button, [role='button']"
+        const insideControl = parentElement?.closest<HTMLElement>(
+          INTERACTIVE_CONTROL_SELECTOR
         );
+        if (insideControl && this.root.contains(insideControl) && !firstControl) {
+          firstControl = insideControl;
+        }
 
         const mark = document.createElement("mark");
         mark.dataset.highlightId = highlight.id;
@@ -648,12 +745,7 @@ const { noteId } = Astro.props;
           tabStopAssigned = true;
           mark.tabIndex = 0;
           mark.setAttribute("role", "button");
-          mark.setAttribute(
-            "aria-label",
-            highlight.note
-              ? `Highlighted: "${highlight.textSnippet}". Note: ${highlight.note}. Activate to edit.`
-              : `Highlighted: "${highlight.textSnippet}". Activate to edit.`
-          );
+          mark.setAttribute("aria-label", ariaLabel);
         }
 
         if (piece.kind === "katex") {
@@ -685,6 +777,16 @@ const { noteId } = Astro.props;
           }
         }
       }
+
+      if (!tabStopAssigned && firstControl && firstControl.parentNode) {
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "hl-control-trigger";
+        trigger.dataset.noHighlight = "";
+        trigger.dataset.highlightTrigger = highlight.id;
+        trigger.setAttribute("aria-label", ariaLabel);
+        firstControl.parentNode.insertBefore(trigger, firstControl.nextSibling);
+      }
     }
 
     private reportOrphans() {
@@ -705,6 +807,14 @@ const { noteId } = Astro.props;
 </script>
 
 <style is:global>
+  /* Let users drag-select starting inside prose links instead of triggering
+     native browser link-dragging. */
+  .prose a[href] {
+    -webkit-user-drag: none;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
   /* Marks live inside .prose, so these rules must not be scoped away. */
   .prose mark.hl {
     background: var(--hl-fill, color-mix(in srgb, gold 35%, transparent));
@@ -736,6 +846,45 @@ const { noteId } = Astro.props;
   .prose mark.hl:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
+  }
+
+  /* Keyboard-only fallback trigger placed after an enclosing link/button when
+     every piece of a highlight sits inside that control. */
+  .prose .hl-control-trigger {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+  .prose .hl-control-trigger:focus-visible {
+    position: static;
+    display: inline-flex;
+    align-items: center;
+    width: auto;
+    height: auto;
+    margin: 0 0.2rem;
+    padding: 0.12rem 0.45rem;
+    overflow: visible;
+    clip-path: none;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
+    background: var(--panel);
+    color: var(--accent);
+    font: 600 var(--fs-micro) / 1 var(--font-sans);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    vertical-align: middle;
+    outline: 2px solid var(--accent-ring);
+    outline-offset: 1px;
+    cursor: pointer;
+  }
+  .prose .hl-control-trigger:focus-visible::after {
+    content: "Edit highlight";
   }
 
   /* A highlight carrying a note gets a subtle underline marker. */
@@ -824,43 +973,70 @@ const { noteId } = Astro.props;
 </style>
 
 <style>
+  .hl-popover,
+  .hl-popover * {
+    box-sizing: border-box;
+  }
+
   .hl-popover {
     position: absolute;
     z-index: 50;
-    transform: translateX(-50%);
     display: grid;
-    gap: 0.5rem;
-    padding: 0.5rem;
-    background: var(--glass-surface);
-    border: 1px solid var(--glass-border);
+    gap: 0.55rem;
+    width: max-content;
+    max-width: calc(100vw - 1rem);
+    padding: 0.6rem 0.65rem;
+    background: color-mix(in srgb, var(--panel) 96%, transparent);
+    border: 1px solid var(--glass-border-strong);
     border-radius: var(--radius-md);
-    backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
-    box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-lg);
+    backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(140%);
+    box-shadow: inset 0 1px 0 var(--glass-highlight-strong), var(--shadow-lg);
   }
 
   .hl-popover[hidden] {
     display: none;
   }
 
+  .hl-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.55rem;
+    width: 100%;
+  }
+
   .hl-swatches {
     display: flex;
     align-items: center;
     gap: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .hl-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-left: auto;
   }
 
   .hl-swatch {
-    width: 1.4rem;
-    height: 1.4rem;
+    width: 1.45rem;
+    height: 1.45rem;
     border-radius: var(--radius-pill);
     border: 1px solid var(--glass-border-strong);
     cursor: pointer;
     padding: 0;
-    transition: transform 0.15s ease;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
 
   .hl-swatch:hover {
-    transform: scale(1.15);
+    transform: scale(1.12);
+  }
+
+  .hl-swatch[aria-pressed="true"] {
+    box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--accent);
   }
 
   .hl-swatch:focus-visible,
@@ -882,29 +1058,42 @@ const { noteId } = Astro.props;
     background: #f07aa8;
   }
 
-  .hl-divider {
-    width: 1px;
-    height: 1.2rem;
-    background: var(--border);
-    margin: 0 0.15rem;
-  }
-
   .hl-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     background: transparent;
     border: 1px solid var(--border);
     border-radius: var(--radius-pill);
     color: var(--text);
     cursor: pointer;
-    font: var(--fs-micro) var(--font-sans);
+    font: 600 var(--fs-eyebrow) / 1 var(--font-sans);
     letter-spacing: 0.04em;
-    padding: 0.25rem 0.6rem;
+    padding: 0.36rem 0.68rem;
+    text-decoration: none;
     text-transform: uppercase;
-    transition: all 0.15s ease;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+  }
+
+  .hl-action[hidden] {
+    display: none;
   }
 
   .hl-action:hover {
     border-color: var(--accent);
     color: var(--accent);
+    text-decoration: none;
+  }
+
+  .hl-action[aria-expanded="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .hl-open-link {
+    color: var(--link);
   }
 
   .hl-remove:hover {
@@ -916,10 +1105,25 @@ const { noteId } = Astro.props;
     color: var(--muted);
   }
 
+  .hl-save {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+
+  .hl-save:hover {
+    border-color: var(--accent);
+    color: var(--on-accent);
+    filter: brightness(1.06);
+  }
+
   .hl-note-editor {
     display: grid;
-    gap: 0.4rem;
-    min-width: 15rem;
+    gap: 0.5rem;
+    width: 100%;
+    min-width: min(17rem, calc(100vw - 2.5rem));
+    padding-top: 0.55rem;
+    border-top: 1px solid var(--border);
   }
 
   .hl-note-editor[hidden] {
@@ -927,25 +1131,38 @@ const { noteId } = Astro.props;
   }
 
   .hl-note-input {
+    display: block;
     width: 100%;
-    padding: 0.5rem;
+    min-width: 0;
+    min-height: 4.25rem;
+    padding: 0.5rem 0.6rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
-    background: var(--glass-surface);
+    background: var(--surface-base);
     color: var(--text);
-    font: var(--fs-fine) var(--font-sans);
+    font: var(--fs-fine) / var(--lh-normal) var(--font-sans);
     resize: vertical;
   }
 
+  .hl-note-input::placeholder {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  .hl-note-input:focus {
+    border-color: var(--accent);
+  }
+
   .hl-note-input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
+    outline: 2px solid var(--accent-ring);
+    outline-offset: 0;
   }
 
   .hl-note-actions {
     display: flex;
-    gap: 0.35rem;
+    gap: 0.4rem;
     justify-content: flex-end;
+    align-items: center;
   }
 
   .hl-status {

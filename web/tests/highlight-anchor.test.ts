@@ -3,12 +3,16 @@ import test from "node:test";
 import { JSDOM } from "jsdom";
 
 import {
+  computePopoverPosition,
+  findEnclosingLinkForHighlight,
+  findHighlightFocusTarget,
   highlightableText,
   isAnchorValid,
   migrateLegacyAnchor,
   rangePieces,
   rangeTouchesHighlight,
   recoverAnchor,
+  resolveRootClick,
   serializeRange,
 } from "../src/scripts/highlight-anchor.ts";
 
@@ -781,4 +785,195 @@ test("skips hidden study sections and marks inside them", () => {
   assert.equal(rangeTouchesHighlight(root, r), false);
   const serialized = serializeRange(root, r);
   assert.equal(serialized?.textSnippet, "Intro");
+});
+
+test("plain click on highlighted link opens the highlight instead of navigating", () => {
+  const { doc, root } = mountWithDoc(
+    '<p>Read <a href="../python-essentials/"><mark data-highlight-id="h1">Python Essentials</mark></a> next</p>'
+  );
+  const mark = doc.querySelector("mark") as HTMLElement;
+  const textNode = mark.firstChild as Text;
+
+  assert.deepEqual(
+    resolveRootClick(root, textNode, {
+      selection: null,
+      primaryPlainClick: true,
+      detail: 1,
+    }),
+    { kind: "open-mark", mark, moveFocusIn: false }
+  );
+
+  // Modifier/middle-clicks still follow the enclosing link natively.
+  assert.deepEqual(
+    resolveRootClick(root, mark, {
+      selection: null,
+      primaryPlainClick: false,
+      detail: 1,
+    }),
+    { kind: "ignore" }
+  );
+});
+
+test("unhighlighted link text stays clickable while drag selections suppress navigation", () => {
+  const ctx = mountWithDoc(
+    '<p>Read <a href="../python-essentials/">Python <mark data-highlight-id="h1">Essentials</mark></a> next</p>' +
+      "<p>Separate paragraph</p>"
+  );
+  const link = ctx.doc.querySelector("a")!;
+  const unhighlighted = link.firstChild as Text;
+  const separateText = ctx.doc.querySelectorAll("p")[1].firstChild as Text;
+  const collapsed = ctx.doc.getSelection();
+  collapsed?.removeAllRanges();
+
+  assert.deepEqual(
+    resolveRootClick(ctx.root, unhighlighted, {
+      selection: collapsed,
+      primaryPlainClick: true,
+      detail: 1,
+    }),
+    { kind: "ignore" }
+  );
+
+  // When a pointer selection intersects the link, click must be suppressed.
+  const activeSel = ctx.doc.getSelection()!;
+  activeSel.removeAllRanges();
+  activeSel.addRange(ctx.range(unhighlighted, 0, unhighlighted, 6));
+  assert.deepEqual(
+    resolveRootClick(ctx.root, unhighlighted, {
+      selection: activeSel,
+      primaryPlainClick: true,
+      detail: 1,
+    }),
+    { kind: "suppress-link" }
+  );
+
+  // Keyboard activation (detail: 0) on an unhighlighted link is never suppressed
+  // even when a selection exists in the note.
+  assert.deepEqual(
+    resolveRootClick(ctx.root, link, {
+      selection: activeSel,
+      primaryPlainClick: true,
+      detail: 0,
+    }),
+    { kind: "ignore" }
+  );
+
+  // A selection in a different paragraph that does not touch the link never
+  // suppresses clicking the link.
+  activeSel.removeAllRanges();
+  activeSel.addRange(ctx.range(separateText, 0, separateText, 8));
+  assert.deepEqual(
+    resolveRootClick(ctx.root, unhighlighted, {
+      selection: activeSel,
+      primaryPlainClick: true,
+      detail: 1,
+    }),
+    { kind: "ignore" }
+  );
+});
+
+test("virtual-cursor click on mark moves focus into popover", () => {
+  const { doc, root } = mountWithDoc(
+    '<p><mark data-highlight-id="h1" role="button" tabindex="0">note</mark></p>'
+  );
+  const mark = doc.querySelector("mark") as HTMLElement;
+  assert.deepEqual(
+    resolveRootClick(root, mark, {
+      selection: null,
+      primaryPlainClick: true,
+      detail: 0,
+    }),
+    { kind: "open-mark", mark, moveFocusIn: true }
+  );
+});
+
+test("highlight inside non-link button still defers to the button", () => {
+  const { doc, root } = mountWithDoc(
+    '<p><button type="button"><mark data-highlight-id="h1">Run</mark></button></p>'
+  );
+  const mark = doc.querySelector("mark") as HTMLElement;
+  assert.deepEqual(
+    resolveRootClick(root, mark, {
+      selection: null,
+      primaryPlainClick: true,
+      detail: 1,
+    }),
+    { kind: "ignore" }
+  );
+});
+
+test("resolves sibling trigger button and focus target for link-only highlights", () => {
+  const { doc, root } = mountWithDoc(
+    '<p><a href="../two/"><mark data-highlight-id="h-link">Two</mark></a>' +
+      '<button type="button" data-no-highlight data-highlight-trigger="h-link"></button> and ' +
+      '<mark data-highlight-id="h-mix" tabindex="0" role="button">see </mark>' +
+      '<a href="../one/"><mark data-highlight-id="h-mix">One</mark></a></p>'
+  );
+  const linkMark = doc.querySelector('mark[data-highlight-id="h-link"]') as HTMLElement;
+  const trigger = doc.querySelector('[data-highlight-trigger="h-link"]') as HTMLElement;
+  const mixFocusMark = doc.querySelector('mark[data-highlight-id="h-mix"][tabindex]') as HTMLElement;
+
+  assert.deepEqual(
+    resolveRootClick(root, trigger, {
+      selection: null,
+      primaryPlainClick: true,
+      detail: 0,
+    }),
+    { kind: "open-mark", mark: linkMark, moveFocusIn: true }
+  );
+
+  assert.equal(findHighlightFocusTarget(root, "h-link"), trigger);
+  assert.equal(findHighlightFocusTarget(root, "h-mix"), mixFocusMark);
+  assert.equal(
+    findEnclosingLinkForHighlight(root, mixFocusMark, "h-mix")?.getAttribute("href"),
+    "../one/"
+  );
+  assert.equal(
+    findEnclosingLinkForHighlight(root, linkMark, "h-link")?.getAttribute("href"),
+    "../two/"
+  );
+});
+
+test("clamps popover horizontally and flips above when near bottom edge", () => {
+  // Near right edge on 390px mobile with 300px wide expanded popover.
+  assert.deepEqual(
+    computePopoverPosition({
+      anchor: { left: 310, top: 200, bottom: 224, width: 60 },
+      popoverWidth: 300,
+      popoverHeight: 160,
+      viewportWidth: 390,
+      viewportHeight: 844,
+      scrollX: 0,
+      scrollY: 120,
+    }),
+    { left: 82, top: 352 }
+  );
+
+  // Near left edge clamps to 8px margin.
+  assert.deepEqual(
+    computePopoverPosition({
+      anchor: { left: 10, top: 200, bottom: 224, width: 30 },
+      popoverWidth: 240,
+      popoverHeight: 50,
+      viewportWidth: 390,
+      viewportHeight: 844,
+      scrollX: 0,
+      scrollY: 0,
+    }),
+    { left: 8, top: 232 }
+  );
+
+  // Near bottom edge flips above the anchor when room exists above.
+  assert.deepEqual(
+    computePopoverPosition({
+      anchor: { left: 120, top: 740, bottom: 764, width: 100 },
+      popoverWidth: 280,
+      popoverHeight: 160,
+      viewportWidth: 1024,
+      viewportHeight: 844,
+      scrollX: 0,
+      scrollY: 50,
+    }),
+    { left: 30, top: 622 }
+  );
 });

@@ -556,3 +556,229 @@ export function recoverAnchor(
   if (text.indexOf(textSnippet, first + 1) !== -1) return null; // ambiguous
   return { startOffset: first, endOffset: first + textSnippet.length };
 }
+
+export const INTERACTIVE_CONTROL_SELECTOR = "a[href], button, [role='button']";
+
+export function findHighlightMarks(
+  root: HTMLElement,
+  highlightId: string
+): HTMLElement[] {
+  const marks: HTMLElement[] = [];
+  for (const mark of root.querySelectorAll<HTMLElement>("mark[data-highlight-id]")) {
+    if (mark.dataset.highlightId === highlightId) marks.push(mark);
+  }
+  return marks;
+}
+
+export function findHighlightFocusTarget(
+  root: HTMLElement,
+  highlightId: string
+): HTMLElement | null {
+  for (const mark of root.querySelectorAll<HTMLElement>(
+    "mark[data-highlight-id][tabindex]"
+  )) {
+    if (mark.dataset.highlightId === highlightId) return mark;
+  }
+  for (const trigger of root.querySelectorAll<HTMLElement>(
+    "[data-highlight-trigger]"
+  )) {
+    if (trigger.dataset.highlightTrigger === highlightId) return trigger;
+  }
+  return null;
+}
+
+function closestInRoot<T extends Element>(
+  root: HTMLElement,
+  start: Element | null,
+  selector: string
+): T | null {
+  const match = start?.closest<T>(selector) ?? null;
+  return match && root.contains(match) ? match : null;
+}
+
+function targetElement(target: EventTarget | null): Element | null {
+  if (!target || typeof (target as Node).nodeType !== "number") return null;
+  const node = target as Node;
+  return node.nodeType === Node.ELEMENT_NODE
+    ? (node as Element)
+    : node.parentElement;
+}
+
+export function findEnclosingLinkForHighlight(
+  root: HTMLElement,
+  clickedMark: HTMLElement,
+  highlightId: string
+): HTMLAnchorElement | null {
+  const direct = closestInRoot<HTMLAnchorElement>(
+    root,
+    clickedMark.parentElement,
+    "a[href]"
+  );
+  if (direct) return direct;
+
+  for (const mark of findHighlightMarks(root, highlightId)) {
+    const link = closestInRoot<HTMLAnchorElement>(
+      root,
+      mark.parentElement,
+      "a[href]"
+    );
+    if (link) return link;
+  }
+  return null;
+}
+
+export type RootClickAction =
+  | { kind: "open-mark"; mark: HTMLElement; moveFocusIn: boolean }
+  | { kind: "suppress-link" }
+  | { kind: "ignore" };
+
+function selectionIntersectsLink(
+  link: HTMLAnchorElement,
+  selection: Selection | null
+): boolean {
+  if (!selection || selection.isCollapsed || selection.rangeCount === 0) {
+    return false;
+  }
+  const range = selection.getRangeAt(0);
+  return Boolean(range.intersectsNode?.(link));
+}
+
+function canOpenMark(
+  root: HTMLElement,
+  mark: HTMLElement,
+  primaryPlainClick: boolean
+): boolean {
+  const control = closestInRoot<HTMLElement>(
+    root,
+    mark.parentElement,
+    INTERACTIVE_CONTROL_SELECTOR
+  );
+  if (!control) return true;
+  return control.matches("a[href]") && primaryPlainClick;
+}
+
+/**
+ * Resolve clicks inside `root` when highlights, triggers, and links overlap.
+ * Plain primary clicks on a highlighted link open the highlight editor instead
+ * of navigating away, while modifier clicks still follow the link and a click
+ * fired at the end of a pointer drag selection intersecting a link is
+ * suppressed so the selection popover stays open. Keyboard activations
+ * (`detail === 0`) on unhighlighted links are never suppressed and on marks
+ * move focus into the opened popover.
+ */
+export function resolveRootClick(
+  root: HTMLElement,
+  target: EventTarget | null,
+  options: {
+    selection: Selection | null;
+    primaryPlainClick: boolean;
+    detail: number;
+  }
+): RootClickAction {
+  const element = targetElement(target);
+  if (!element || !root.contains(element)) return { kind: "ignore" };
+
+  const trigger = closestInRoot<HTMLElement>(
+    root,
+    element,
+    "[data-highlight-trigger]"
+  );
+  if (trigger) {
+    const id = trigger.dataset.highlightTrigger;
+    const mark = id ? findHighlightMarks(root, id)[0] : undefined;
+    return mark
+      ? { kind: "open-mark", mark, moveFocusIn: options.detail === 0 }
+      : { kind: "ignore" };
+  }
+
+  const mark = closestInRoot<HTMLElement>(
+    root,
+    element,
+    "mark[data-highlight-id]"
+  );
+  if (mark) {
+    return canOpenMark(root, mark, options.primaryPlainClick)
+      ? { kind: "open-mark", mark, moveFocusIn: options.detail === 0 }
+      : { kind: "ignore" };
+  }
+
+  const link = closestInRoot<HTMLAnchorElement>(root, element, "a[href]");
+  if (
+    link &&
+    options.detail > 0 &&
+    options.primaryPlainClick &&
+    selectionIntersectsLink(link, options.selection)
+  ) {
+    return { kind: "suppress-link" };
+  }
+
+  return { kind: "ignore" };
+}
+
+export interface PopoverAnchorRect {
+  left: number;
+  top: number;
+  bottom: number;
+  width: number;
+}
+
+export interface PopoverLayoutInput {
+  anchor: PopoverAnchorRect;
+  popoverWidth: number;
+  popoverHeight: number;
+  viewportWidth: number;
+  viewportHeight: number;
+  scrollX: number;
+  scrollY: number;
+  margin?: number;
+  gap?: number;
+}
+
+export interface PopoverCoordinates {
+  left: number;
+  top: number;
+}
+
+/**
+ * Place the popover centered on `anchor` in document coordinates, clamped to
+ * the viewport horizontally and flipped above the anchor if placing it below
+ * would clip past the bottom edge while space exists above.
+ */
+export function computePopoverPosition(
+  input: PopoverLayoutInput
+): PopoverCoordinates {
+  const margin = input.margin ?? 8;
+  const gap = input.gap ?? 8;
+  const {
+    anchor,
+    popoverWidth,
+    popoverHeight,
+    viewportWidth,
+    viewportHeight,
+    scrollX,
+    scrollY,
+  } = input;
+
+  const desiredViewportLeft = anchor.left + anchor.width / 2 - popoverWidth / 2;
+  const maxViewportLeft = Math.max(margin, viewportWidth - margin - popoverWidth);
+  const clampedViewportLeft = Math.min(
+    Math.max(desiredViewportLeft, margin),
+    maxViewportLeft
+  );
+
+  const belowViewportTop = anchor.bottom + gap;
+  const aboveViewportTop = anchor.top - gap - popoverHeight;
+  const fitsBelow = belowViewportTop + popoverHeight <= viewportHeight - margin;
+  const fitsAbove = aboveViewportTop >= margin;
+  const moreRoomAbove = anchor.top > viewportHeight - anchor.bottom;
+
+  let chosenViewportTop = belowViewportTop;
+  if (!fitsBelow && (fitsAbove || moreRoomAbove)) {
+    chosenViewportTop = Math.max(margin, aboveViewportTop);
+  }
+
+  return {
+    left: scrollX + clampedViewportLeft,
+    top: scrollY + chosenViewportTop,
+  };
+}
