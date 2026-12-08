@@ -1,0 +1,346 @@
+---
+title: TypeScript Big O Cheatsheet
+slug: typescript-big-o-cheatsheet
+description: The time cost of common TypeScript Array, String, Map, and Set operations, which costs the language guarantees and which depend on the engine, and the hidden O(n) calls that turn loops quadratic.
+category: Languages
+order: 6
+status: stable
+tags:
+  - typescript
+  - complexity
+  - reference
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# TypeScript Big O Cheatsheet
+
+> **Core trade-off:** TypeScript compiles away—your Big-O costs come from JS engines (V8 on LeetCode vs. JSC on Bun), where `shift()`, `includes()`, `slice()`, and `Math.max(...arr)` hide $O(n)$ scans, copies, or stack overflows inside innocent-looking loops.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={2}
+  sprintTime="~2–4 min each"
+  coreLabel="Core Engine Costs"
+  corePrompt="Checking a cost?"
+  extLabel="DIY Tools & Loop Traps"
+  extPrompt="Spotting slow loops?"
+  extSub="MinHeap, lowerBound, O(n²) traps →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="60-sec cost scan?"
+  refSub="Decision Guide + Engine traps →"
+  prerequisites={[
+    { label: "Reading Big-O bounds from loops", linkText: "Time Complexity", href: "../time-complexity/" },
+    { label: "Choosing TypeScript DSA structures", linkText: "TypeScript DSA Quick Reference", href: "../typescript-dsa-toolkit/" },
+    { label: "Array, Map, Set & DIY substitute APIs", linkText: "TypeScript Standard Library", href: "../typescript-standard-library/" },
+  ]}
+  readyIf="you know why queue.shift() passes locally on Bun yet times out as O(n²) on Node/LeetCode."
+/>
+
+<StudySection tab="core" label="Core Engine Costs" badge="4 sprints">
+
+Use this note to check what a TypeScript operation costs. It is the performance reference, not an API guide.
+
+> **Choose your reference**
+>
+> - Choosing a tool → [TypeScript DSA Quick Reference](../typescript-dsa-toolkit/)
+> - Looking up syntax and APIs → [TypeScript Standard Library for DSA](../typescript-standard-library/)
+> - Checking operation costs → **TypeScript Big O Cheatsheet** (this note)
+
+<PatternSprint
+  id="who-guarantees-cost"
+  tab="core"
+  num="1 / 4"
+  title="Spec vs. Engine Guarantees"
+  complexity="V8 (Node) vs JSC (Bun) · Cost labels"
+  minutes="2m"
+>
+
+## Read This First: Who Guarantees the Cost?
+
+> **Rule:** ECMAScript only requires sublinear average `Map`/`Set` lookups and stable `sort`—everything else depends on the engine (Node/V8 on LeetCode vs. Bun/JavaScriptCore locally), so code against the conservative bound.
+
+TypeScript compiles away. At runtime your code is JavaScript, so the costs come from two places:
+
+- **The ECMAScript spec** guarantees very little about speed. It requires `Map` and `Set` lookups to be sublinear on average, and it requires `sort` to be stable. That's about all.
+- **The engine** decides the rest. LeetCode runs TypeScript on Node (V8). This repo's practice files run on Bun (JavaScriptCore). The two sometimes differ, and the [`shift()` row below](#arrays) shows how much.
+
+The costs below are what every mainstream engine delivers for ordinary arrays and hash tables. Labels:
+
+- **amortized**: usually O(1), with an occasional O(n) resize that averages out
+- **expected**: average case for hashing; heavy collisions could be worse
+- `n` is the collection size, and `k` is the number of items touched or copied
+
+</PatternSprint>
+
+<PatternSprint
+  id="arrays-cost"
+  tab="core"
+  num="2 / 4"
+  title="Arrays & Engine Warnings"
+  complexity="O(1) end · O(n) shift · Spread limit"
+  minutes="4m"
+>
+
+## Arrays
+
+> **Rule:** `push`/`pop`/indexing are $O(1)$, `shift()`/`unshift()`/`splice`/`includes`/`slice` are $O(n)$ on V8, and `Math.max(...arr)` blows the call stack around $130{,}000$ elements—use a loop or `reduce` instead.
+
+| Operation | Cost | Notes |
+|---|---|---|
+| `arr[i]`, `arr[i] = x`, `arr.at(i)` | O(1) | |
+| `arr.length` | O(1) | Stored, not counted |
+| `arr.push(x)` | O(1) amortized | |
+| `arr.pop()` | O(1) | |
+| `arr.shift()` / `arr.unshift(x)` | **O(n)** | Moves every other element. See the warning below. |
+| `arr.splice(i, k, ...items)` | O(n) | Shifts everything after `i` |
+| `arr.slice(a, b)` | O(b − a) | Copies |
+| `[...arr]`, `arr.concat(b)` | O(n) / O(n + m) | Copies |
+| `arr.includes(x)`, `indexOf`, `find`, `some` | O(n) | Linear scan. Stops early on a hit. |
+| `arr.map`, `filter`, `reduce`, `forEach` | O(n) | Plus the cost of your callback |
+| `arr.reverse()`, `arr.fill(v)` | O(n) | |
+| `arr.sort(cmp)` | O(n log n) | V8 uses TimSort and JavaScriptCore uses merge sort. Both are stable. |
+| `arr.join(sep)` | O(total length) | |
+| `Math.max(...arr)` | O(n) | **Throws** a `RangeError` for large arrays |
+| `Array(n).fill(0)`, `Array.from({ length: n })` | O(n) | |
+
+> **`shift()` depends on the engine.** On Bun, draining a 400,000-item array with `shift()` took 13 ms. On Node 22, the same loop took **13 seconds**, because each `shift` copies the rest of the array. LeetCode uses Node, so write BFS with a head index (`queue[head++]`).
+
+> **`Math.max(...arr)` has a size limit.** Spreading passes every element as a function argument. On Node 22 it threw `RangeError: Maximum call stack size exceeded` at 130,000 elements, and LeetCode inputs often reach $10^5$. Use a loop or `arr.reduce((m, x) => Math.max(m, x), -Infinity)` when the size isn't small.
+
+#### Check Yourself
+
+<details>
+<summary>1. A BFS visits $10^5$ nodes and uses <code>{"queue.shift()"}</code>. It passes locally under Bun but times out on LeetCode. Why?</summary>
+
+Bun's engine optimizes `shift()` to near $O(1)$, but Node's V8 copies the remaining array on each call, so the BFS becomes $O(n^2)$ there. Use `const node = queue[head++]`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="strings-cost"
+  tab="core"
+  num="3 / 4"
+  title="Strings & Concatenation"
+  complexity="Immutable · join() guaranteed O(total)"
+  minutes="3m"
+>
+
+## Strings
+
+> **Rule:** Treat every slice or `s + t` as a copy; although engines often optimize `s += piece` with lazy ropes, `parts.join("")` is the portable form whose $O(\text{total length})$ bound you can guarantee.
+
+Strings are immutable, so every operation that "changes" one returns a new string.
+
+| Operation | Cost | Notes |
+|---|---|---|
+| `s.length`, `s[i]`, `s.charCodeAt(i)` | O(1) | |
+| `s.slice(a, b)` | O(b − a) | Treat as a copy. Engines may share memory, but don't count on it. |
+| `s + t` | O(n + m) | Treat as a copy |
+| `s += piece` in a loop | usually O(total) | Engines build a lazy "rope", which is why it's fast in practice. It isn't guaranteed. |
+| `parts.join("")` | O(total length) | The form whose cost you can guarantee |
+| `s.includes(t)`, `indexOf`, `replaceAll` | O(n · m) worst | Usually close to O(n) in practice |
+| `s.split(sep)` | O(n) | |
+| `[...s].sort().join("")` | O(n log n) | Anagram keys |
+| `s === t` | O(n) | Compares character by character (O(1) if the lengths differ) |
+
+#### Check Yourself
+
+<details>
+<summary>1. You group $10^5$ words into anagrams, and each word has at most 100 letters. What does it cost to build every key with <code>{"[...word].sort().join(\"\")"}</code>?</summary>
+
+$O(n \cdot L \log L)$, with $n = 10^5$ strings and $L \le 100$. Each key sorts its own letters. A 26-slot count per string, joined into a key, brings that down to $O(n \cdot L)$.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="map-and-set-cost"
+  tab="core"
+  num="4 / 4"
+  title="Map and Set Costs"
+  complexity="O(1) expected · Key length cost"
+  minutes="3m"
+>
+
+## Map and Set
+
+> **Rule:** `Map` and `Set` ops are $O(1)$ expected and `.size` is $O(1)$, whereas `Object.keys(obj).length` is $O(n)$ and stringifying large compound keys costs $O(\text{key size})$ on every lookup.
+
+| Operation | Cost | Notes |
+|---|---|---|
+| `map.get`, `set`, `has`, `delete` | O(1) expected | The spec only requires "sublinear on average" |
+| `set.add`, `has`, `delete` | O(1) expected | |
+| `map.size`, `set.size` | O(1) | |
+| `new Set(arr)`, `new Map(pairs)` | O(n) | |
+| `[...map.keys()]`, `[...set]` | O(n) | Copies |
+| iterating with `for...of` | O(n) | Insertion order |
+| building a key `` `${r},${c}` `` | O(key length) | Allocates a string on every call |
+| `JSON.stringify(state)` as a key | O(size of state) | Slow for big states. Prefer a small string or an integer key. |
+
+Plain objects used as maps have similar expected costs, but `Object.keys(obj).length` is **O(n)**, unlike `map.size`.
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Engine Costs Checked — Audit DIY Substitutes & Loop Traps!"
+  body="Now see what handwritten MinHeap, head-index queues, and lowerBound cost—and drill the hidden O(n) calls that turn loops quadratic."
+  problems={[
+    { label: "Substitutes You Write Yourself", href: "#substitutes-you-write-yourself" },
+    { label: "Hidden O(n) Inside a Loop", href: "#hidden-on-inside-a-loop" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="DIY Tools & Loop Traps" badge="2 sprints">
+
+<PatternSprint
+  id="diy-substitutes"
+  tab="extensions"
+  num="1 / 2"
+  title="Substitutes You Write Yourself"
+  complexity="MinHeap · Head queue · lowerBound"
+  minutes="3m"
+>
+
+## Substitutes You Write Yourself
+
+> **Rule:** Handwritten `MinHeap` (`push`/`pop` $O(\log n)$), head-index queues ($O(1)$ amortized), and `lowerBound` ($O(\log n)$) match native implementations—just remember `splice` after `lowerBound` still shifts $O(n)$ elements.
+
+TypeScript has no heap, deque, or binary-search helper, so the cost depends on what you write ([code in the standard-library note](../typescript-standard-library/#not-built-in-what-to-write-instead)).
+
+| Structure | Operation | Cost |
+|---|---|---|
+| Binary heap (`MinHeap`) | `push`, `pop` | O(log n) |
+| | `peek`, `size` | O(1) |
+| | build by pushing n items | O(n log n) |
+| Index queue (`queue[head++]`) | enqueue, dequeue | O(1) amortized |
+| `lowerBound` on a sorted array | search | O(log n) |
+| Sorted array plus `splice` to insert | insert | O(n) (the search is O(log n), the shift is O(n)) |
+| `Map<string, V>` memo | lookup | O(key length) to build the key, then O(1) expected |
+
+</PatternSprint>
+
+<PatternSprint
+  id="hidden-on-traps"
+  tab="extensions"
+  num="2 / 2"
+  title="Hidden O(n) Inside a Loop"
+  complexity="Spot accidental O(n²)"
+  minutes="3m"
+>
+
+## Hidden O(n) Inside a Loop
+
+> **Rule:** Nearly every unexpected TypeScript TLE comes from calling an $O(n)$ array method (`shift`, `includes`, `slice`, `[...arr, x]`, `indexOf`, `splice`, `Object.keys`) inside a loop or recursion.
+
+Most accidental O(n²) solutions in TypeScript come from one of these hidden costs inside a loop:
+
+| Looks cheap | Actually costs | Linear alternative |
+|---|---|---|
+| `queue.shift()` | O(n) on V8 | head index |
+| `arr = [...arr, x]` | O(n) copy | `arr.push(x)` |
+| `arr.includes(x)` | O(n) scan | a `Set` built once |
+| `arr.slice(1)` in recursion | O(n) copy per call | pass an index |
+| `arr.indexOf(x)` to find a position | O(n) scan | a `Map` from value to index |
+| `arr.splice(0, 1)` | O(n) shift | head index |
+| `Object.keys(obj).length` | O(n) | `Map` and `.size` |
+| `Math.min(...window)` each step | O(k) per step | monotonic deque |
+
+#### Check Yourself
+
+Work out each cost before opening the answer.
+
+**1. What does this loop cost?**
+
+```ts
+function unique(nums: number[]): number[] {
+  const out: number[] = [];
+  for (const x of nums) {
+    if (!out.includes(x)) out.push(x);
+  }
+  return out;
+}
+```
+
+<details>
+<summary>1. Show answer — cost of <code>{"unique"}</code> above</summary>
+
+$O(n^2)$ in the worst case. `out.includes(x)` scans up to `n` items on each of `n` iterations. Keep a `Set` alongside `out` (`if (!seen.has(x)) { seen.add(x); out.push(x); }`) to bring it to $O(n)$ expected.
+
+</details>
+
+**2. What does this cost, and what's the fix?**
+
+```ts
+function sumAll(nums: number[]): number {
+  if (nums.length === 0) return 0;
+  return nums[0] + sumAll(nums.slice(1));
+}
+```
+
+<details>
+<summary>2. Show answer — cost and fix for <code>{"sumAll"}</code> above</summary>
+
+$O(n^2)$ time and $O(n^2)$ total allocation. Each call copies the rest of the array with `slice(1)`, and there are `n` calls. It also recurses `n` deep, which can overflow the stack for large `n`. Pass an index instead (`sumFrom(nums, i + 1)`), or just use a loop.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Quick Decision Guide
+
+| Need to... | Use | Cost |
+|---|---|---|
+| Check membership many times | `Set` | O(1) expected |
+| Count occurrences | `Map<T, number>` | O(n) to build, O(1) expected per query |
+| Queue (FIFO) | array + head index | O(1) |
+| Stack (LIFO) | `push` / `pop` | O(1) amortized |
+| Repeated min or max | handwritten `MinHeap` | O(log n) per push/pop |
+| k smallest of n | heap capped at k | O(n log k) |
+| Full sorted order | `arr.sort((a, b) => a - b)` | O(n log n) |
+| Search sorted data | `lowerBound` | O(log n) |
+| Max of a large array | loop or `reduce` | O(n), no size limit |
+
+---
+
+## Engine & Spec Traps Checklist
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| Passes under Bun, TLEs on LeetCode (Node V8) | `queue.shift()` in BFS | Replace with `queue[head++]` |
+| `RangeError: Maximum call stack size exceeded` on `Math.max(...arr)` | Spread passes $10^5$+ elements as function arguments | Use a loop or `arr.reduce(...)` |
+| `O(n²)` on `Object.keys(obj).length` inside a loop | `Object.keys` builds an array of every key each call | Switch to `Map` and read `.size` |
+| `O(n²)` recursion on an array | Passing `arr.slice(1)` copies suffix per call | Pass index `i` instead of slicing |
+
+---
+
+## Final Recall
+
+1. Why can `queue.shift()` look $O(1)$ on Bun yet degrade to $O(n^2)$ for a $10^5$-node BFS on LeetCode (Node V8)?
+2. Why does `Math.max(...arr)` fail around $130{,}000$ elements, and how do you avoid it?
+3. What is the difference in cost between `map.size` and `Object.keys(obj).length`?
+4. Why does `arr = [...arr, x]` inside a loop cost $O(n^2)$ instead of $O(n)$?
+
+---
+
+## See Also
+
+- [TypeScript DSA Quick Reference](../typescript-dsa-toolkit/) — choosing the tool
+- [TypeScript Standard Library for DSA](../typescript-standard-library/) — APIs and the heap/queue/bisect substitutes
+- [Python Big O Cheatsheet](../python-big-o-cheatsheet/) — the same costs in Python
+- [Rust Big O Cheatsheet](../rust-big-o-cheatsheet/) — the same costs in Rust
+- [Time Complexity](../time-complexity/) — how to analyze a loop in general
+
+</StudySection>

@@ -1,0 +1,569 @@
+---
+title: Julia Essentials
+slug: julia-essentials
+description: The functions, arrays, indexing, mutation, broadcasting, dispatch, iteration, and error-handling habits needed to begin solving problems in Julia.
+category: Languages
+order: -5
+status: stable
+kind: concept
+tags:
+  - julia
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Julia Essentials
+
+> **Core mental model:** Arrays are **1-based** and passed by sharing, **`!`** warns that a function mutates, ordinary slices copy while **`@view`** shares memory, and **multiple dispatch** chooses methods from *all* argument types.
+
+<NoteLaunchpad
+  coreCount={5}
+  extCount={5}
+  sprintTime="~4–5 min each"
+  coreLabel="Arrays, Strings & Mutation"
+  corePrompt="First time?"
+  extLabel="Dispatch, Structs & Practice"
+  extPrompt="Going deeper?"
+  extSub="Dispatch, structs, Test & 3 drills →"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick lookup?"
+  refSub="1-based traps & recall →"
+  prerequisites={[
+    { label: "Working Julia + --project=. setup", linkText: "Julia — Start Here", href: "../julia-start-here/" },
+    { label: "Running scratch .jl files from the repo root with julia --project=. <file>" },
+  ]}
+  readyIf="you can run a Julia script with --project=. and know what @assert checks."
+/>
+
+<StudySection tab="core" label="Arrays, Strings & Mutation" badge="5 sprints">
+
+## Part 1: Control Flow, Indexing, Strings & Mutation
+
+Julia code often centers on generic functions that work across useful types. Each example before **Practice** is standalone and uses Base or the standard library—run one from the repository root with `julia --project=. <file>`.
+
+<PatternSprint
+  id="functions-control-flow"
+  tab="core"
+  num="1 / 5"
+  title="Functions, Division & Control Flow"
+  complexity="Bool · ÷ vs fld"
+  minutes="4m"
+>
+
+### 1. Functions and Control Flow
+
+> **Rule:** `if` requires an exact `Bool` (not an integer), `;` separates keyword arguments, and `÷`/`div` truncates toward zero while `fld` floors toward $-\infty$.
+
+- **Functions & blocks:** A multi-line function ends with `end`. Julia returns the last evaluated expression, though explicit `return` clarifies early exits. Short functions can use assignment form (`square(x) = x * x`), and semicolons separate keyword arguments at the call site:
+
+```julia
+function summarize(values; minimum=0)
+    total = 0
+    accepted = 0
+    for value in values
+        if value < minimum
+            continue
+        end
+        total += value
+        accepted += 1
+    end
+    return (count=accepted, total=total)
+end
+@assert summarize([3, -2, 5]; minimum=0) == (count=2, total=8)
+```
+
+- **Strict Booleans & division flavors:** `if` conditions must be `Bool` (integers do not stand in for `true`/`false`). `/` always produces a float, `div(a, b)` (or `a ÷ b`) truncates toward zero, and `fld(a, b)` floors toward $-\infty$ (matching Python's `//`):
+
+```julia
+function steps_to_meet(n)
+    left, right = 1, n
+    while left < right
+        left += 1
+        right -= 1
+    end
+    return (left, right)
+end
+@assert steps_to_meet(5) == (3, 3)
+@assert -7 ÷ 2 == -3
+@assert fld(-7, 2) == -4
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why do <code>{"-7 ÷ 2"}</code> and <code>{"fld(-7, 2)"}</code> return different integers?</summary>
+
+`÷` (`div`) truncates toward zero (`-3.5 -> -3`), whereas `fld` floors toward $-\infty$ (`-3.5 -> -4`, matching Python's `//`).
+
+</details>
+
+<details>
+<summary>2. What happens if you write <code>{"if length(arr)"}</code> in Julia?</summary>
+
+Julia throws `TypeError: non-boolean (Int64) used in boolean context`—write `if !isempty(arr)` or `if length(arr) > 0`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="collections-one-based-ranges"
+  tab="core"
+  num="2 / 5"
+  title="Collections, 1-Based Indexing & Ranges"
+  complexity="Vector · Dict · Set"
+  minutes="4m"
+>
+
+### 2. Collections, One-Based Indexing, and Ranges
+
+> **Rule:** Arrays are **1-based** with **inclusive** `start:stop` ranges, reverse ranges require a `-1` step (`n:-1:1`), and `get(mapping, key, default)` handles expected missing keys.
+
+- **Everyday collections:** `Vector` for ordered mutable sequences (`push!`, `pop!`), `Tuple` for fixed immutable records, `Dict` for key-value lookup, and `Set` for unique membership.
+- **Indexing & inclusive ranges:** `numbers[2:3]` includes **both** `2` and `3`, and `end` addresses the last valid index:
+
+```julia
+numbers = [10, 20, 30, 40]
+attempts = Dict("ana" => 2, "bo" => 1)
+visited = Set(["start", "finish"])
+@assert numbers[1] == 10
+@assert numbers[end] == 40
+@assert numbers[2:3] == [20, 30]
+@assert collect(length(numbers):-1:1) == [4, 3, 2, 1]
+@assert attempts["ana"] == 2
+@assert "start" in visited
+attempts["cy"] = get(attempts, "cy", 0) + 1
+@assert attempts["cy"] == 1
+@assert [n^2 for n in numbers if n >= 30] == [900, 1600]
+```
+
+- **Out-of-bounds / missing key errors:** An invalid array index raises `BoundsError`; a missing direct dictionary lookup raises `KeyError`. `get(mapping, key, default)` makes an expected missing key explicit.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"collect(4:1)"}</code> return an empty vector instead of <code>{"[4, 3, 2, 1]"}</code>?</summary>
+
+Default range step is `+1`, so `4:1` is an empty range (`start > stop`). Stepping downward requires an explicit negative step: `4:-1:1`.
+
+</details>
+
+<details>
+<summary>2. How does <code>{"numbers[2:3]"}</code> in Julia differ from Python's <code>{"numbers[2:3]"}</code>?</summary>
+
+Julia's `2:3` is **1-based** and **inclusive** on both ends (`[20, 30]`), whereas Python's slice is 0-based and excludes the stop index.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="utf8-strings-indexing"
+  tab="core"
+  num="3 / 5"
+  title="UTF-8 Strings & Valid Indices"
+  complexity="eachindex · StringIndexError"
+  minutes="3m"
+>
+
+### 3. UTF-8 Strings Are Not Arrays of Characters
+
+> **Rule:** String indices address UTF-8 **byte** offsets (not character counts), so iterate characters directly or via `eachindex(text)`—never `1:length(text)`.
+
+```julia
+text = "éx"
+@assert length(text) == 2
+@assert collect(text) == ['é', 'x']
+@assert collect(eachindex(text)) == [1, 3]
+invalid_index_caught = try
+    text[2]
+    false
+catch error
+    error isa StringIndexError
+end
+@assert invalid_index_caught
+```
+
+- **Why `1:length(text)` breaks:** One character can occupy multiple UTF-8 code units, so not every number between `1` and `lastindex(text)` starts a character. Direct iteration (`for ch in text`) also expresses intent more clearly.
+
+#### Check Yourself
+
+<details>
+<summary>1. For <code>{"text = \"éx\""}</code>, why is <code>{"length(text) == 2"}</code> while <code>{"eachindex(text)"}</code> yields <code>{"[1, 3]"}</code>?</summary>
+
+`'é'` takes 2 UTF-8 bytes (indices 1–2), so the second character `'x'` starts at byte index `3`. Accessing `text[2]` lands mid-character and throws `StringIndexError`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="1-Based & UTF-8 Basics Clear — Mutation & Views Next"
+  body="Compare Julia Dict lookups and 1-based indexing in Two Sum or Valid Anagram, or continue to aliasing, @view, and broadcasting."
+  problems={[
+    { label: "LC 1 Two Sum", href: "../../algorithms/1-two-sum" },
+    { label: "LC 242 Valid Anagram", href: "../../algorithms/242-valid-anagram" },
+    { label: "Continue to Mutation & Views", href: "#4-mutation-aliasing-copies-and-views" },
+  ]}
+/>
+
+<PatternSprint
+  id="mutation-aliasing-views"
+  tab="core"
+  num="4 / 5"
+  title="Mutation, Aliasing, Copies & Views"
+  complexity="! · copy · @view"
+  minutes="4m"
+>
+
+### 4. Mutation, Aliasing, Copies, and Views
+
+> **Rule:** By convention `!` marks mutating functions; `values[1:2]` allocates an independent shallow copy while `@view values[1:2]` shares the parent array's memory.
+
+- **Sharing & `!` convention:** Assignment creates another binding to the same array, so mutation through either binding is visible through both. Ending a function name with `!` warns callers it mutates at least one argument (a convention, not compiler enforcement):
+
+```julia
+original = [3, 1, 2]
+alias = original
+sort!(alias)
+@assert original == [1, 2, 3]
+@assert alias === original
+independent = copy(original)
+push!(independent, 4)
+@assert original == [1, 2, 3]
+@assert independent == [1, 2, 3, 4]
+# An ordinary slice copies; a view shares the parent's storage.
+values = [10, 20, 30]
+copied_slice = values[1:2]
+copied_slice[1] = 99
+@assert values == [10, 20, 30]
+shared_view = @view values[1:2]
+shared_view[1] = 99
+@assert values == [99, 20, 30]
+```
+
+- **Shallow copy caveat:** `copy` and ordinary slices are shallow—nested mutable elements inside an outer array can still be shared.
+
+#### Check Yourself
+
+<details>
+<summary>1. After <code>{"copied = values[1:2]"}</code> vs. <code>{"viewed = @view values[1:2]"}</code>, what happens when you mutate index <code>{"1"}</code> of each?</summary>
+
+`copied[1] = 99` leaves `values` untouched (the slice allocated a copy), whereas `viewed[1] = 99` mutates `values[1]` directly in $O(1)$ extra space.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="broadcasting-dot-syntax"
+  tab="core"
+  num="5 / 5"
+  title="Broadcasting Elementwise Work"
+  complexity="f.(x) · .*= · Fusion"
+  minutes="3m"
+>
+
+### 5. Broadcasting Applies Scalar Work Element by Element
+
+> **Rule:** Prefix calls or operators with `.` to broadcast elementwise with loop fusion, or use `.=` to mutate an existing destination—and remember ordinary loops are already fast in Julia.
+
+```julia
+square(x) = x * x
+values = [1, 2, 3]
+@assert square.(values) == [1, 4, 9]
+@assert values .+ 10 == [11, 12, 13]
+doubled = copy(values)
+doubled .*= 2
+@assert doubled == [2, 4, 6]
+@assert values == [1, 2, 3]
+```
+
+- **Fusion & clarity:** Dotted expressions fuse into a single pass without intermediate allocations, and dotted assignment (`.*=`, `.=`) writes into its destination. Still, use a normal `for` loop whenever it reads more clearly—Julia does not require vectorized syntax for speed.
+
+#### Check Yourself
+
+<details>
+<summary>1. What is the difference between <code>{"doubled = doubled .* 2"}</code> and <code>{"doubled .*= 2"}</code>?</summary>
+
+`doubled .* 2` allocates a new array and rebinds `doubled`, whereas `doubled .*= 2` updates every element of `doubled` in place.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Dispatch, Structs & Practice" badge="5 sprints">
+
+## Part 2: Multiple Dispatch, Structs, Tests & Practice
+
+Master multiple dispatch, `eachindex` & `nothing`, immutable vs. mutable `struct`, `ArgumentError` + `Test`, and 3 practice drills.
+
+<PatternSprint
+  id="multiple-dispatch"
+  tab="extensions"
+  num="1 / 5"
+  title="Multiple Dispatch"
+  complexity="All-Arg Methods"
+  minutes="3m"
+>
+
+### 6. Multiple Dispatch
+
+> **Rule:** Julia selects the most specific method using the types of **all** arguments; add argument type annotations to drive real behavior (not just to mimic static typing).
+
+```julia
+combine(x::Number, y::Number) = x + y
+combine(x::AbstractString, y::AbstractString) = x * y
+@assert combine(2, 3.5) == 5.5
+@assert combine("mental", " gym") == "mental gym"
+```
+
+- **Type-annotation rule:** Type annotations on method arguments participate in dispatch—add them when they define distinct behavior, not merely to imitate a static type declaration. A call with no applicable method raises `MethodError`.
+
+#### Check Yourself
+
+<details>
+<summary>1. What happens when you call <code>{"combine(1, \"one\")"}</code> on the definitions above?</summary>
+
+Julia finds no method matching `(::Int, ::String)` and throws `MethodError`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="iteration-and-nothing"
+  tab="extensions"
+  num="2 / 5"
+  title="Iteration & nothing"
+  complexity="eachindex · === nothing"
+  minutes="3m"
+>
+
+### 7. Iteration and `nothing`
+
+> **Rule:** Use `eachindex` for valid indices, lazy generators inside reductions (`sum(...)`), and `===` when testing for the `nothing` singleton.
+
+- **Values, indices & lazy generators:** Iterate directly over values when you only need values; use `eachindex` to respect valid indices; feed generators straight into reductions without allocating an intermediate array:
+
+```julia
+values = [4, 7, 9]
+seen = Pair{Int,Int}[]
+for index in eachindex(values)
+    push!(seen, index => values[index])
+end
+@assert seen == [1 => 4, 2 => 7, 3 => 9]
+@assert sum(value for value in values if isodd(value)) == 16
+```
+
+- **`nothing` convention:** `nothing` is a singleton used when no useful value is returned or a search finds nothing—test identity with `===`:
+
+```julia
+function index_of_even(values)::Union{Int,Nothing}
+    return findfirst(iseven, values)
+end
+@assert index_of_even([1, 4, 7]) == 2
+@assert index_of_even([1, 3, 7]) === nothing
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why use <code>{"eachindex(values)"}</code> instead of <code>{"1:length(values)"}</code>?</summary>
+
+`eachindex` works cleanly across 1-based vectors, custom offset arrays, and UTF-8 strings (returning valid indices for every collection type).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="structs-records-nodes"
+  tab="extensions"
+  num="3 / 5"
+  title="Structs & Mutable Nodes"
+  complexity="struct vs mutable struct"
+  minutes="3m"
+>
+
+### 8. Structs for Custom Records and Nodes
+
+> **Rule:** Default to immutable `struct` for plain records; switch to `mutable struct` only when in-place field reassignment (like rewiring a `ListNode`) is part of the algorithm.
+
+```julia
+struct Point
+    x::Int
+    y::Int
+end
+
+mutable struct ListNode
+    val::Int
+    next::Union{ListNode,Nothing}
+end
+
+origin = Point(0, 0)
+@assert origin.x == 0
+
+head = ListNode(1, ListNode(2, nothing))
+head.val = 10
+@assert head.val == 10
+@assert head.next.val == 2
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>{"ListNode"}</code> declared <code>{"mutable struct"}</code> while <code>{"Point"}</code> is plain <code>{"struct"}</code>?</summary>
+
+Rewiring linked-list pointers (`head.next = ...`) or updating `head.val` requires reassigning fields after construction, whereas coordinates in `Point` don't change in place.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core & Extensions Assembled — Errors & Drills Next"
+  body="Next: argument validation with ArgumentError + Test, then complete the 3 Julia Essentials practice drills."
+  problems={[
+    { label: "Jump to Practice Drills", href: "#10-practice" },
+    { label: "Julia DSA Quick Reference", href: "../julia-dsa-toolkit/" },
+  ]}
+/>
+
+<PatternSprint
+  id="errors-and-tests"
+  tab="extensions"
+  num="4 / 5"
+  title="Errors & Automated Tests"
+  complexity="ArgumentError · @test_throws"
+  minutes="3m"
+>
+
+### 9. Errors Are Part of the Function Contract
+
+> **Rule:** Validate bad inputs with `throw(ArgumentError(...))`, catch specific errors only when recovering, and verify contracts with `using Test` (`@test`, `@testset`, `@test_throws`).
+
+```julia
+using Test
+
+function mean_nonempty(values)
+    isempty(values) && throw(ArgumentError("values must not be empty"))
+    return sum(values) / length(values)
+end
+@assert mean_nonempty([2, 4, 6]) == 4
+@test_throws ArgumentError mean_nonempty(Int[])
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why catch only specific error types rather than catching everything blindly?</summary>
+
+Unexpected errors (such as `MethodError` or `BoundsError` from a bug) should preserve their full stack trace rather than being swallowed.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="practice-drills"
+  tab="extensions"
+  num="5 / 5"
+  title="Practice Drills (3 Tasks)"
+  complexity="3 Drills · Test"
+  minutes="6m"
+>
+
+### 10. Practice
+
+> **Rule:** Write all three functions, run the checks with `julia --project=.`, and inspect `methods(join_value)` if dispatch surprises you.
+
+1. Write `positions_of_even(values)` using `eachindex` and a comprehension. It should return Julia's one-based positions.
+2. Write mutating `clamp_negatives!(values)` and non-mutating `clamp_negatives(values)`. The second must leave its input unchanged.
+3. Define `join_value(x, y)` methods that add two numbers and join two strings with `":"`. Let unsupported mixed inputs raise `MethodError`.
+
+Use these checks when your implementations are ready:
+
+```julia
+using Test
+@assert positions_of_even([7, 4, 8, 3]) == [2, 3]
+source = [-2, 3, -1]
+@assert clamp_negatives(source) == [0, 3, 0]
+@assert source == [-2, 3, -1]
+@assert clamp_negatives!(source) === source
+@assert source == [0, 3, 0]
+@assert join_value(2, 3.5) == 5.5
+@assert join_value("mental", "gym") == "mental:gym"
+@test_throws MethodError join_value(1, "one")
+```
+
+- **Debugging tips:** If a check fails, inspect whether you used `values[...]` or `.=` to mutate the same array, whether an ordinary slice accidentally made a copy, and which method signatures `methods(join_value)` reports.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"@assert clamp_negatives!(source) === source"}</code> check <code>{"==="}</code> instead of <code>{"=="}</code>?</summary>
+
+`===` verifies `clamp_negatives!` mutated and returned the **exact same** `Vector` object in place rather than allocating a new copy with equal elements.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Julia vs. Python Quick Comparison
+
+| Concept | Julia Idiom | Python Comparison |
+|---|---|---|
+| Array indexing | 1-based (`arr[1]`, `arr[end]`) | 0-based (`arr[0]`, `arr[-1]`) |
+| Slice `arr[2:3]` | Inclusive `[2, 3]`, allocates shallow copy | Half-open `[2:3)` (`arr[2]`), allocates shallow copy |
+| Zero-copy slice | `@view arr[2:3]` | Pass `(left, right)` indices manually |
+| Integer division | `div`/`÷` truncates toward `0`; `fld` floors toward $-\infty$ | `//` floors toward $-\infty$ (like `fld`) |
+| Missing value | `nothing` (check with `=== nothing`) | `None` (check with `is None`) |
+| Mutation marker | Suffix `!` (`sort!`, `push!`) by convention | Method mutates (`arr.sort()`) vs. returns new (`sorted(arr)`) |
+| String iteration | `for ch in s` or `eachindex(s)` (bytes != chars) | `for ch in s` (`s[i]` indexes Unicode code points) |
+| Composite types | `struct` (immutable) vs. `mutable struct` | `@dataclass(frozen=True)` vs. `class` / `@dataclass` |
+
+---
+
+## Common Pitfalls
+
+1. **Using `if x` with an integer** — Julia requires `Bool`; write `x != 0` or `!isempty(arr)`.
+2. **Writing `n:1` for a countdown** — Produces an empty range; always specify `n:-1:1`.
+3. **Indexing UTF-8 strings with `1:length(s)`** — Multi-byte characters cause `StringIndexError`; iterate directly or use `eachindex(s)`.
+4. **Assuming `@view` isn't needed for in-place slice edits** — Mutating `arr[1:2]` edits a copy, not `arr`.
+5. **Forgetting `;` or method dispatch specificity** — Put `;` before keyword args at call sites (`summarize(xs; minimum=0)`), and constrain method arguments (`::Number`, `::AbstractString`) only where dispatch differs.
+
+---
+
+## Final Recall
+
+1. What is the difference between `-7 ÷ 2` and `fld(-7, 2)`?
+2. Why does `text[2]` throw `StringIndexError` on `"éx"`?
+3. How do `values[1:2]` and `@view values[1:2]` differ when mutated?
+4. When do you declare `mutable struct` instead of `struct`?
+5. Why should you check `nothing` with `===` and test `clamp_negatives!(source) === source`?
+
+---
+
+## Continue & Official References
+
+Continue with the [Julia learning track](../../learn/julia/) and keep the [Julia DSA Quick Reference](../julia-dsa-toolkit/) open while solving problems, then compare these ideas with the repository's Julia algorithm ports from its practice pages.
+
+- [Julia functions and argument passing](https://docs.julialang.org/en/v1/manual/functions/)
+- [Julia arrays and views](https://docs.julialang.org/en/v1/manual/arrays/)
+- [Julia strings and valid UTF-8 indices](https://docs.julialang.org/en/v1/manual/strings/)
+- [Julia methods and multiple dispatch](https://docs.julialang.org/en/v1/manual/methods/)
+- [Julia control flow and exceptions](https://docs.julialang.org/en/v1/manual/control-flow/)
+- [Noteworthy differences from Python](https://docs.julialang.org/en/v1/manual/noteworthy-differences/)
+
+</StudySection>

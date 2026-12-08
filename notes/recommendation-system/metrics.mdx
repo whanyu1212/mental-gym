@@ -1,0 +1,1062 @@
+---
+title: Recommendation System Metrics
+description: A framework for defining and interpreting recommendation-system product metrics.
+category: Recommendation Systems
+status: stable
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+<a id="top"></a>
+
+# 推荐系统指标体系｜Recommendation System Metrics
+
+> **核心原则 / Core rule:** 同名指标（如 `Like Rate` 或 `CVR`）一旦**分母、去重规则、聚合方式或归因窗口**不同就完全不可比；看任何指标先锁定它的八维统计口径，再用“主指标 + 护栏 + 长期指标”协同判断。
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={6}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Product Metrics"
+  corePrompt="First time?"
+  extLabel="Domains & Aggregation"
+  extPrompt="Verticals & math?"
+  extSub="Commerce, Ads, Quality, Roles & Ratios →"
+  refLabel="Cheat Sheet & Pitfalls"
+  refPrompt="Debugging metrics?"
+  refSub="Lookup matrix + 8 pitfalls →"
+  prerequisites={[
+    { label: "How metrics govern A/B decisions & guardrails", linkText: "A/B Testing", href: "../ab-testing/" },
+    { label: "Metric consistency checks in platform validation", linkText: "A/A Testing", href: "../aa-testing/" },
+    { label: "Where metrics enter each release gate", linkText: "Experiment Lifecycle", href: "../online-experiment-lifecycle/" },
+  ]}
+  readyIf="you know why Ratio of Sums and Average of User-level Ratios can produce very different CTR numbers on the exact same logs."
+/>
+
+<details>
+<summary>目录 / Full Table of Contents</summary>
+
+- [1. 指标定义原则｜Metric Definition Principles](#sec-1)
+- [2. 北极星指标｜North Star Metrics](#sec-2)
+  - [2.1 用户规模｜User Scale](#sec-2-1)
+  - [2.2 有效活跃行为｜Qualified Active Action](#sec-2-2)
+- [3. 用户消费指标｜User Consumption Metrics](#sec-3)
+  - [3.1 核心指标](#sec-3-1)
+  - [3.2 Session 定义](#sec-3-2)
+- [4. 内容供给指标｜Content Supply Metrics](#sec-4)
+  - [4.1 核心指标](#sec-4-1)
+  - [4.2 人均发布量的分母](#sec-4-2)
+- [5. 互动指标｜Engagement Metrics](#sec-5)
+  - [5.1 核心指标](#sec-5-1)
+  - [5.2 曝光定义｜Impression Definition](#sec-5-2)
+  - [5.3 互动行为的业务含义](#sec-5-3)
+  - [5.4 阅读完成率与内容长度](#sec-5-4)
+  - [5.5 用户消费漏斗｜User Engagement Funnel](#sec-5-5)
+- [6. 留存指标｜Retention Metrics](#sec-6)
+  - [6.1 核心指标](#sec-6-1)
+  - [6.2 点留存与滚动留存](#sec-6-2)
+  - [6.3 Cohort Analysis](#sec-6-3)
+- [7. 商业与转化指标｜Business and Conversion Metrics](#sec-7)
+  - [7.1 核心指标](#sec-7-1)
+  - [7.2 GMV、Revenue 与 Profit](#sec-7-2)
+  - [7.3 转化率的分母](#sec-7-3)
+  - [7.4 GMV 分解｜GMV Decomposition](#sec-7-4)
+  - [7.5 电商漏斗｜Commerce Funnel](#sec-7-5)
+- [8. 广告指标｜Advertising Metrics](#sec-8)
+  - [8.1 核心指标](#sec-8-1)
+  - [8.2 广告收入与用户体验的权衡](#sec-8-2)
+- [9. 推荐质量指标｜Recommendation Quality Metrics](#sec-9)
+  - [9.1 排序质量指标](#sec-9-1)
+  - [9.2 指标适用场景](#sec-9-2)
+  - [9.3 列表质量指标](#sec-9-3)
+- [10. 内容生态指标｜Content Ecosystem Metrics](#sec-10)
+  - [10.1 核心指标](#sec-10-1)
+  - [10.2 曝光公平性与流量效率](#sec-10-2)
+  - [10.3 创作者侧体验](#sec-10-3)
+- [11. 实验指标角色与时间范围｜Metric Roles and Time Horizons](#sec-11)
+  - [11.1 目标指标｜Primary Metric](#sec-11-1)
+  - [11.2 次要指标｜Secondary Metrics](#sec-11-2)
+  - [11.3 护栏指标｜Guardrail Metrics](#sec-11-3)
+  - [11.4 短期、中期与长期指标｜Short-term and Long-term Metrics](#sec-11-4)
+- [12. 指标聚合方式｜Metric Aggregation](#sec-12)
+  - [12.1 Ratio of Sums](#sec-12-1)
+  - [12.2 Average of User-level Ratios](#sec-12-2)
+  - [12.3 示例](#sec-12-3)
+- [13. 常见指标陷阱｜Common Metric Pitfalls](#sec-13)
+  - [13.1 分母不一致](#sec-13-1)
+  - [13.2 曝光定义变化](#sec-13-2)
+  - [13.3 重复事件](#sec-13-3)
+  - [13.4 延迟转化](#sec-13-4)
+  - [13.5 退款和取消](#sec-13-5)
+  - [13.6 幸存者偏差｜Survivorship Bias](#sec-13-6)
+  - [13.7 辛普森悖论｜Simpson's Paradox](#sec-13-7)
+  - [13.8 指标博弈｜Metric Gaming](#sec-13-8)
+
+</details>
+
+<StudySection tab="core" label="Core Product Metrics" badge="4 sprints">
+
+## Part 1: 通用核心指标（定义规范、规模、消费、互动与留存）
+
+先用 **4 个短冲刺** 建立推荐产品指标的通用骨架：统计口径契约 → 用户规模 → 消费与供给 → 互动漏斗 → 留存与 Cohort。
+
+<PatternSprint
+  id="metrics-principles-north-star"
+  tab="core"
+  num="1 / 4"
+  title="Definition Contract & North Star"
+  complexity="8 Dimensions · DAU/MAU"
+  minutes="4m"
+>
+
+### 1. 指标定义原则｜Metric Definition Principles <a id="sec-1"></a>
+
+> **核心结论 / Core takeaway:** 推荐系统指标必须同时锁定 **8 个口径要素**；相同名称的指标只要分母、去重或聚合粒度不同，就不能直接比较。
+
+在使用任何指标前，需要明确以下内容：
+
+- **统计对象：** 用户、会话、请求、曝光、内容、创作者或订单
+- **统计时间窗口：** 小时、天、周、月或滚动窗口
+- **分子与分母：** 明确事件起点与基数
+- **是否去重 & 异常过滤：** 是否按 ID 去重；是否排除异常、取消、退款或无效行为
+- **聚合方式：** 整体比例还是用户平均
+- **归因窗口 & 数据延迟：** 点击、转化和订单之间允许间隔多久；指标是否包含尚未完全回流的数据
+
+相同名称的指标，如果统计口径不同，不能直接比较。例如，点赞率可能存在以下不同定义：
+
+```text
+Like Rate = Likes / Impressions
+Like Rate = Likes / Clicks
+Like Rate = Likes / Valid Views
+Like User Rate = Users Who Liked / Users Who Viewed
+```
+
+因此，在数据报表、模型评估和实验文档中，应始终标明指标口径。
+
+#### 2. 北极星指标｜North Star Metrics <a id="sec-2"></a>
+
+北极星指标用于衡量产品整体健康度和长期增长。它通常不是某个模型的直接优化目标，而是推荐系统、产品功能、运营策略和内容生态共同作用的结果。
+
+#### 2.1 用户规模｜User Scale <a id="sec-2-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 日活跃用户数 | Daily Active Users | DAU | 一天内至少完成一次有效活跃行为的去重用户数 | `COUNT(DISTINCT user_id)` within one day |
+| 周活跃用户数 | Weekly Active Users | WAU | 一周内至少完成一次有效活跃行为的去重用户数 | `COUNT(DISTINCT user_id)` within one week |
+| 月活跃用户数 | Monthly Active Users | MAU | 一个月内至少完成一次有效活跃行为的去重用户数 | `COUNT(DISTINCT user_id)` within one month |
+| 活跃率 | Active User Rate | - | 目标用户中产生活跃行为的用户占比 | `Active Users / Eligible Users` |
+| 用户粘性 | User Stickiness | DAU/MAU | 月活用户在平均一天内活跃的比例 | `DAU / MAU` |
+
+#### 2.2 有效活跃行为｜Qualified Active Action <a id="sec-2-2"></a>
+
+不同产品对“活跃”的定义不同，可能包括：
+
+- **访问与消费：** 打开应用、浏览推荐流、播放视频、阅读文章、搜索内容
+- **互动与交易：** 点赞、评论或收藏、发布内容、下单或支付
+
+例如：
+
+```text
+DAU = 2,000,000
+MAU = 10,000,000
+
+User Stickiness
+= DAU / MAU
+= 20%
+```
+
+这表示月活用户中，平均每天约有 20% 会使用产品。因此，DAU、WAU 和 MAU 必须结合具体业务定义理解。
+
+#### Check Yourself
+
+<details>
+<summary>两家产品都汇报“Like Rate = 5%”，为什么依然不能直接横向对比？</summary>
+
+必须先确认八维统计口径：分母可能是 Impressions、Clicks 还是 Valid Views，分子可能去重也可能不去重，且聚合方式（整体比例 vs 用户平均）和归因窗口可能不同。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="metrics-consumption-supply"
+  tab="core"
+  num="2 / 4"
+  title="Consumption & Content Supply"
+  complexity="Session · Supply Denominators"
+  minutes="4m"
+>
+
+### 3. 用户消费指标｜User Consumption Metrics <a id="sec-3"></a>
+
+> **核心结论 / Core takeaway:** 消费指标拆解“来几次 × 每次看多久”，**Session 切分规则**决定时长和次数；供给指标必须区分分母是 **Active Users** 还是 **Posting Users**。
+
+用户消费指标用于衡量用户使用推荐产品的频率、时长和消费深度。
+
+#### 3.1 核心指标 <a id="sec-3-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 人均使用时长 | Average Usage Time per User | - | 每位活跃用户平均使用产品的时长 | `Total Usage Time / Active Users` |
+| 人均消费内容数 | Average Content Consumed per User | - | 每位活跃用户平均消费的内容数量 | `Total Content Consumed / Active Users` |
+| 人均阅读数 | Average Reads per User | - | 每位活跃用户平均阅读的文章或笔记数量 | `Total Reads / Active Users` |
+| 人均播放数 | Average Plays per User | - | 每位活跃用户平均播放的视频数量 | `Total Plays / Active Users` |
+| 人均会话数 | Average Sessions per User | - | 每位活跃用户平均产生的会话数量 | `Total Sessions / Active Users` |
+| 平均会话时长 | Average Session Duration | - | 每次用户会话的平均持续时间 | `Total Session Duration / Total Sessions` |
+| 人均推荐请求数 | Average Requests per User | - | 每位活跃用户平均产生的推荐请求数量 | `Total Requests / Active Users` |
+
+#### 3.2 Session 定义 <a id="sec-3-2"></a>
+
+平均会话时长和人均会话数会受到 Session 切分规则影响。例如，可以规定：
+
+```text
+如果用户连续 30 分钟没有产生任何行为，
+则认为当前 Session 结束。
+```
+
+不同的 Session 切分规则会影响 **Session Count**、**Average Session Duration** 和 **Sessions per User**。在不同系统或报表之间比较会话指标前，需要先确认 Session 定义是否一致。
+
+#### 4. 内容供给指标｜Content Supply Metrics <a id="sec-4"></a>
+
+推荐系统不仅需要用户消费，也需要稳定、丰富且高质量的内容供给。
+
+#### 4.1 核心指标 <a id="sec-4-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 发布渗透率 | Posting Penetration Rate | - | 活跃用户中至少发布一次内容的用户占比 | `Posting Users / Active Users` |
+| 创作者渗透率 | Creator Penetration Rate | - | 目标用户中创作者的占比 | `Creators / Eligible Users` |
+| 活跃创作者数 | Active Creators | - | 统计周期内至少发布一次有效内容的创作者数 | `COUNT(DISTINCT creator_id)` |
+| 人均发布量 | Average Posts per Active User | - | 每位活跃用户平均发布的内容数 | `Total Posts / Active Users` |
+| 发布用户人均发布量 | Average Posts per Posting User | - | 每位实际发布用户平均发布的内容数 | `Total Posts / Posting Users` |
+| 有效内容发布量 | Qualified Content Supply | - | 满足质量、合规或消费门槛的新内容数量 | `COUNT(Qualified New Content)` |
+| 内容审核通过率 | Content Approval Rate | - | 提交内容中通过审核的比例 | `Approved Content / Submitted Content` |
+| 内容冷启动成功率 | Content Cold-start Success Rate | - | 新内容中成功获得有效消费或进入后续流量池的比例 | `Successful New Content / New Content` |
+
+#### 4.2 人均发布量的分母 <a id="sec-4-2"></a>
+
+“人均发布量”常见两种口径：
+
+```text
+Average Posts per Active User
+= Total Posts / Active Users
+```
+
+该指标同时受到**发布渗透率**和**发布频率**影响。
+
+```text
+Average Posts per Posting User
+= Total Posts / Posting Users
+```
+
+该指标更直接反映**实际创作者的内容生产频率**。两者业务含义不同，使用时必须明确分母。
+
+#### Check Yourself
+
+<details>
+<summary>产品推出“一键发布模板”后，<code>{"Average Posts per Active User"}</code> 上升，但 <code>{"Average Posts per Posting User"}</code> 反而下降，如何解释？</summary>
+
+新模板降低了发布门槛，吸引了大量原本不发内容的轻度用户变成 Posting Users（发布渗透率上升，拉高了总发布量/活跃用户），但新加入的发布者通常只发 1 篇，稀释了“每位实际发布者的平均发布篇数”。
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Scale, Consumption & Supply (Sprints 1–2)"
+  body="口径原则、北极星与消费/供给分母已明确。接下来进入高频核心：互动漏斗（曝光口径 & 长度校正）以及留存与 Cohort 分析。"
+  problems={[
+    { label: "指标角色与时间范围 (Sec 11)", href: "#sec-11" },
+    { label: "常见指标陷阱 (Sec 13)", href: "#sec-13" },
+  ]}
+/>
+
+<PatternSprint
+  id="metrics-engagement-funnel"
+  tab="core"
+  num="3 / 4"
+  title="Engagement Metrics & Funnel"
+  complexity="Impression · Length Norm · Funnel"
+  minutes="5m"
+>
+
+### 5. 互动指标｜Engagement Metrics <a id="sec-5"></a>
+
+> **核心结论 / Core takeaway:** 互动指标沿着“曝光 → 点击 → 有效消费 → 完成 → 显式互动 → 长期留存”逐层递进；比较 CTR 必须同步对齐**曝光定义**，比较完播/阅读完成率必须做**内容长度校正**。
+
+互动指标用于衡量用户是否愿意点击、阅读、观看以及进一步产生互动行为。
+
+#### 5.1 核心指标 <a id="sec-5-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 点击率 | Click-Through Rate | CTR | 曝光后产生点击的比例 | `Clicks / Impressions` |
+| 点赞率 | Like Rate | - | 内容消费后产生点赞的比例 | `Likes / Clicks` 或 `Likes / Valid Views` |
+| 收藏率 | Save Rate / Favorite Rate | - | 内容消费后产生收藏的比例 | `Saves / Clicks` 或 `Saves / Valid Views` |
+| 分享率 | Share Rate | - | 内容消费后产生分享的比例 | `Shares / Clicks` 或 `Shares / Valid Views` |
+| 评论率 | Comment Rate | - | 内容消费后产生评论的比例 | `Comments / Clicks` 或 `Comments / Valid Views` |
+| 关注率 | Follow Rate | - | 内容消费后关注创作者的比例 | `Follows / Valid Views` |
+| 负反馈率 | Negative Feedback Rate | - | 曝光或消费后产生不感兴趣、举报或拉黑的比例 | `Negative Feedback / Impressions or Views` |
+| 阅读完成率 | Read Completion Rate | - | 有效阅读中达到完成条件的比例 | `Completed Reads / Valid Reads` |
+| 视频完播率 | Video Completion Rate | VCR | 视频开始播放后完整播放的比例 | `Completed Plays / Video Starts` |
+| 有效播放率 | Qualified View Rate | QVR | 视频播放达到有效消费门槛的比例 | `Qualified Views / Video Starts` |
+| 平均停留时长 | Average Dwell Time | - | 每次有效内容消费的平均停留时间 | `Total Dwell Time / Valid Views` |
+| 跳出率 | Bounce Rate | - | 用户快速离开且未产生有效消费的比例 | `Bounced Visits / Total Visits` |
+
+#### 5.2 曝光定义｜Impression Definition <a id="sec-5-2"></a>
+
+不同系统可能采用不同曝光口径：
+
+1. **服务端返回内容**（Backend Response）
+2. **客户端成功渲染内容**（Client Render）
+3. **内容进入用户可视区域**（Viewport Entry）
+4. **内容在可视区域停留超过一定时间**（Viewable Time Threshold）
+5. **内容达到最低可见面积比例**（Minimum Visible Area）
+
+如果曝光定义改变，即使模型没有变化，CTR 也可能明显变化。因此，CTR 必须和曝光埋点口径一起解释。
+
+#### 5.3 互动行为的业务含义 <a id="sec-5-3"></a>
+
+不同互动行为通常代表不同的用户价值：
+
+- **Like：** 显式正向反馈
+- **Save：** 长期参考或重复消费价值
+- **Share：** 传播价值和社交价值
+- **Comment：** 更深的互动意愿
+- **Follow：** 用户与创作者建立长期关系
+- **Negative Feedback：** 内容不相关、质量较低或用户体验较差
+
+点赞率、收藏率和分享率可以使用 `Clicks` 或 `Valid Views` 作为分母，但必须在指标名称或报表说明中写清楚，例如：`Like Rate by Click`、`Like Rate by Valid View`。
+
+#### 5.4 阅读完成率与内容长度 <a id="sec-5-4"></a>
+
+基础阅读完成率为 `Read Completion Rate = Completed Reads / Valid Reads`。有些系统会根据内容长度进行校正：
+
+```text
+Normalized Completion Score
+= Observed Completion Rate
+  - Expected Completion Rate at the Same Length
+```
+
+或者：
+
+```text
+Normalized Completion Ratio
+= Observed Completion Rate
+  / Expected Completion Rate at the Same Length
+```
+
+之所以需要长度校正，是因为长内容天然比短内容更难完成：
+
+| 内容 | 长度 | 原始完成率 |
+|---|---:|---:|
+| Content A | 200 words | 80% |
+| Content B | 3,000 words | 60% |
+
+虽然 Content B 的原始完成率更低，但对于 3,000 字内容而言，60% 可能已经表现非常好。常见处理方式包括：**按内容长度分桶后比较**、**预测相同长度下的期望完成率**、**使用实际完成率与期望完成率的差值或比值**。
+
+#### 5.5 用户消费漏斗｜User Engagement Funnel <a id="sec-5-5"></a>
+
+```text
+曝光 Impression
+    ↓
+点击或播放 Click / Play
+    ↓
+有效消费 Qualified Consumption
+    ↓
+完成消费 Completion
+    ↓
+点赞 / 收藏 / 评论 / 分享
+    ↓
+关注或重复消费
+    ↓
+长期留存 Long-term Retention
+```
+
+| 阶段 | 核心问题 | 常见指标 |
+|---|---|---|
+| 曝光 → 点击 | 内容是否吸引用户 | CTR |
+| 点击 → 有效消费 | 用户是否真正开始消费 | QVR, Bounce Rate |
+| 有效消费 → 完成 | 内容能否持续留住注意力 | Completion Rate, Dwell Time |
+| 消费 → 互动 | 用户是否认可内容 | Like Rate, Save Rate, Share Rate |
+| 短期互动 → 长期行为 | 推荐是否产生长期价值 | Retention, DAU, Usage Time |
+
+#### Check Yourself
+
+<details>
+<summary>1. 模型没有变，但把曝光埋点从“服务端下发”改成“进入可视区域停留超过 1 秒”，CTR 会怎么变？为什么？</summary>
+
+CTR 通常会**明显上升**。因为用户没滑到而从未看到的下发内容不再计入分母 `Impressions`，分母变小而有效点击几乎不变。
+
+</details>
+
+<details>
+<summary>2. 如果某模型只优化原始 Completion Rate 且不做长度校正，推荐流会发生什么偏移？</summary>
+
+模型会系统性偏好超短图文/短视频（更容易达到 80%+ 原始完成率），挤占高质量中长内容曝光。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="metrics-retention-cohorts"
+  tab="core"
+  num="4 / 4"
+  title="Retention & Cohort Analysis"
+  complexity="Point vs Rolling · Cohorts"
+  minutes="4m"
+>
+
+### 6. 留存指标｜Retention Metrics <a id="sec-6"></a>
+
+> **核心结论 / Core takeaway:** 点留存（恰好第 N 天活跃）与滚动留存（第 N 天及之后任意一天活跃）定义不同；必须按首次行为日期做 **Cohort Analysis**，避免新增流量波动掩盖真实留存变化。
+
+留存指标衡量用户首次使用产品后，是否持续返回和活跃。
+
+#### 6.1 核心指标 <a id="sec-6-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 次日留存率 | Day-1 Retention Rate | D1 Retention | 新用户在第 1 天再次活跃的比例 | `Users Active on Day 1 / Day 0 Users` |
+| 7 日留存率 | Day-7 Retention Rate | D7 Retention | 新用户在第 7 天再次活跃的比例 | `Users Active on Day 7 / Day 0 Users` |
+| 30 日留存率 | Day-30 Retention Rate | D30 Retention | 新用户在第 30 天再次活跃的比例 | `Users Active on Day 30 / Day 0 Users` |
+| 滚动留存率 | Rolling Retention Rate | - | 用户在第 N 天或之后再次活跃的比例 | `Users Active on or after Day N / Cohort Users` |
+| 流失率 | Churn Rate | - | 用户停止使用或不再活跃的比例 | `Churned Users / Eligible Users` |
+| 回访率 | Repeat Visit Rate | - | 首次访问后再次访问产品的用户比例 | `Returning Users / First-time Users` |
+| 复购率 | Repeat Purchase Rate | - | 首次购买后再次购买的用户比例 | `Repeat Purchasers / Purchasers` |
+| 创作者留存率 | Creator Retention Rate | - | 创作者在后续周期继续发布内容的比例 | `Retained Creators / Original Creators` |
+
+#### 6.2 点留存与滚动留存 <a id="sec-6-2"></a>
+
+点留存要求用户**恰好在第 N 天**活跃：
+
+```text
+D7 Retention
+= Users Active Exactly on Day 7 / Day 0 Users
+```
+
+滚动留存只要求用户在**第 N 天或之后任意一天**活跃：
+
+```text
+Rolling D7 Retention
+= Users Active on or after Day 7 / Day 0 Users
+```
+
+通常：`Rolling D7 Retention >= D7 Retention`。
+
+#### 6.3 Cohort Analysis <a id="sec-6-3"></a>
+
+留存应按照用户首次注册、首次访问或首次完成关键行为的日期进行 Cohort 分析。
+
+| Cohort | Day 0 Users | D1 | D7 | D30 |
+|---|---:|---:|---:|---:|
+| 2026-07-01 | 100,000 | 40% | 20% | 10% |
+| 2026-07-02 | 120,000 | 42% | 21% | 11% |
+| 2026-07-03 | 90,000 | 38% | 18% | 9% |
+
+Cohort Analysis 可以避免新增用户规模变化掩盖真实留存趋势。
+
+#### Check Yourself
+
+<details>
+<summary>为什么低频使用场景（如求职或特定垂类购物）常常同时看 Rolling Retention 而不只看点留存？</summary>
+
+低频用户在第 7 天当天刚好打开的概率较低，用点留存容易低估实际留存；Rolling Retention 能捕捉用户在第 7 天及之后仍保持回访意愿的真实留存水平。
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Product Metrics Complete — Next: Domains & Experimental Metric Engineering"
+  body="通用的产品口径、规模、消费与留存框架已经建立。切换到 Part 2，继续电商、广告、排序/生态指标，以及实验指标角色与 Ratio 聚合。"
+  problems={[
+    { label: "电商与 GMV 分解 (Sec 7)", href: "#sec-7" },
+    { label: "指标角色与时间范围 (Sec 11)", href: "#sec-11" },
+    { label: "Ratio of Sums vs Avg (Sec 12)", href: "#sec-12" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Domains & Aggregation" badge="6 sprints">
+
+## Part 2: 业务垂类指标、生态评估与实验指标工程
+
+覆盖电商、广告、排序/列表质量、双边内容生态，以及实验中最常考的 **Metric Roles** 与 **Ratio Aggregation**。
+
+<PatternSprint
+  id="metrics-commerce-conversion"
+  tab="extensions"
+  num="1 / 6"
+  title="Business & Commerce Conversion"
+  complexity="GMV · Net GMV · Profit"
+  minutes="5m"
+>
+
+### 7. 商业与转化指标｜Business and Conversion Metrics <a id="sec-7"></a>
+
+> **核心结论 / Core takeaway:** 商业推荐不能只盯 CTR 和 Gross GMV；必须同时看 **Net GMV、Revenue、Profit 与退款/取消率**，并用 `Impressions × CTR × CVR × AOV` 拆解变化来源。
+
+商业指标用于衡量推荐系统对交易、收入和利润的贡献，在电商、直播电商、本地生活、付费内容和游戏内购场景中尤其重要。
+
+#### 7.1 核心指标 <a id="sec-7-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 商品交易总额 | Gross Merchandise Value | GMV | 统计周期内产生的商品交易总金额 | `SUM(Order Value)` |
+| 净商品交易额 | Net Gross Merchandise Value | Net GMV | 扣除取消和退款后的交易金额 | `Gross GMV - Cancelled GMV - Refunded GMV` |
+| 订单量 | Number of Orders | Orders | 统计周期内产生的有效订单数 | `COUNT(Valid Orders)` |
+| 加购率 | Add-to-Cart Rate | ATC Rate | 商品点击或详情页访问后加入购物车的比例 | `Add-to-Cart Events / Product Clicks or Detail Views` |
+| 下单转化率 | Order Conversion Rate | CVR | 点击商品后最终产生订单的比例 | `Orders / Product Clicks` |
+| 支付转化率 | Payment Conversion Rate | - | 进入购买链路后完成支付的比例 | `Paid Orders / Checkout Users or Submitted Orders` |
+| 客单价 | Average Order Value | AOV | 每个订单的平均交易金额 | `GMV / Orders` |
+| 人均交易额 | GMV per User | - | 每位用户平均产生的交易额 | `GMV / Users` |
+| 收入 | Revenue | - | 平台实际获得的收入 | `SUM(Platform Revenue)` |
+| 人均收入 | Average Revenue per User | ARPU | 每位活跃用户平均贡献的收入 | `Revenue / Active Users` |
+| 付费用户人均收入 | Average Revenue per Paying User | ARPPU | 每位付费用户平均贡献的收入 | `Revenue / Paying Users` |
+| 利润 | Profit | - | 收入减去成本、补贴和其他支出 | `Revenue - Total Cost` |
+| 退款率 | Refund Rate | - | 已支付订单中发生退款的比例 | `Refunded Orders / Paid Orders` |
+| 取消率 | Cancellation Rate | - | 已提交订单中被取消的比例 | `Cancelled Orders / Submitted Orders` |
+| 投资回报率 | Return on Investment | ROI | 投入带来的增量利润与成本之比 | `Incremental Profit / Investment Cost` |
+| 用户生命周期价值 | Customer Lifetime Value | LTV / CLV | 用户生命周期内预计贡献的收入或利润 | 根据业务模型计算 |
+
+#### 7.2 GMV、Revenue 与 Profit <a id="sec-7-2"></a>
+
+三者需要明确区分：
+
+```text
+GMV = 商品交易总金额
+Revenue = 平台实际获得的收入
+Profit = Revenue - Total Cost
+```
+
+如果平台从交易中按比例抽佣：`Revenue = GMV × Take Rate`。GMV 口径还需要明确是否包含**未支付订单、已取消订单、退款订单、运费、税费、平台补贴**。
+
+分析商业价值时通常需要同时观察：**Gross GMV**、**Net GMV**、**Revenue**、**Profit**、**Refund Rate**、**Cancellation Rate**。
+
+#### 7.3 转化率的分母 <a id="sec-7-3"></a>
+
+CVR 可能存在多种定义，不能直接混用，报告 CVR 时必须明确转化起点和分母：
+
+```text
+Click-to-Order CVR      = Orders / Product Clicks
+Impression-to-Order CVR = Orders / Product Impressions
+User Conversion Rate    = Purchasing Users / Eligible Users
+```
+
+#### 7.4 GMV 分解｜GMV Decomposition <a id="sec-7-4"></a>
+
+```text
+GMV
+= Impressions × CTR × Order CVR × AOV
+= Impressions
+  × (Clicks / Impressions)
+  × (Orders / Clicks)
+  × (GMV / Orders)
+```
+
+该分解可以帮助定位 GMV 变化来自**流量、CTR、CVR 还是 AOV**。例如：
+
+```text
+CTR ↑
+CVR ↓
+AOV ↓
+GMV unchanged or ↓
+```
+
+因此，电商推荐不能只优化 CTR。
+
+#### 7.5 电商漏斗｜Commerce Funnel <a id="sec-7-5"></a>
+
+```text
+商品曝光 Product Impression
+    ↓
+商品点击 Product Click
+    ↓
+详情页访问 Product Detail View
+    ↓
+加入购物车 Add to Cart
+    ↓
+提交订单 Order Submission
+    ↓
+支付完成 Payment
+    ↓
+确认收货 Order Completion
+    ↓
+复购 Repeat Purchase
+```
+
+#### Check Yourself
+
+<details>
+<summary>某电商推荐实验显示 <code>{"CTR +3%"}</code>、<code>{"Orders +2%"}</code>，为什么 Net GMV 仍可能下降？</summary>
+
+根据 GMV 分解与净值定义：如果新增点击和订单集中在客单价（AOV）更低的商品，或者低质商品导致退款率/取消率上升，即使点击和订单量涨了，Net GMV 依然可能持平甚至下降。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="metrics-advertising"
+  tab="extensions"
+  num="2 / 6"
+  title="Advertising & Ad Load Trade-off"
+  complexity="eCPM · ROAS · Ad Load"
+  minutes="4m"
+>
+
+### 8. 广告指标｜Advertising Metrics <a id="sec-8"></a>
+
+> **核心结论 / Core takeaway:** 广告排序要联合预估 **CTR × CVR**（而不只靠点击）以对齐 `eCPM`，并在短期变现收入与长期用户留存之间平衡 **Ad Load**。
+
+广告推荐系统需要同时平衡用户体验、广告主收益和平台收入。
+
+#### 8.1 核心指标 <a id="sec-8-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 广告点击率 | Ad Click-Through Rate | CTR | 广告曝光后产生点击的比例 | `Clicks / Impressions` |
+| 广告转化率 | Conversion Rate | CVR | 广告点击后产生目标转化的比例 | `Conversions / Clicks` |
+| 每千次曝光成本 | Cost per Mille | CPM | 广告主每获得 1,000 次曝光支付的成本 | `Cost / Impressions × 1,000` |
+| 每次点击成本 | Cost per Click | CPC | 广告主为每次点击支付的平均成本 | `Cost / Clicks` |
+| 每次行动成本 | Cost per Action | CPA | 广告主为每次转化支付的平均成本 | `Cost / Conversions` |
+| 有效千次曝光收入 | Effective Cost per Mille | eCPM | 平台每 1,000 次广告曝光获得的有效收入 | `Revenue / Impressions × 1,000` |
+| 广告填充率 | Ad Fill Rate | Fill Rate | 广告请求中成功返回广告的比例 | `Filled Requests / Ad Requests` |
+| 广告负载 | Ad Load | - | 推荐内容中广告曝光所占比例 | `Ad Impressions / Total Feed Impressions` |
+| 广告投入产出比 | Return on Ad Spend | ROAS | 每单位广告成本产生的收入或 GMV | `Revenue or GMV / Ad Spend` |
+
+#### 8.2 广告收入与用户体验的权衡 <a id="sec-8-2"></a>
+
+对于 CPC 广告与 CPA 广告：
+
+```text
+CPC 广告：eCPM ≈ CTR × CPC × 1,000
+CPA 广告：eCPM ≈ CTR × CVR × CPA × 1,000
+```
+
+因此，广告排序系统通常同时预测 CTR 和 CVR，而不是只预测点击概率。
+
+- **Ad Load 过高：** 可能导致用户满意度下降、使用时长下降、留存下降、负反馈增加
+- **Ad Load 过低：** 可能导致平台收入下降
+
+广告系统需要在短期收入和长期用户价值之间进行权衡。
+
+#### Check Yourself
+
+<details>
+<summary>为什么面向 CPA 计费广告主的平台排序，必须同时准确预估 CTR 和 CVR？</summary>
+
+因为平台实际每千次曝光收益 `eCPM ≈ CTR × CVR × CPA × 1,000`。只优化高 CTR 会把流量浪费在“爱点但不转化”的广告上，降低平台 eCPM 和广告主 ROAS。
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Commerce & Ads Verticals Done (Sprints 1–2)"
+  body="商业与广告垂类指标已梳理清楚。接下来进入推荐系统独有的离线排序/列表质量指标，以及创作者侧内容生态评估。"
+  problems={[
+    { label: "排序与列表质量 (Sec 9)", href: "#sec-9" },
+    { label: "内容生态与公平性 (Sec 10)", href: "#sec-10" },
+  ]}
+/>
+
+<PatternSprint
+  id="metrics-rec-quality"
+  tab="extensions"
+  num="3 / 6"
+  title="Ranking & List Quality Metrics"
+  complexity="NDCG · ILD · Novelty"
+  minutes="5m"
+>
+
+### 9. 推荐质量指标｜Recommendation Quality Metrics <a id="sec-9"></a>
+
+> **核心结论 / Core takeaway:** 单点相关性靠 **Precision/Recall/MRR/NDCG/MAP**，整页体验还要靠 **Coverage、ILD 多样性、Novelty、Serendipity 与 Freshness**。
+
+推荐质量指标用于衡量推荐结果的相关性、排序质量、覆盖率、多样性和新颖性。
+
+#### 9.1 排序质量指标 <a id="sec-9-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 精确率 | Precision | Precision@K | Top-K 推荐中相关内容的比例 | `Relevant Items in Top-K / K` |
+| 召回率 | Recall | Recall@K | 所有相关内容中被 Top-K 找回的比例 | `Relevant Items in Top-K / Total Relevant Items` |
+| 命中率 | Hit Rate | HR@K | Top-K 中至少出现一个相关内容的用户比例 | `Users with a Hit / Total Users` |
+| 平均倒数排名 | Mean Reciprocal Rank | MRR | 第一个相关结果排名倒数的平均值 | `Average(1 / Rank of First Relevant Item)` |
+| 归一化折损累计增益 | Normalized Discounted Cumulative Gain | NDCG@K | 同时考虑相关性等级和排序位置 | `DCG@K / Ideal DCG@K` |
+| 平均精确率均值 | Mean Average Precision | MAP | 多个用户或 Query 的 Average Precision 平均值 | `Average(AP)` |
+
+#### 9.2 指标适用场景 <a id="sec-9-2"></a>
+
+- **Precision@K：** 关注推荐出来的内容有多少是相关的
+- **Recall@K：** 关注用户感兴趣的内容有多少被找回
+- **Hit Rate@K：** 关注是否至少命中一个相关结果
+- **MRR：** 关注第一个相关结果是否足够靠前
+- **NDCG@K：** 关注多级相关性和排序位置
+- **MAP：** 关注多个相关结果在列表中的整体排序质量
+
+#### 9.3 列表质量指标 <a id="sec-9-3"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 目录覆盖率 | Catalog Coverage | Coverage | 推荐系统覆盖的物品范围 | `Unique Items Recommended / Total Eligible Items` |
+| 列表内多样性 | Intra-list Diversity | ILD | 同一推荐列表中物品之间的差异程度 | `Average Pairwise Dissimilarity in Top-K` |
+| 新颖性 | Novelty | - | 推荐内容对用户而言不常见的程度 | 可基于物品流行度计算 |
+| 意外性 | Serendipity | - | 推荐内容既相关又超出用户原有预期的程度 | 根据相关性和意外性联合计算 |
+| 新鲜度 | Freshness | - | 推荐结果中新内容和时效性内容的占比 | `Fresh Items / Recommended Items` |
+
+多样性可以基于以下信息计算：**Embedding Similarity**、**Category Similarity**、**Topic Similarity**、**Creator Overlap**、**Content Format**。
+
+新颖性可以基于物品流行度定义：
+
+```text
+Novelty of Item
+= -log2(Item Consumer Count / Total User Count)
+```
+
+新颖性高并不代表推荐质量一定高，还需要同时保证内容与用户兴趣相关。
+
+#### Check Yourself
+
+<details>
+<summary>1. 召回阶段（Recall）和精排阶段（Ranking）各适合优先盯哪类排序指标？</summary>
+
+召回阶段关注“感兴趣的内容有没有找回来”，通常核心看 **Recall@K** 和 **Hit Rate@K**；精排阶段关注“最相关的排在最前面、区分多级相关性”，核心看 **NDCG@K**、**MAP** 或 **MRR**。
+
+</details>
+
+<details>
+<summary>2. 为什么不能盲目最大化 Novelty（新颖性）？</summary>
+
+纯随机推极其冷门的物品会获得极高的 Novelty（消费人数极少，`-log2(p)` 极大），但它们大概率与用户兴趣无关，所以必须和相关性指标或 Serendipity（既相关又意外）结合。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="metrics-ecosystem"
+  tab="extensions"
+  num="4 / 6"
+  title="Content Ecosystem & Fairness"
+  complexity="Gini · Cold-start · Supply"
+  minutes="4m"
+>
+
+### 10. 内容生态指标｜Content Ecosystem Metrics <a id="sec-10"></a>
+
+> **核心结论 / Core takeaway:** 生态评估的目标不是“绝对平均曝光”（这会牺牲优质内容效率），而是防止**流量垄断、新作者冷启动无门与长尾彻底饥饿**。
+
+推荐系统不仅影响消费者，也会影响创作者能否获得曝光、互动和收入。如果流量长期集中在少数头部创作者，可能导致：
+
+- 中小创作者流失、新内容难以冷启动
+- 内容同质化、内容供给下降、长期用户体验下降
+
+#### 10.1 核心指标 <a id="sec-10-1"></a>
+
+| 中文指标 | English Metric | 缩写 | 定义 | 公式 |
+|---|---|---:|---|---|
+| 创作者曝光覆盖率 | Creator Exposure Coverage | - | 获得至少一次有效曝光的创作者占比 | `Exposed Creators / Eligible Creators` |
+| 内容曝光覆盖率 | Content Exposure Coverage | - | 获得至少一次有效曝光的内容占比 | `Exposed Content / Eligible Content` |
+| 曝光集中度 | Exposure Concentration | - | 流量是否集中在少数内容或创作者上 | `Top-N Exposure / Total Exposure` |
+| 头部创作者曝光占比 | Top Creator Exposure Share | - | 头部创作者获得的曝光比例 | `Top Creator Exposure / Total Exposure` |
+| 长尾内容曝光占比 | Long-tail Exposure Share | - | 长尾内容获得的曝光比例 | `Long-tail Exposure / Total Exposure` |
+| 基尼系数 | Gini Coefficient | Gini | 衡量曝光、收入或互动分配的不均衡程度 | 根据曝光或收入分布计算 |
+| 新创作者冷启动成功率 | New Creator Cold-start Success Rate | - | 新创作者成功获得有效曝光或消费的比例 | `Successful New Creators / New Creators` |
+| 新内容冷启动成功率 | New Content Cold-start Success Rate | - | 新内容成功进入后续流量池的比例 | `Successful New Content / New Content` |
+| 创作者留存率 | Creator Retention Rate | - | 创作者在后续周期继续发布内容的比例 | `Retained Creators / Original Creators` |
+
+#### 10.2 曝光公平性与流量效率 <a id="sec-10-2"></a>
+
+曝光越平均不代表推荐系统越好。高质量内容和高质量创作者通常应该获得更多流量。生态指标的目标不是绝对平均，而是避免：
+
+- 无法解释的流量垄断
+- 新创作者完全没有冷启动机会、长尾内容永久无法获得曝光
+- 单一内容类型长期占据主要流量、创作者收益过度不稳定
+
+Gini 通常在 0 到 1 之间：接近 0 表示分配相对均匀，接近 1 表示分配高度集中。实际系统需要在**内容质量、用户体验和创作者公平性**之间寻找平衡。
+
+#### 10.3 创作者侧体验 <a id="sec-10-3"></a>
+
+除曝光和收入外，还可以关注：
+
+- **活跃与留存：** 创作者发布频率、创作者回访率、创作者流失率
+- **激励与体验：** 新内容首次曝光等待时间、新内容首次互动等待时间、创作者收入稳定性、内容审核申诉率
+
+#### Check Yourself
+
+<details>
+<summary>Gini 系数从 0.75 降到 0.40 一定是好事吗？</summary>
+
+不一定。把流量强行均分给低质内容也能把 Gini 压得很低，但会损害消费者体验；生态指标应该作为效率与公平平衡的监控/约束，而不是盲目追求 Gini 接近 0。
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Domains & Ecosystem Done (Sprints 1–4)"
+  body="垂类指标与双边生态已收齐。最后两个冲刺直击实验中最关键的两道关：指标角色分工（Primary/Secondary/Guardrail）与 Ratio 聚合陷阱。"
+  problems={[
+    { label: "8 个常见指标陷阱 (Sec 13)", href: "#sec-13" },
+    { label: "A/B 测试统计推断", href: "../ab-testing/" },
+  ]}
+/>
+
+<PatternSprint
+  id="metrics-roles-horizons"
+  tab="extensions"
+  num="5 / 6"
+  title="Metric Roles & Time Horizons"
+  complexity="Primary · Guardrail · Horizon"
+  minutes="4m"
+>
+
+### 11. 实验指标角色与时间范围｜Metric Roles and Time Horizons <a id="sec-11"></a>
+
+> **核心结论 / Core takeaway:** 用 **Primary Metric** 定胜负、**Secondary** 解释因果路径、**Guardrails** 兜住底线；永远不要只优化响应最快的短期指标（如 CTR）。
+
+#### 11.1 目标指标｜Primary Metric <a id="sec-11-1"></a>
+
+目标指标是实验或策略希望直接改善的核心结果。例如：**CTR**、**Watch Time**、**Average Reads per User**、**D7 Retention**、**Posting Penetration Rate**、**GMV**、**Revenue**。
+
+#### 11.2 次要指标｜Secondary Metrics <a id="sec-11-2"></a>
+
+次要指标用于解释目标指标为什么发生变化。例如，当目标指标是 GMV 时，可以同时观察：Impressions、CTR、Add-to-Cart Rate、CVR、Orders、AOV。
+
+#### 11.3 护栏指标｜Guardrail Metrics <a id="sec-11-3"></a>
+
+护栏指标用于防止策略以牺牲其他重要目标为代价。常见护栏指标包括：
+
+- **系统健康：** Crash Rate、Error Rate、Latency
+- **体验与安全：** Negative Feedback Rate、Unfollow Rate、User Retention、Safety Metrics
+- **生态与商业：** Content Diversity、Creator Exposure Fairness、Refund Rate、Cancellation Rate
+
+典型决策逻辑：
+
+```text
+Primary Metric ↑ + Guardrail Metrics stable + System Health stable
+→ Candidate for rollout
+
+CTR ↑ + Dwell Time ↓ + Retention ↓
+→ 可能存在标题党或目标错配
+
+GMV ↑ + Refund Rate ↑ + Customer Complaints ↑
+→ 商业提升可能不可持续
+```
+
+#### 11.4 短期、中期与长期指标｜Short-term and Long-term Metrics <a id="sec-11-4"></a>
+
+| 类型 | 常见指标 | 特点 |
+|---|---|---|
+| 短期指标 | CTR, Like Rate, Completion Rate | 反馈快、样本多、容易优化 |
+| 中期指标 | Usage Time, Sessions per User, Repeat Visit Rate | 反映消费深度和使用习惯 |
+| 长期指标 | Retention, DAU, Creator Retention, LTV | 更接近长期业务价值，但反馈较慢 |
+
+只优化 CTR 可能带来：标题党和封面党、内容同质化、低质量高刺激内容增加、点击增加但停留时长下降、短期互动增加但长期留存下降。
+
+因此，工业推荐系统通常需要：**Multi-objective Optimization**、**Guardrail Metrics**、**Long-term Value Modeling**、**Holdout Experiments**、**Delayed Feedback Modeling**。
+
+#### Check Yourself
+
+<details>
+<summary>实验中 Primary Metric（人均有效观看时长）涨了 +2%，但护栏指标 <code>{"Negative Feedback Rate"}</code> 显著上升、<code>{"D1 Retention"}</code> 下滑，能上线吗？</summary>
+
+不能直接上线。护栏指标触发红灯说明时长增长可能伴随了强刺激/低质或诱导性内容，正在损伤短期满意度与长期留存，应排查原因或调整多目标权重。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="metrics-aggregation"
+  tab="extensions"
+  num="6 / 6"
+  title="Metric Aggregation (Ratio vs Avg)"
+  complexity="Ratio of Sums · User Avg"
+  minutes="4m"
+>
+
+### 12. 指标聚合方式｜Metric Aggregation <a id="sec-12"></a>
+
+> **核心结论 / Core takeaway:** `Ratio of Sums` 给高活跃/高曝光重度用户更大权重，`Average of User-level Ratios` 给每个用户相同权重——同一份日志可以算出截然不同的结果。
+
+同一个指标采用不同聚合方式，可能得到不同结果。
+
+#### 12.1 Ratio of Sums <a id="sec-12-1"></a>
+
+先汇总所有点击和曝光，再计算整体 CTR：
+
+```text
+Global CTR
+= Sum of Clicks / Sum of Impressions
+```
+
+这种方法会给予**高曝光用户更高权重**。
+
+#### 12.2 Average of User-level Ratios <a id="sec-12-2"></a>
+
+先计算每个用户的 CTR，再计算用户平均：
+
+```text
+User-average CTR
+= Average(Clicks per User / Impressions per User)
+```
+
+这种方法给予**每个用户相同权重**。
+
+#### 12.3 示例 <a id="sec-12-3"></a>
+
+| User | Impressions | Clicks | CTR |
+|---|---:|---:|---:|
+| A | 1,000 | 100 | 10% |
+| B | 10 | 5 | 50% |
+
+```text
+Ratio of Sums
+= (100 + 5) / (1,000 + 10)
+= 10.40%
+
+Average of Ratios
+= (10% + 50%) / 2
+= 30%
+```
+
+两种结果差异很大，因此必须明确聚合方式。
+
+#### Check Yourself
+
+<details>
+<summary>在以 User ID 为随机化单位的 A/B 实验中，如果想直接用普通双样本 t-test 检验整体 CTR（<code>{"Sum(Clicks)/Sum(Impressions)"}</code>），会有什么统计问题？应该怎么处理？</summary>
+
+`Ratio of Sums` 的分子和分母在同一用户内高度相关，且分母（曝光数）本身是随机变量，不能直接按曝光级或简单把用户率直接算均值代替。工业界通常对 User-level Ratio 用用户级均值 + t-test，或对 Ratio of Sums 使用 **Delta Method** 或 **Bootstrap** 估计方差。
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Pitfalls" badge="Ref">
+
+## 快速查表｜Domain Metric Quick Lookup
+
+| 场景 / 角色 | 首选核心指标 | 必查辅助 / 护栏 | 最容易踩的口径坑 |
+|---|---|---|---|
+| **北极星 & 规模** | DAU, WAU, MAU, DAU/MAU | 有效活跃行为定义 | “活跃”动作口径不统一（打开 vs 消费） |
+| **消费与供给** | 人均时长, 会话时长, 发布渗透率 | Posting Users vs Active Users | Session 切分阈值差异；人均发布分母混淆 |
+| **内容互动** | CTR, QVR, Completion Rate, Dwell | Negative Feedback, 长度校正完成度 | 曝光埋点口径变化；长短内容不校正 |
+| **留存分析** | D1 / D7 / D30, Rolling Retention | Cohort 日期拆解 | 点留存与滚动留存混淆；新客总量掩盖 |
+| **电商交易** | Net GMV, Revenue, Profit | Order CVR, AOV, Refund/Cancel Rate | 只看 Gross GMV；点击/曝光/用户 CVR 混用 |
+| **商业广告** | eCPM, CTR, CVR, ROAS | Ad Load, 留存, 负反馈 | 只预估 CTR 忽略 CVR；Ad Load 过载伤留存 |
+| **排序与生态** | NDCG@K, Recall@K, ILD, Gini | Coverage, 冷启动成功率 | 盲目拉高 Novelty 丢相关性；追求绝对平均 |
+
+---
+
+## 13. 常见指标陷阱｜Common Metric Pitfalls <a id="sec-13"></a>
+
+### 13.1 分母不一致 <a id="sec-13-1"></a>
+
+同一个指标使用不同分母时，数值和业务含义可能完全不同（如 Like Rate 按 Impressions / Clicks / Valid Views，CVR 按 Clicks / Impressions / Users）。
+
+### 13.2 曝光定义变化 <a id="sec-13-2"></a>
+
+客户端修改曝光埋点后，CTR 可能变化，即使模型没有更新。
+
+### 13.3 重复事件 <a id="sec-13-3"></a>
+
+网络重试或日志重复可能导致 Clicks 大于 Impressions、Orders 被重复计算、Revenue 被高估、Session Duration 被放大。通常需要使用以下标识去重：
+
+- `Event ID`
+- `Request ID`
+- `Order ID`
+
+### 13.4 延迟转化 <a id="sec-13-4"></a>
+
+用户可能今天点击，几天后才购买。因此必须定义 Attribution Window：
+
+```text
+1-day Attribution
+7-day Attribution
+30-day Attribution
+```
+
+### 13.5 退款和取消 <a id="sec-13-5"></a>
+
+GMV 上升但退款率同时上涨，并不一定代表真实商业价值提高。
+
+### 13.6 幸存者偏差｜Survivorship Bias <a id="sec-13-6"></a>
+
+只分析当前活跃用户，可能忽略已经流失的用户。
+
+### 13.7 辛普森悖论｜Simpson's Paradox <a id="sec-13-7"></a>
+
+整体指标上升，但不同用户分群中的指标可能全部下降。因此需要结合以下维度进行分群分析：
+
+- 新用户与老用户、高活跃与低活跃用户
+- 国家和地区、设备类型
+- 内容类别、创作者规模、用户兴趣群体
+
+### 13.8 指标博弈｜Metric Gaming <a id="sec-13-8"></a>
+
+当系统只优化一个指标时，可能以非预期方式提升该指标。例如：
+
+- 通过标题党提高 CTR
+- 通过自动播放提高 Watch Time
+- 通过低价补贴提高 Orders，但降低 Profit
+- 通过高频通知提高 DAU，但增加长期流失
+
+---
+
+## Final Recall
+
+合上笔记前，快速自测这 5 个高频指标面试题：
+
+1. **看一张报表里的 `Like Rate` 或 `CVR`，第一时间先问哪 4 个口径问题？**
+<details>
+<summary>Show answer</summary>
+
+① 分子分母分别是什么（如分母是 Impressions、Clicks 还是 Valid Views）？② 如何去重及过滤无效/退款行为？③ 聚合方式是 Ratio of Sums 还是 Average of User-level Ratios？④ 归因窗口和延迟回流是否完整？
+
+</details>
+
+2. **GMV、Revenue 和 Profit 在口径上如何区分？为什么光看 Gross GMV 不够？**
+<details>
+<summary>Show answer</summary>
+
+`GMV` 是商品交易总金额，`Revenue` 是平台实际收入（如 `GMV × Take Rate`），`Profit = Revenue - Total Cost`。Gross GMV 未扣除取消和退款订单，若退款率同步上涨，真实商业价值并未提升。
+
+</details>
+
+3. **同样的数据里，为什么 `Ratio of Sums` 和 `Average of Ratios` 差别巨大？**
+<details>
+<summary>Show answer</summary>
+
+`Ratio of Sums` 先累加所有事件再相除，重度高频用户权重极高；`Average of User-level Ratios` 先算每人比例再平均，每个用户权重相等。
+
+</details>
+
+4. **为什么不能只把短期指标（如 CTR）作为推荐模型唯一的优化与上线标准？**
+<details>
+<summary>Show answer</summary>
+
+CTR 极易诱发标题党、内容同质化和指标博弈（点击上升但停留时长和长期留存下降），必须结合中期消费深度（Dwell/Completion）、Guardrails（负反馈/多样性和公平性）与长期指标（Retention/LTV）。
+
+</details>
+
+5. **什么是辛普森悖论（Simpson's Paradox）？实验分析时如何防范？**
+<details>
+<summary>Show answer</summary>
+
+整体聚合指标看似上升，但拆分到各细分群后却全部下降（由组间样本构成比例差异引起）。防范方法是按新老用户、活跃度、国家、设备、内容类别和创作者规模做分群异质性分析。
+
+</details>
+
+</StudySection>

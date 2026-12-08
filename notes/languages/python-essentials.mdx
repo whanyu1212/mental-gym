@@ -1,0 +1,563 @@
+---
+title: Python Essentials
+slug: python-essentials
+description: The functions, collections, iteration, mutation, typing, and error-handling habits needed to begin solving problems in Python.
+category: Languages
+order: -7
+status: stable
+kind: concept
+tags:
+  - python
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Python Essentials
+
+> **Core idea:** Names in Python refer to objects (not boxes); two names can refer to the same mutable object, so track **mutability**, **default arguments**, and **iterator exhaustion** deliberately.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={4}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Language"
+  corePrompt="First time?"
+  extLabel="Deep Dive & Practice"
+  extPrompt="Going deeper?"
+  extSub="Errors, strings, classes & drills →"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick review?"
+  refSub="Pitfalls & recall →"
+  prerequisites={[
+    { label: "Working uv + Python 3.10+ environment", linkText: "Python — Start Here", href: "../python-start-here/" },
+    { label: "Running scratch files with uv run python <file> from the repo root" },
+  ]}
+  readyIf="you can run a Python scratch script with uv run python and know how assert checks work."
+/>
+
+<StudySection tab="core" label="Core Language" badge="4 sprints">
+
+## Part 1: Core Language Model
+
+Python code reads best when data moves through small functions and loops name the decision being made. Each example before **Practice** is standalone on **Python 3.10 or newer**—save one in a scratch `.py` file and run it with `uv run python <file>` from the repository root.
+
+<PatternSprint
+  id="functions-control-flow"
+  tab="core"
+  num="1 / 4"
+  title="Functions, Defaults & Loops"
+  complexity="def · None · / vs //"
+  minutes="5m"
+>
+
+### 1. Functions and Control Flow
+
+> **Rule:** Use `None` (never `[]` or `{}`) as the default for mutable parameters, compare `None` with `is`, and choose `/` (float) vs. `//` (floor) intentionally.
+
+- **Syntax essentials:** `def` creates a function, indentation defines its body, and `return` sends a value back to the caller. An `if` chooses a branch; `for` consumes values from any iterable (`continue` skips to the next item, `break` stops the nearest loop).
+- **Static annotations:** Type annotations document expected inputs for type checkers and editors—Python itself does **not** enforce them at runtime.
+
+```python
+def summarize(values: list[int], minimum: int = 0) -> dict[str, int]:
+    total = 0
+    accepted = 0
+    for value in values:
+        if value < minimum:
+            continue
+        total += value
+        accepted += 1
+    return {"count": accepted, "total": total}
+
+
+assert summarize([3, -2, 5], minimum=0) == {"count": 2, "total": 8}
+assert summarize([], minimum=10) == {"count": 0, "total": 0}
+```
+
+- **Avoid mutable default arguments:** Defaults are evaluated **once** when the function is defined. Use an immutable default such as `None` when each call needs a fresh mutable value (avoid `labels=[]`, which shares one list across every call that omits it):
+
+```python
+def add_label(label: str, labels: list[str] | None = None) -> list[str]:
+    if labels is None:
+        labels = []
+    labels.append(label)
+    return labels
+
+assert add_label("new") == ["new"]
+assert add_label("separate") == ["separate"]
+shared: list[str] = []
+assert add_label("a", shared) is shared
+assert shared == ["a"]
+```
+
+- **Division, truthiness & identity:** `/` always produces floating-point division while `//` uses floor division. Zero, `None`, and empty collections are false in a Boolean context. Use `==` for value equality and `is` for object identity (especially `is None`).
+- **Condition-driven loops (`while`):** Use `while` when a loop runs until a condition changes, such as two indices moving toward each other:
+
+```python
+left, right = 0, 4
+steps = 0
+while left < right:
+    left += 1
+    right -= 1
+    steps += 1
+assert steps == 2
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"def add_label(label: str, labels: list[str] = [])"}</code> leak items across separate calls?</summary>
+
+Python evaluates default argument values once at function-definition time, so every call omitting `labels` mutates the exact same list object.
+
+</details>
+
+<details>
+<summary>2. When should you use <code>{"is"}</code> instead of <code>{"=="}</code>?</summary>
+
+Use `is` for singleton identity checks like `x is None` or verifying two names point to the exact same object (`alias is original`). Use `==` to compare values.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="collections-indexing"
+  tab="core"
+  num="2 / 4"
+  title="Collections & Indexing"
+  complexity="list · tuple · dict · set"
+  minutes="4m"
+>
+
+### 2. Collections and Indexing
+
+> **Rule:** Pick the collection by access contract, remember half-open slices `[start:stop]`, and use `dict.get(key, default)` only when missing keys are expected.
+
+- **Four everyday collection types:**
+  - `list`: ordered, mutable sequence; duplicates allowed.
+  - `tuple`: ordered, immutable sequence; useful for fixed records and hashable compound keys when its elements are hashable.
+  - `dict`: mapping from unique hashable keys to values.
+  - `set`: unique hashable values with fast average-case membership checks.
+- **Zero-based indexing & slices:** Sequences use zero-based indices; a slice includes `start` and excludes `stop`, and negative indices count from the end.
+
+```python
+numbers = [10, 20, 30, 40]
+point = (3, 4)
+attempts = {"ana": 2, "bo": 1}
+visited = {"start", "finish"}
+assert numbers[0] == 10
+assert numbers[-1] == 40
+assert numbers[1:3] == [20, 30]
+assert point[1] == 4
+assert attempts["ana"] == 2
+assert "start" in visited
+attempts["cy"] = attempts.get("cy", 0) + 1
+assert attempts["cy"] == 1
+```
+
+- **Missing-key / index contracts:** An invalid list index raises `IndexError`; a missing direct dictionary lookup raises `KeyError`. Use `mapping.get(key, default)` only when a missing key is an expected case (otherwise direct `mapping[key]` catches logic bugs earlier).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why can a <code>{"tuple"}</code> of integers serve as a <code>{"dict"}</code> key while a <code>{"list"}</code> of integers cannot?</summary>
+
+`dict` keys and `set` members must be hashable (immutable). A `tuple` of hashable items is hashable; a mutable `list` raises `TypeError: unhashable type: 'list'`.
+
+</details>
+
+<details>
+<summary>2. What does <code>{"numbers[1:3]"}</code> return for <code>{"[10, 20, 30, 40]"}</code>?</summary>
+
+`[20, 30]` — start index `1` is included, stop index `3` is excluded.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Halfway Through Core — Try Two Starter Reps"
+  body="Collections and loops are ready. Test your dict and set instincts on Two Sum or Contains Duplicate, or continue to mutability and copying."
+  problems={[
+    { label: "LC 1 Two Sum", href: "../../algorithms/1-two-sum" },
+    { label: "LC 217 Contains Duplicate", href: "../../algorithms/217-contains-duplicate" },
+    { label: "Continue to Mutation", href: "#3-mutation-assignment-and-copies" },
+  ]}
+/>
+
+<PatternSprint
+  id="mutation-assignment-copies"
+  tab="core"
+  num="3 / 4"
+  title="Mutation, Aliasing & Copies"
+  complexity="Alias vs. Shallow Copy"
+  minutes="4m"
+>
+
+### 3. Mutation, Assignment, and Copies
+
+> **Rule:** Assignment binds another name to the same object; `.copy()` only clones the outer container, leaving nested mutable items shared.
+
+- **Mutable vs. immutable:** `list`, `dict`, and `set` are mutable; numbers, strings, and tuples are immutable.
+- **Binding vs. copying:** Assignment binds another name without copying; functions receive references to the caller's objects (mutating a list argument is visible to the caller, while rebinding the local parameter name is not).
+
+```python
+original = [3, 1, 2]
+alias = original
+alias.sort()
+assert original == [1, 2, 3]
+assert alias is original
+independent = original.copy()
+independent.append(4)
+assert original == [1, 2, 3]
+assert independent == [1, 2, 3, 4]
+matrix = [[0], [1]]
+shallow = matrix.copy()
+shallow[0].append(9)
+assert matrix == [[0, 9], [1]]
+```
+
+- **Shallow vs. deep copies:** `list.copy()` copies the outer list, so nested mutable objects remain shared. Build fresh inner objects (e.g., `[row.copy() for row in matrix]`) or use `copy.deepcopy` only when a true recursive copy matches the data's meaning.
+
+#### Check Yourself
+
+<details>
+<summary>1. After <code>{"shallow = matrix.copy()"}</code>, why does <code>{"shallow[0].append(9)"}</code> change <code>{"matrix"}</code>?</summary>
+
+`matrix.copy()` creates a new outer list containing references to the *same* inner row lists. Mutating `shallow[0]` mutates the shared inner list at `matrix[0]`.
+
+</details>
+
+<details>
+<summary>2. Inside <code>{"def f(xs): xs = [99]"}</code>, why does the caller's list stay unchanged?</summary>
+
+Rebinding the parameter `xs = [99]` points the local name at a new list object; it does not mutate the caller's original list object.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="comprehensions-iteration"
+  tab="core"
+  num="4 / 4"
+  title="Comprehensions & Iterators"
+  complexity="enumerate · zip · iter"
+  minutes="5m"
+>
+
+### 4. Comprehensions and Iteration
+
+> **Rule:** Keep comprehensions to one readable transform + simple filter, prefer `enumerate`/`zip`/`.items()` over manual indexing, and remember iterators exhaust after one pass.
+
+- **Comprehensions:** Build lists, dicts, or sets concisely—switch to a normal loop when logic needs several branches or side effects:
+
+```python
+values = [1, 2, 3, 4]
+squares = [value * value for value in values]
+even_squares = {value: value * value for value in values if value % 2 == 0}
+remainders = {value % 3 for value in values}
+assert squares == [1, 4, 9, 16]
+assert even_squares == {2: 4, 4: 16}
+assert remainders == {0, 1, 2}
+```
+
+- **Direct iteration helpers:** Prefer direct iteration to manual indexing—use `enumerate` for `(index, item)` pairs, `zip` for aligned inputs, and `.items()` for dictionary entries:
+
+```python
+letters = ["a", "b", "c"]
+positions: list[tuple[int, str]] = []
+for index, letter in enumerate(letters):
+    positions.append((index, letter))
+
+assert positions == [(0, "a"), (1, "b"), (2, "c")]
+assert list(zip(["x", "y"], [10, 20])) == [("x", 10), ("y", 20)]
+```
+
+- **Iterators & lazy generators:** An iterable produces an iterator via `iter(...)`. Calling `next()` advances it until `StopIteration` (which `for` handles automatically). Generator expressions produce values lazily without building an intermediate list:
+
+```python
+iterator = iter([10, 20])
+assert next(iterator) == 10
+assert next(iterator) == 20
+exhausted = False
+try:
+    next(iterator)
+except StopIteration:
+    exhausted = True
+
+assert exhausted
+assert sum(value * value for value in range(5)) == 30
+```
+
+- **Single-pass caveat:** Iterators are consumed as they are read—create a fresh iterator or materialize with `list(...)` when you genuinely need multiple passes.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"sum(value * value for value in range(5))"}</code> save memory compared to a list comprehension?</summary>
+
+The generator expression yields one squared integer at a time directly into `sum(...)` ($O(1)$ auxiliary memory) instead of allocating a full intermediate list first.
+
+</details>
+
+<details>
+<summary>2. What happens if you iterate over a generator or <code>{"iter(...)"}</code> object a second time?</summary>
+
+It yields zero elements because the iterator is already exhausted. Create a new iterator or materialize with `list(...)` if multiple passes are needed.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Deep Dive & Practice" badge="4 sprints">
+
+## Part 2: Contracts, Classes & Practice
+
+Cover error boundaries, efficient strings, classes/`@dataclass`, and then run the 3 hands-on practice drills.
+
+<PatternSprint
+  id="errors-contract"
+  tab="extensions"
+  num="1 / 4"
+  title="Errors as Function Contracts"
+  complexity="try · except · from"
+  minutes="4m"
+>
+
+### 5. Errors Are Part of the Function Contract
+
+> **Rule:** Raise specific exceptions on invalid contracts, catch only concrete errors you can handle locally, and chain causes with `raise ... from error`.
+
+- **Fail loudly & preserve context:** Raise an exception when a function cannot produce a meaningful result; never swallow programming errors with a broad `except Exception` merely to continue (it can hide a misspelled variable or broken assumption).
+
+```python
+def parse_age(text: str) -> int:
+    try:
+        age = int(text)
+    except ValueError as error:
+        raise ValueError(f"invalid age: {text!r}") from error
+
+    if age < 0:
+        raise ValueError("age must be non-negative")
+    return age
+
+
+assert parse_age("42") == 42
+
+caught = False
+try:
+    parse_age("old")
+except ValueError as error:
+    caught = "invalid age" in str(error)
+
+assert caught
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why chain exceptions with <code>{"raise ValueError(...) from error"}</code>?</summary>
+
+It preserves the original traceback (`__cause__`) for debugging while exposing a clearer domain-specific error message to callers.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="strings-immutable"
+  tab="extensions"
+  num="2 / 4"
+  title="Strings & Efficient Joining"
+  complexity="Unicode · join()"
+  minutes="3m"
+>
+
+### 6. Strings
+
+> **Rule:** Treat strings as immutable Unicode sequences—accumulate pieces in a `list` and combine once with `"".join(...)` instead of `+=` in a loop.
+
+- **Key habits:** Strings are immutable sequences of Unicode characters. Build larger strings from a list with `"".join(...)` instead of appending in a loop (avoiding $O(n^2)$ prefix copies), and use f-strings for readable formatting:
+
+```python
+raw = "  Ada, Lovelace "
+parts = [part.strip() for part in raw.split(",")]
+assert parts == ["Ada", "Lovelace"]
+assert " ".join(parts) == "Ada Lovelace"
+assert f"{parts[0]} ({len(parts[0])})" == "Ada (3)"
+assert parts[0][1:] == "da"
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is building a string with <code>{"\"\".join(parts)"}</code> faster than repeated <code>{"s += part"}</code>?</summary>
+
+Because strings are immutable, repeated `+=` can copy the entire growing prefix on every iteration ($O(n^2)$ total copies), whereas `"".join(parts)` allocates once in $O(n)$ total time.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Habits Covered — Classes & Drills Next"
+  body="Next up: bundling state with class vs. @dataclass, followed by the 3 Python Essentials drills with self-check assertions."
+  problems={[
+    { label: "Jump to Practice Drills", href: "#8-practice" },
+    { label: "Classes, Decorators & Typing", href: "../python-classes-and-typing/" },
+  ]}
+/>
+
+<PatternSprint
+  id="classes-dataclasses"
+  tab="extensions"
+  num="3 / 4"
+  title="Simple Classes & Dataclasses"
+  complexity="class · @dataclass"
+  minutes="4m"
+>
+
+### 7. Simple Classes and Dataclasses
+
+> **Rule:** Use `class` when bundling state and methods (like `ListNode` or stack wrappers), and `@dataclass` for plain records needing `__init__`, `__repr__`, and `__eq__`.
+
+```python
+from dataclasses import dataclass
+
+
+class ListNode:
+    def __init__(self, val: int = 0, next: "ListNode | None" = None) -> None:
+        self.val = val
+        self.next = next
+
+
+@dataclass
+class Point:
+    x: int
+    y: int
+
+
+head = ListNode(1, ListNode(2))
+assert head.next is not None and head.next.val == 2
+assert Point(3, 4) == Point(3, 4)
+```
+
+- **Next step for OOP & generics:** For `@property`, caching and class/static decorators, and generic typing (`TypeVar`, `Generic`, `cast`), see [Python Classes, Decorators, and Typing](../python-classes-and-typing/).
+
+#### Check Yourself
+
+<details>
+<summary>1. What three methods does <code>{"@dataclass"}</code> generate automatically for <code>{"Point"}</code>?</summary>
+
+`__init__`, `__repr__`, and `__eq__` (so `Point(3, 4) == Point(3, 4)` compares fields by value rather than object identity).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="practice-drills"
+  tab="extensions"
+  num="4 / 4"
+  title="Practice Drills & Checks"
+  complexity="3 Drills + Asserts"
+  minutes="6m"
+>
+
+### 8. Practice
+
+> **Rule:** Code each function in a scratch `.py` file and verify every assertion—watch for bucket list aliasing and iterator consumption.
+
+1. **`positions_of_even(values)`:** Write `positions_of_even(values)` with `enumerate` and a list comprehension. It should return the zero-based positions of even values.
+2. **`group_lengths(words)`:** Write `group_lengths(words)` returning a dictionary whose keys are word lengths and whose values are lists of words. Make sure each key gets its own list.
+3. **`first_positive(values)`:** Write `first_positive(values)` returning the first positive number, or `None` if no positive value exists. Then call it twice on the same iterator and explain the second result.
+
+Use these checks when your implementations are ready:
+
+```python
+assert positions_of_even([7, 4, 8, 3]) == [1, 2]
+assert group_lengths(["a", "to", "be"]) == {1: ["a"], 2: ["to", "be"]}
+assert first_positive([-2, 0, 5, 7]) == 5
+
+stream = iter([-1, 3, 8])
+assert first_positive(stream) == 3
+assert first_positive(stream) == 8
+```
+
+- **Debugging tips:** If a check fails, print the actual value and inspect the first mismatch. For the grouping exercise, watch for accidental aliasing between buckets. For the iterator exercise, remember that the first call has already consumed values.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why do the last two assertions call <code>{"first_positive(stream)"}</code> twice and expect <code>{"3"}</code> then <code>{"8"}</code>?</summary>
+
+`stream` is a single-pass iterator (`iter([-1, 3, 8])`). The first call consumes `-1` and returns `3`, leaving the iterator positioned right before `8`, so the second call immediately reads and returns `8`.
+
+</details>
+
+<details>
+<summary>2. How do you avoid bucket aliasing when building <code>{"group_lengths(words)"}</code>?</summary>
+
+Use `collections.defaultdict(list)` or `groups.setdefault(length, []).append(word)` (or `if length not in groups: groups[length] = []`) so every distinct length key gets a separate `list` object.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Quick Comparison & Tool Choices
+
+| Need | Tool / Habit | Key detail |
+|---|---|---|
+| Ordered mutable sequence | `list` | Zero-based; `numbers[1:3]` excludes index `3` |
+| Immutable record / compound key | `tuple` | Hashable only when all contained items are hashable |
+| Key-value mapping | `dict` | Direct `d[k]` raises `KeyError`; `d.get(k, default)` handles expected misses |
+| Fast unique membership | `set` | `x in seen` is $O(1)$ average |
+| Division | `/` vs. `//` | `/` returns `float`; `//` performs floor division |
+| Equality vs. identity | `==` vs. `is` | Always use `x is None`, never `x == None` |
+| Plain data record | `@dataclass` | Auto-generates `__init__`, `__repr__`, `__eq__` |
+
+---
+
+## Common Pitfalls
+
+1. **Mutable default argument (`def f(xs=[])`)** — Reuses one list across calls; always default to `None` and initialize inside the function.
+2. **Shallow copy surprise (`matrix.copy()`)** — Outer container is copied, inner lists are still shared aliases.
+3. **Re-iterating an exhausted iterator** — `iter(...)` and generator expressions yield each item only once.
+4. **Looping with `s += part`** — Accumulate substrings in a list and finish with `"".join(parts)`.
+5. **Swallowing bugs with `except Exception`** — Catch only the specific exception you can recover from and chain context with `from error`.
+
+---
+
+## Final Recall
+
+Before jumping into algorithm problems in Python, check these five points:
+
+1. Why do `alias = original` and `shallow = matrix.copy()` still allow mutations to leak back to `original` / `matrix`?
+2. When does `def f(x, items=None)` differ from `def f(x, items=[])`?
+3. What happens when `dict[key]` misses vs. `dict.get(key, 0)`?
+4. Why does calling `first_positive(stream)` twice on an iterator produce different values?
+5. Why should you prefer `"".join(parts)` and `raise ... from error` in production/practice helpers?
+
+---
+
+## Next & Official References
+
+Continue with the [Python learning track](../../learn/python/). While solving DSA problems, keep the [Python DSA Quick Reference](../python-dsa-toolkit/) open for collection choices and standard-library helpers, or deepen class interfaces in [Python Classes, Decorators, and Typing](../python-classes-and-typing/).
+
+- [Python tutorial: control flow and functions](https://docs.python.org/3/tutorial/controlflow.html)
+- [Python tutorial: data structures and comprehensions](https://docs.python.org/3/tutorial/datastructures.html)
+- [Python tutorial: errors and exceptions](https://docs.python.org/3/tutorial/errors.html)
+- [Python `typing` documentation](https://docs.python.org/3/library/typing.html)
+
+</StudySection>

@@ -1,0 +1,292 @@
+---
+title: Julia — Start Here
+slug: julia-start-here
+description: Install Julia, activate Mental Gym's project, and run a first program and Test testset from the repository root.
+category: Languages
+order: -6
+status: stable
+kind: concept
+tags:
+  - julia
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Julia — Start Here
+
+> **Core rule:** Run Julia from the repository root with `--project=.` so `Base.active_project()` resolves to `mental-gym/Project.toml` every time.
+
+<NoteLaunchpad
+  coreCount={4}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Setup"
+  corePrompt="First time?"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Need CLI commands?"
+  refSub="Commands & fixes →"
+  prerequisites={[
+    { label: "Terminal open at your Mental Gym clone root (containing Project.toml)" },
+    { label: "Mental Gym Julia track overview", linkText: "Julia Track", href: "../../learn/julia/" },
+  ]}
+  readyIf="you want Julia running against mental-gym/Project.toml with one tested script in build/scratch/."
+/>
+
+<StudySection tab="core" label="Core Setup" badge="4 sprints">
+
+## Setup, Project Activation & First Testset
+
+Keep your terminal in the repository root so `--project=.` consistently selects its `Project.toml`. This lesson uses only Base and the standard library, while showing how to instantiate project packages when needed.
+
+<PatternSprint
+  id="install-julia"
+  tab="core"
+  num="1 / 4"
+  title="Install Julia via Juliaup"
+  complexity="juliaup"
+  minutes="3m"
+>
+
+### 1. Install Julia
+
+> **Rule:** Install Julia with `juliaup` (recommended for managing release channels), reopen your terminal, and verify `julia --version`.
+
+- **Recommended installer:** Follow Julia's [official installation instructions](https://docs.julialang.org/en/v1/manual/installation/) using **Juliaup**, which installs Julia and manages release channels.
+- **Verify the launcher:** Reopen your terminal after installation, then run:
+
+```bash
+julia --version
+```
+
+- **Alternative downloads:** If you need a platform-specific binary instead, use the [official manual downloads](https://julialang.org/downloads/manual-downloads/) page.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does Julia recommend <code>{"juliaup"}</code> over manual archive installs?</summary>
+
+`juliaup` puts `julia` on your `PATH` cleanly and manages version upgrades and release channels automatically.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="select-repo-project"
+  tab="core"
+  num="2 / 4"
+  title="Select the Repository Project"
+  complexity="--project=."
+  minutes="3m"
+>
+
+### 2. Select the Repository Project
+
+> **Rule:** Confirm the repository root first, check that `Base.active_project()` ends in `mental-gym/Project.toml`, and run `Pkg.instantiate()` before ports needing `DataStructures`.
+
+- **Confirm directory and active project:** Change into your clone and run:
+
+```bash
+cd /path/to/mental-gym
+git rev-parse --show-toplevel
+julia --project=. -e 'println(VERSION); println(Base.active_project())'
+```
+
+- **What to expect:** The last line should print a Julia version and a path ending in `mental-gym/Project.toml`.
+- **When to install project packages:** This lesson uses only Base and the standard library, so it needs no additional packages. Some existing algorithm ports import packages such as `DataStructures`—before running those ports, instantiate the project dependencies:
+
+```bash
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. What does <code>{"println(Base.active_project())"}</code> verify when passed <code>{"--project=."}</code>?</summary>
+
+It confirms Julia loaded the repository's `Project.toml` (`.../mental-gym/Project.toml`) rather than falling back to the global default Julia environment.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Project Active — Write & Test Code Next"
+  body="Your terminal and Julia environment point at mental-gym/Project.toml. Next: write a scratch program in build/scratch/ and verify it with Test."
+  problems={[
+    { label: "Continue to Scratch Program", href: "#3-keep-experiments-in-an-ignored-scratch-directory" },
+    { label: "Julia Learning Track", href: "../../learn/julia/" },
+  ]}
+/>
+
+<PatternSprint
+  id="scratch-julia-program"
+  tab="core"
+  num="3 / 4"
+  title="Write & Run a Scratch Program"
+  complexity="build/scratch/"
+  minutes="4m"
+>
+
+### 3. Keep Experiments in an Ignored Scratch Directory
+
+> **Rule:** Put disposable `.jl` files in gitignored `build/scratch/` and wrap `main()` in `if abspath(PROGRAM_FILE) == @__FILE__` so tests can `include` the file without running `main()`.
+
+- **Create `build/scratch/`** from the repository root (the repository ignores `build/`):
+
+```bash
+mkdir -p build/scratch
+```
+
+- **Create `build/scratch/julia_first.jl`:**
+
+```julia
+function normalize_scores(scores::AbstractVector{<:Real})
+    isempty(scores) && throw(ArgumentError("scores must not be empty"))
+
+    maximum_score = maximum(scores)
+    maximum_score > 0 || throw(ArgumentError("maximum score must be positive"))
+
+    return round.(scores ./ maximum_score; digits=2)
+end
+
+function main()
+    println(normalize_scores([2, 3, 4]))
+    return nothing
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    main()
+end
+```
+
+- **Run it with the repository project selected:**
+
+```bash
+julia --project=. build/scratch/julia_first.jl
+```
+
+- **Expected output:**
+
+```text
+[0.5, 0.75, 1.0]
+```
+
+- **Why the `PROGRAM_FILE` guard?** It calls `main()` when `julia_first.jl` is run directly as the program, while allowing a test file to `include` the function without printing the example.
+
+#### Check Yourself
+
+<details>
+<summary>1. What does <code>{"abspath(PROGRAM_FILE) == @__FILE__"}</code> prevent when a test file calls <code>{"include(\"julia_first.jl\")"}</code>?</summary>
+
+It prevents `main()` from executing and printing `[0.5, 0.75, 1.0]` as a side effect during test loading, while still running `main()` when invoked directly via `julia`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="add-julia-testset"
+  tab="core"
+  num="4 / 4"
+  title="Add & Run a Test Testset"
+  complexity="using Test"
+  minutes="3m"
+>
+
+### 4. Add One Testset
+
+> **Rule:** Pair your scratch module with `using Test`, `@testset`, `@test`, and `@test_throws` in `build/scratch/` and run from the repo root with `--project=.`.
+
+- **Create `build/scratch/test_julia_first.jl`:**
+
+```julia
+using Test
+
+include("julia_first.jl")
+
+@testset "normalize_scores" begin
+    @test normalize_scores([2, 3, 4]) == [0.5, 0.75, 1.0]
+    @test_throws ArgumentError normalize_scores(Int[])
+end
+```
+
+- **Run the test file from the repository root:**
+
+```bash
+julia --project=. build/scratch/test_julia_first.jl
+```
+
+- **Expected result:** The summary should show two passing tests, and the command should exit with status code `0`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does the test pass <code>{"Int[]"}</code> instead of <code>{"[]"}</code> to <code>{"normalize_scores"}</code>?</summary>
+
+`[]` creates `Vector{Any}`, whereas `normalize_scores` requires `AbstractVector{<:Real}`. `Int[]` creates an empty typed `Vector{Int}` so the call reaches `isempty(scores)` and throws `ArgumentError` (rather than failing dispatch with `MethodError`).
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Command Cheat Sheet
+
+Run every command from the Mental Gym repository root:
+
+| Task | Command | Purpose |
+|---|---|---|
+| Check Julia binary | `julia --version` | Confirms `julia` is installed and on `PATH` |
+| Verify active project | `julia --project=. -e 'println(VERSION); println(Base.active_project())'` | Ensures `mental-gym/Project.toml` is active |
+| Install repo packages | `julia --project=. -e 'using Pkg; Pkg.instantiate()'` | Prepares `DataStructures` and other `Project.toml` deps |
+| Run scratch script | `julia --project=. build/scratch/julia_first.jl` | Executes `main()` via `PROGRAM_FILE` guard |
+| Run testset | `julia --project=. build/scratch/test_julia_first.jl` | Runs `@testset` assertions and exits `0` |
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `julia: command not found` | Shell hasn't picked up Juliaup's `PATH` entry | Finish the Juliaup setup, open a new terminal, and confirm `julia --version` before returning to the repository. |
+| Active project is not this repository | Running from outside the clone root or omitting `--project=.` | `cd` to the path printed by `git rev-parse --show-toplevel`, then keep `--project=.` in the command. |
+| A package is missing | Dependencies in `Project.toml` haven't been instantiated | Run `julia --project=. -e 'using Pkg; Pkg.instantiate()'`. First installation can take time to download and precompile packages. |
+| `include("julia_first.jl")` cannot find the file | Relative paths or filenames mismatch | Keep the program and test together in `build/scratch/` with the filenames shown (`julia_first.jl`, `test_julia_first.jl`). |
+| Code works in REPL but not in file | Hidden REPL state or missing `using` imports | Restart with a clean command and make every required definition or `using` statement explicit in the file. |
+
+---
+
+## Common Pitfalls
+
+1. **Forgetting `--project=.`** — Falls back to your global Julia environment, missing `Project.toml` dependencies.
+2. **Relying on leftover REPL definitions** — Always test scripts cleanly from the shell so every `using` and helper is explicit.
+3. **Omitting `abspath(PROGRAM_FILE) == @__FILE__`** — Runs `main()` unintentionally when `include`d by tests.
+
+---
+
+## Final Recall
+
+1. What flag ensures Julia activates `mental-gym/Project.toml` from the repository root?
+2. When do you need to run `Pkg.instantiate()`?
+3. Why does `julia_first.jl` guard `main()` with `abspath(PROGRAM_FILE) == @__FILE__`?
+
+---
+
+## Next & Official References
+
+Next, learn the core language model in [Julia Essentials](../julia-essentials/), then return to the [Julia learning track](../../learn/julia/).
+
+- [Julia installation](https://docs.julialang.org/en/v1/manual/installation/)
+- [Julia manual downloads](https://julialang.org/downloads/manual-downloads/)
+- [Julia: Getting Started](https://docs.julialang.org/en/v1/manual/getting-started/)
+- [Julia command-line interface](https://docs.julialang.org/en/v1/manual/command-line-interface/)
+- [Julia `Test` standard library](https://docs.julialang.org/en/v1/stdlib/Test/)
+
+</StudySection>

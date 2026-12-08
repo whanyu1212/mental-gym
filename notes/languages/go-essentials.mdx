@@ -1,0 +1,162 @@
+---
+title: Go Essentials
+slug: go-essentials
+description: How Go slices and maps with empty struct values correspond to Python lists and sets.
+category: Languages
+status: stable
+kind: concept
+tags:
+  - go
+  - foundations
+relatedExercises:
+  - domain: algorithm
+    slug: 217-contains-duplicate
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+
+# Go Essentials
+
+> **Core idea:** Go's `[]int` slices share backing arrays when sliced (unlike Python's copying slices), and `map[int]struct{}` acts as a zero-payload `set` for membership checks.
+
+<NoteLaunchpad
+  coreCount={2}
+  sprintTime="~3 min each"
+  coreLabel="Core Types"
+  corePrompt="Learning Go?"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick comparison?"
+  refSub="Go vs. Python →"
+  prerequisites={[
+    { label: "Basic Python lists and sets (for side-by-side comparison)" },
+    { label: "Contains Duplicate problem", linkText: "LC 217 Contains Duplicate", href: "../../algorithms/217-contains-duplicate" },
+  ]}
+  readyIf="you already know what a Python list and set do and want Go's exact typed equivalents."
+/>
+
+<StudySection tab="core" label="Core Types" badge="2 sprints">
+
+## Slices & Map Sets for Contains Duplicate
+
+[Contains Duplicate](../../algorithms/217-contains-duplicate) uses two everyday Go types: a **slice** holds the input numbers, and a **map** with empty-struct values keeps track of the distinct numbers.
+
+<PatternSprint
+  id="go-slices-vs-lists"
+  tab="core"
+  num="1 / 2"
+  title="Slices & Shared Backing Arrays"
+  complexity="[]int · Aliasing"
+  minutes="3m"
+>
+
+### 1. Slices and Python Lists
+
+> **Rule:** A Go subslice (`nums[:2]`) shares the same underlying array as `nums`, so mutating overlapping indices changes both—unlike Python's copying slices.
+
+- **Typed, ordered & mutable:** `[]int` means a slice of integers. Like a Python list, a slice is ordered and mutable—you can read `nums[0]`, count elements with `len(nums)`, and loop over it with `range`, while Go enforces the element type.
+
+```go
+nums := []int{1, 2, 3}
+firstTwo := nums[:2]
+firstTwo[0] = 99
+fmt.Println(nums) // [99 2 3]
+```
+
+- **Shared backing memory vs. Python copy:** `nums` and `firstTwo` share the same underlying array, so changing an element through either slice is visible through the other wherever they overlap. Taking `nums[:2]` from a Python list creates a new list, so assigning to an element of the new list leaves the original list alone.
+
+#### Check Yourself
+
+<details>
+<summary>1. What does <code>{"fmt.Println(nums)"}</code> output after <code>{"firstTwo[0] = 99"}</code>, and how does Python differ?</summary>
+
+In Go it prints `[99 2 3]` because `firstTwo` and `nums` share the same underlying array. In Python, `first_two = nums[:2]` creates a separate list copy, leaving `nums` as `[1, 2, 3]`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="go-empty-struct-set"
+  tab="core"
+  num="2 / 2"
+  title="Empty Structs as Set Values"
+  complexity="map[int]struct{} · O(1)"
+  minutes="3m"
+>
+
+### 2. Empty Structs as Set Values
+
+> **Rule:** Model a set in Go with `map[int]struct{}`: write `struct{}{}` (type `struct{}` + literal `{}`) as the zero-field placeholder value and read membership via `_, exists := unique[key]`.
+
+- **Why `struct{}{}`?** A Go map pairs each key with a value of its declared type (`map[string]int` stores scores by name). When membership is all you need, `map[int]struct{}` uses the numbers as keys and stores an empty struct as each value.
+- **How to read `struct{}{}`:** Read it as `struct{}` + `{}`. `struct{}` is the type with zero fields, and the final `{}` creates a value of that type—think of Python's `seen[7] = None` when the only question you ask is `7 in seen`.
+
+```go
+unique := make(map[int]struct{})
+unique[7] = struct{}{}
+unique[7] = struct{}{}
+_, exists := unique[7]
+fmt.Println(len(unique), exists) // 1 true
+```
+
+- **Comma-ok lookup & deduplication check:** Each key occupies one entry, so adding `7` twice keeps the map length at `1`. The `_` discards the placeholder value and `exists` tells you whether the key is present. Once the map has a key for every number in `nums`, the Go comparison `len(nums) != len(unique)` answers the same question as Python's `len(nums) != len(set(nums))`.
+
+#### Check Yourself
+
+<details>
+<summary>1. In <code>{"unique[7] = struct{}{}"}</code>, what do the first <code>{"{}"}</code> and second <code>{"{}"}</code> mean?</summary>
+
+`struct{}` is the empty-struct type (zero fields, zero payload bytes), and the second `{}` instantiates a literal value of that type.
+
+</details>
+
+<details>
+<summary>2. What does <code>{"_, exists := unique[7]"}</code> do if key <code>{"7"}</code> is absent?</summary>
+
+`_` discards the zero-value `struct{}` placeholder and `exists` is `false`, cleanly distinguishing presence from absence.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Go vs. Python Quick Comparison
+
+| Concept | Go | Python |
+|---|---|---|
+| Typed integer sequence | `[]int` | `list[int]` (dynamically typed) |
+| Slicing `nums[:2]` | Shares underlying array (mutation aliases!) | Allocates a new shallow `list` copy |
+| Integer set | `make(map[int]struct{})` | `set()` |
+| Insert into set | `seen[x] = struct{}{}` | `seen.add(x)` |
+| Membership check | `_, exists := seen[x]` | `x in seen` |
+| Duplicate check via length | `len(nums) != len(unique)` | `len(nums) != len(set(nums))` |
+
+---
+
+## Common Pitfalls
+
+1. **Assuming `nums[:k]` copies like Python** — Mutating a Go subslice overwrites overlapping elements in `nums`.
+2. **Writing `struct{}` instead of `struct{}{}` on assignment** — `struct{}` is the type; `struct{}{}` is the value.
+3. **Reading `unique[7]` without the two-value `_, exists :=`** — Single-value map lookup succeeds silently with the zero value even when the key is missing.
+
+---
+
+## Final Recall
+
+1. Why does mutating `firstTwo[0] = 99` change `nums` in Go (`firstTwo := nums[:2]`)?
+2. How do you parse `struct{}{}` into type vs. value?
+3. What Go expression mirrors Python's `len(nums) != len(set(nums))` once `unique` is populated?
+
+---
+
+## Practice & Related Notes
+
+- [Contains Duplicate](../../algorithms/217-contains-duplicate) — apply `map[int]struct{}` to the anchor set-membership problem
+- [Arrays & Hashing](../arrays_and_hashing/) — full pattern coverage for Set Membership and Hashing
+
+</StudySection>

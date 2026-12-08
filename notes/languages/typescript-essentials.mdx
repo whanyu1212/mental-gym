@@ -1,0 +1,627 @@
+---
+title: TypeScript Essentials
+slug: typescript-essentials
+description: Functions, narrowing, missing values, reference identity, collections, numbers, and modules for a first TypeScript program.
+category: Languages
+order: -3
+status: stable
+kind: concept
+tags:
+  - typescript
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# TypeScript Essentials
+
+> **Core habit:** Ask two questions separately: **what values can this type contain?** (compile-time TypeScript) and **what will JavaScript do with the value at runtime?**
+
+<NoteLaunchpad
+  coreCount={5}
+  extCount={4}
+  sprintTime="~4–5 min each"
+  coreLabel="Types & Runtime Model"
+  corePrompt="First time?"
+  extLabel="Numbers, Classes & Practice"
+  extPrompt="Going deeper?"
+  extSub="Limits, classes, modules & 4 drills →"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick lookup?"
+  refSub="Pitfalls & recall →"
+  prerequisites={[
+    { label: "Working Bun + strict typecheck:file setup", linkText: "TypeScript — Start Here", href: "../typescript-start-here/" },
+    { label: "Running build/scratch/*.ts and checking with bun run typecheck:file" },
+  ]}
+  readyIf="you can run a .ts file with Bun and verify it strictly with bun run typecheck:file."
+/>
+
+<StudySection tab="core" label="Types & Runtime Model" badge="5 sprints">
+
+## Part 1: Types, Narrowing & Collections
+
+Save the main example as `build/scratch/ts_essentials.ts`. Run it with `bun run build/scratch/ts_essentials.ts`, then strictly check it with `bun run typecheck:file build/scratch/ts_essentials.ts` (defined in the repository's root `package.json`, as introduced in [TypeScript — Start Here](../typescript-start-here/)).
+
+<PatternSprint
+  id="complete-example-tour"
+  tab="core"
+  num="1 / 5"
+  title="Complete Example Walkthrough"
+  complexity="Unions · Set · Map"
+  minutes="5m"
+>
+
+### 1. A Complete Example
+
+> **Rule:** Narrow unions (`null`, `string`, `readonly number[]`) explicitly at boundaries, normalize numeric sorts with `(a, b) => a - b`, and handle `Map.get`'s `undefined` return explicitly.
+
+```ts
+type ScoreInput = string | readonly number[] | null;
+
+type ScoreReport = {
+  total: number;
+  uniqueSorted: number[];
+};
+
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+
+function parseScores(input: ScoreInput): number[] {
+  if (input === null) return [];
+
+  if (typeof input === "string") {
+    if (input.trim() === "") return [];
+    return input.split(",").map((part) => Number(part.trim()));
+  }
+
+  return [...input];
+}
+
+function buildReport(input: ScoreInput): ScoreReport {
+  const scores = parseScores(input);
+  let total = 0;
+
+  for (const score of scores) {
+    if (!Number.isFinite(score)) continue;
+    total += score;
+  }
+
+  const uniqueSorted = [...new Set(scores)]
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+
+  return { total, uniqueSorted };
+}
+
+const labels = new Map<number, string>([
+  [7, "steady"],
+  [10, "strong"],
+]);
+
+const report = buildReport("10, 7, 10");
+assert(report.total === 27, "total should be 27");
+assert(report.uniqueSorted.join(",") === "7,10", "scores should be numeric-sorted");
+
+const maybeLabel: string | undefined = labels.get(10);
+assert(maybeLabel?.toUpperCase() === "STRONG", "label should exist");
+
+const missingLabel: string | undefined = labels.get(99);
+assert(missingLabel === undefined, "missing Map keys return undefined");
+
+console.log(report);
+```
+
+- **Expected output:**
+
+```text
+{
+  total: 27,
+  uniqueSorted: [ 7, 10 ],
+}
+```
+
+- **Running later snippets:** The remaining single-file snippets below use the `assert` helper from this example—append them below this file when running them (the modules sprint explicitly switches to two separate files).
+
+#### Check Yourself
+
+<details>
+<summary>1. In <code>{"parseScores"}</code>, why doesn't the final <code>{"return [...input]"}</code> branch need an <code>{"Array.isArray(input)"}</code> check?</summary>
+
+`ScoreInput` is `string | readonly number[] | null`. After `if (input === null)` and `if (typeof input === "string")` both return early, TypeScript narrows the remaining control flow to `readonly number[]`.
+
+</details>
+
+<details>
+<summary>2. What type does <code>{"labels.get(99)"}</code> return under strict TypeScript?</summary>
+
+`string | undefined` — `Map.get` returns `undefined` when a key is missing, forcing callers to check or use optional chaining (`?.`).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="functions-types-control-flow"
+  tab="core"
+  num="2 / 5"
+  title="Functions, Unions & Narrowing"
+  complexity="unknown · switch"
+  minutes="4m"
+>
+
+### 2. Functions, Types, and Control Flow
+
+> **Rule:** Prefer unions over `any`, use `unknown` when input types aren't known yet, and pair discriminated unions (`kind`) with `switch` for exhaustive narrowing.
+
+- **Explicit signatures:** A parameter annotation states what callers may pass; a return annotation states what every completed path must return:
+
+```ts
+function clamp(value: number, low: number, high: number): number {
+  if (value < low) return low;
+  if (value > high) return high;
+  return value;
+}
+```
+
+- **Unions vs. `any` vs. `unknown`:** Prefer a union such as `string | number[]` when a value has multiple valid shapes. Avoid `any` (it turns off checking); `unknown` accepts any value while forcing you to narrow it before use.
+- **Control-flow narrowing & discriminated unions:** TypeScript narrows after `input === null`, `typeof input === "string"`, `Array.isArray(input)`, or a literal tag field inside `switch` (see the [official narrowing chapter](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)):
+
+```ts
+type LookupResult =
+  | { kind: "ok"; value: number }
+  | { kind: "empty" };
+
+function describeLookup(res: LookupResult): string {
+  switch (res.kind) {
+    case "ok":
+      return `found ${res.value}`;
+    case "empty":
+      return "none";
+  }
+}
+assert(describeLookup({ kind: "ok", value: 4 }) === "found 4", "narrows ok branch");
+```
+
+- **Loops:** `for...of` iterates values, `for (let i = 0; i < xs.length; i++)` gives indices, and `while` repeats until false (`break`, `continue`, and early `return` work as in C-like languages):
+
+```ts
+let left = 0;
+let right = 4;
+while (left < right) {
+  left += 1;
+  right -= 1;
+}
+assert(left === 2 && right === 2, "pointers meet in the middle");
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. What is the critical difference between typing an unknown payload as <code>{"any"}</code> vs. <code>{"unknown"}</code>?</summary>
+
+`any` lets you access any property or call any method with zero compiler errors (risking runtime crashes), whereas `unknown` blocks operations until you narrow the type with `typeof`, `instanceof`, or field checks.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="undefined-null-explicit"
+  tab="core"
+  num="3 / 5"
+  title="undefined, null & Fallbacks"
+  complexity="?? vs. ||"
+  minutes="3m"
+>
+
+### 3. `undefined` and `null` Are Explicit Cases
+
+> **Rule:** Treat `undefined` ("not found / absent") and `null` ("explicitly empty") as distinct union members, and pick `??` vs. `||` intentionally.
+
+- **How missing values differ:** With strict null checking ([`strictNullChecks` reference](https://www.typescriptlang.org/tsconfig/strictNullChecks.html)), neither missing value silently masquerades as a `string` or `number`:
+  - `undefined` commonly means "not present" or "not found" (`Map.get`, `Array.find`, and `pop` can return it).
+  - `null` is usually an explicit application-level "empty" value.
+  - Types can expose either or both: `User | null`, `string | undefined`, or `T | null | undefined`.
+- **Narrow before use (`??` vs. `||`):** `??` falls back **only** for `null` or `undefined`; `||` also falls back for `""`, `0`, `false`, and `NaN` (useful when blank strings should also fall back, dangerous for numeric `0`):
+
+```ts
+function displayName(name: string | null | undefined): string {
+  return name?.trim() || "Anonymous";
+}
+
+assert(displayName(null) === "Anonymous", "null should use the fallback");
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why can <code>{"count || 10"}</code> introduce a bug when <code>{"count ?? 10"}</code> works properly?</summary>
+
+If `count` is validly `0`, `0 || 10` treats `0` as falsy and returns `10`, whereas `0 ?? 10` only falls back on `null` or `undefined` and preserves `0`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Types & Narrowing Clear — Identity & Collections Next"
+  body="Test how TypeScript types meet Set/Map semantics on Contains Duplicate II, or continue directly to reference identity and array mutation."
+  problems={[
+    { label: "LC 219 Contains Duplicate II", href: "../../algorithms/219-contains-duplicate-ii" },
+    { label: "Continue to Reference Identity", href: "#4-objects-and-arrays-use-reference-identity" },
+  ]}
+/>
+
+<PatternSprint
+  id="reference-identity"
+  tab="core"
+  num="4 / 5"
+  title="Reference Identity & Copies"
+  complexity="const != frozen"
+  minutes="4m"
+>
+
+### 4. Objects and Arrays Use Reference Identity
+
+> **Rule:** `const` only blocks variable rebinding (not object mutation), spreads `{ ...obj }` are shallow, and object literals compare by reference—so use primitive keys in `Map` / `Set`.
+
+- **Aliasing & shallow vs. deep copies:** Objects, arrays, `Map`, and `Set` are reference values:
+
+```ts
+const player = { name: "Mina", scores: [7] };
+const alias = player;
+alias.scores.push(10);
+assert(player.scores.length === 2, "the alias points at the same object");
+
+const shallow = { ...player };
+shallow.scores.push(12);
+assert(player.scores.includes(12), "object spread kept the nested array reference");
+
+const independent = { ...player, scores: [...player.scores] };
+independent.scores.push(20);
+assert(!player.scores.includes(20), "the nested array was copied too");
+
+assert(player === alias, "same reference");
+assert(player !== independent, "different references");
+```
+
+- **Key identity trap in `Map` / `Set`:** Two separate `{ row: 1, col: 2 }` objects are **different** `Map` keys even though their fields match. For coordinate keys, use a stable primitive such as `` `${row},${col}` `` unless object identity is intentional.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"map.get({ row: 1, col: 2 })"}</code> miss an entry inserted with another <code>{"{ row: 1, col: 2 }"}</code> object?</summary>
+
+`Map` and `Set` compare objects by SameValueZero reference equality (`===`), not structural contents—each `{ row: 1, col: 2 }` literal creates a distinct object reference.
+
+</details>
+
+<details>
+<summary>2. What does <code>{"const shallow = { ...player }"}</code> fail to clone?</summary>
+
+Nested mutable references inside `player` (like `player.scores`), so `shallow.scores.push(12)` still mutates `player.scores`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="arrays-map-set"
+  tab="core"
+  num="5 / 5"
+  title="Arrays, Map & Set"
+  complexity="Mutating vs. Pure"
+  minutes="4m"
+>
+
+### 5. Arrays, `Map`, and `Set`
+
+> **Rule:** Always pass `(a, b) => a - b` when sorting numbers, copy before mutating if preserving inputs (`[...arr].sort(...)`), and use `Map.get(k) ?? 0` for counters.
+
+- **Pick the right container:** Use an array for ordered sequences, `Set<T>` for membership/deduplication, and `Map<K, V>` for key-to-value lookup:
+
+```ts
+function frequencies(values: readonly number[]): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const value of values) {
+    counts.set(value, (counts.get(value) ?? 0) + 1);
+  }
+  return counts;
+}
+
+const counts = frequencies([10, 2, 10]);
+assert(counts.get(10) === 2, "10 appears twice");
+assert(new Set([3, 3, 1]).size === 2, "Set removes duplicates");
+```
+
+- **Mutating vs. non-mutating array methods:**
+  - `map`, `filter`, `slice`, and spread (`[...arr]`) return **new** arrays.
+  - `push`, `pop`, `sort`, `reverse`, and `splice` **mutate** the array in place.
+  - Default `sort()` compares **string forms**! Always pass `(a, b) => a - b` for ascending numbers:
+
+```ts
+const original = [10, 2, 1];
+const sorted = [...original].sort((a, b) => a - b);
+assert(sorted.join(",") === "1,2,10", "numeric comparator");
+assert(original.join(",") === "10,2,1", "copy preserved the input");
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. What does <code>{"[10, 2, 1].sort()"}</code> produce without a comparator, and why?</summary>
+
+`[1, 10, 2]` — default `Array.prototype.sort` converts elements to UTF-16 strings (`"1"`, `"10"`, `"2"`) and sorts lexicographically, while mutating the array in place.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Numbers, Classes & Practice" badge="4 sprints">
+
+## Part 2: Numbers, Classes, Modules & Practice
+
+Round out runtime limits (`MAX_SAFE_INTEGER`, `bigint`), `interface`/`class`, strict `catch (error)` narrowing, ES modules, and 4 hands-on drills.
+
+<PatternSprint
+  id="js-numbers-limits"
+  tab="extensions"
+  num="1 / 4"
+  title="Number Limits & BigInt"
+  complexity="IEEE-754 · bigint"
+  minutes="3m"
+>
+
+### 6. JavaScript Numbers Have Limits
+
+> **Rule:** `number` is IEEE-754 double precision (exact integers only up to `Number.MAX_SAFE_INTEGER = 2^53 - 1`); use `bigint` for larger exact integers without mixing the two.
+
+```ts
+const limit = Number.MAX_SAFE_INTEGER;
+assert(Number.isSafeInteger(limit), "the limit is safe");
+assert(!Number.isSafeInteger(limit + 1), "the next integer is unsafe");
+assert(limit + 1 === limit + 2, "distinct integers can collapse");
+```
+
+- **Big integers & decimals:** Use `bigint` for integer arithmetic beyond the safe range (never mix `number` and `bigint` operands), and remember decimal floating-point math such as `0.1 + 0.2` can round (see MDN's [`Number` reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number)).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"Number.MAX_SAFE_INTEGER + 1 === Number.MAX_SAFE_INTEGER + 2"}</code> evaluate to <code>{"true"}</code>?</summary>
+
+Above $2^{53} - 1$, IEEE-754 64-bit floats lack single-unit precision in the mantissa, so consecutive integers round to the exact same representable float.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="interfaces-classes"
+  tab="extensions"
+  num="2 / 4"
+  title="Interfaces, Types & Classes"
+  complexity="interface · type · class"
+  minutes="3m"
+>
+
+### 7. Interfaces and Classes
+
+> **Rule:** Prefer `type` for unions/primitives/tuples, `interface` for extensible object contracts, and `class` when bundling state with methods or node structures like `ListNode`.
+
+```ts
+interface Scored {
+  score: number;
+}
+
+class ListNode {
+  val: number;
+  next: ListNode | null;
+
+  constructor(val = 0, next: ListNode | null = null) {
+    this.val = val;
+    this.next = next;
+  }
+}
+
+const item: Scored = { score: 10 };
+const head = new ListNode(item.score, new ListNode(20));
+assert(head.next?.val === 20, "linked node holds next reference");
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Can an <code>{"interface"}</code> express a union type like <code>{"string | number"}</code> directly?</summary>
+
+No—unions, primitives, and tuples require `type`; use `interface` for extensible object shapes or contracts.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Runtime Habits Covered — Modules & Drills Next"
+  body="Next: strict Error catching, two-file ES modules with verbatimModuleSyntax, and 4 TypeScript Essentials practice drills."
+  problems={[
+    { label: "Jump to Practice Drills", href: "#9-practice" },
+    { label: "TypeScript DSA Toolkit", href: "../typescript-dsa-toolkit/" },
+  ]}
+/>
+
+<PatternSprint
+  id="errors-and-modules"
+  tab="extensions"
+  num="3 / 4"
+  title="Errors & ES Modules"
+  complexity="catch unknown · ESM"
+  minutes="4m"
+>
+
+### 8. Errors and Modules
+
+> **Rule:** In strict `catch (error)` blocks, `error` is `unknown` (check `error instanceof Error` before reading `.message`); across files, export minimal surfaces and use `import type` for type-only imports.
+
+- **Errors are part of the function contract:** Throw an `Error` when a function cannot uphold its contract, and narrow `unknown` inside `catch`:
+
+```ts
+function requirePositive(n: number): number {
+  if (!Number.isFinite(n) || n <= 0) throw new Error(`expected positive number, got ${n}`);
+  return n;
+}
+
+let caughtMessage = "";
+try {
+  requirePositive(0);
+} catch (error) {
+  caughtMessage = error instanceof Error ? error.message : String(error);
+}
+assert(caughtMessage.includes("expected positive"), "caught thrown Error");
+```
+
+- **Modules connect files:** Any file with a top-level `import` or `export` is a module. Export the smallest public surface and import it by name:
+
+`math.ts`:
+
+```ts
+export function clamp(value: number, low: number, high: number): number {
+  return Math.min(high, Math.max(low, value));
+}
+```
+
+`main.ts` in the same directory:
+
+```ts
+import { clamp } from "./math";
+
+if (clamp(12, 0, 10) !== 10) throw new Error("clamp failed");
+console.log("module check passed");
+```
+
+- **Running & type-checking modules:** Run `bun run main.ts`. From the repository root, strictly check both files with `bun run typecheck:file math.ts main.ts` (passing their paths from the repository root, e.g. under `build/scratch/`). Use `import type { Name } from "..."` when an import is used only as a type under the repository's `verbatimModuleSyntax` setting (see the [TypeScript modules guide](https://www.typescriptlang.org/docs/handbook/modules.html); the runtime or bundler decides how files are found and executed).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does strict TypeScript reject <code>{"error.message"}</code> directly inside <code>{"catch (error)"}</code>?</summary>
+
+Under strict checking (`useUnknownInCatchVariables`), JavaScript allows throwing any value (strings, numbers, objects), so `error` is typed as `unknown` until narrowed with `error instanceof Error`.
+
+</details>
+
+<details>
+<summary>2. When should you write <code>{"import type { Foo }"}</code> instead of <code>{"import { Foo }"}</code>?</summary>
+
+Whenever `Foo` is only used in type annotations (`verbatimModuleSyntax`), so transpilers strip the import cleanly without emitting a broken runtime import.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="practice-drills"
+  tab="extensions"
+  num="4 / 4"
+  title="Practice Drills (4 Tasks)"
+  complexity="4 Drills · bun test"
+  minutes="6m"
+>
+
+### 9. Practice
+
+> **Rule:** Implement all four drills in `build/scratch/` and pass both `bun test` and `bun run typecheck:file`.
+
+1. **Normalize an optional tag.** Write `normalizeTag(tag: string | null): string` that trims and lowercases a tag, returning `"untagged"` for `null` or an empty result. Check `"  TS "`, `"   "`, and `null`.
+
+<details>
+<summary>Show answer guidance (Drill 1)</summary>
+
+Narrow `null` first, then compute one trimmed value and use an explicit empty-string check.
+
+</details>
+
+2. **Count words.** Write `wordCounts(words: readonly string[]): Map<string, number>`. Check repeated words and an empty list.
+
+<details>
+<summary>Show answer guidance (Drill 2)</summary>
+
+For each word, set `(counts.get(word) ?? 0) + 1`; do not use object property syntax on a `Map`.
+
+</details>
+
+3. **Preserve the caller's array.** Return ascending unique numbers without changing the input. Check both the result and the original.
+
+<details>
+<summary>Show answer guidance (Drill 3)</summary>
+
+Combine `new Set(values)`, spread, and numeric `sort` in that order.
+
+</details>
+
+4. **Split a module.** Export one practice function from `practice.ts`, import it into `practice.test.ts`, and test it with `bun:test`.
+
+<details>
+<summary>Show check command (Drill 4)</summary>
+
+Save both files in `build/scratch/`, then run `bun test build/scratch/practice.test.ts` and `bun run typecheck:file build/scratch/practice.ts build/scratch/practice.test.ts`.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Quick Comparison & Semantic Rules
+
+| Topic | Safe / Idiomatic Habit | Common Trap |
+|---|---|---|
+| Dynamic unknown values | `unknown` + narrowing (`typeof`, `instanceof`) | Using `any` (disables type checking) |
+| Missing values | Narrow `null` / `undefined`; use `??` for nullish fallback | Using `\|\|` when `0` or `""` are valid values |
+| Equality & `Map` keys | Primitive keys like `` `${row},${col}` `` | Separate `{ row, col }` object literals never match in `Map` |
+| Sorting numbers | `[...arr].sort((a, b) => a - b)` | `arr.sort()` mutates in place & sorts as strings (`10` before `2`) |
+| Large exact integers | `bigint` (all operands `bigint`) | Exceeding `Number.MAX_SAFE_INTEGER` (`2^53 - 1`) |
+| Caught exceptions | `error instanceof Error ? error.message : String(error)` | Assuming `catch (e)` gives an `Error` instance |
+| Type-only imports | `import type { Name } from "..."` | Plain `import` fails under `verbatimModuleSyntax` |
+
+---
+
+## Common Pitfalls
+
+1. **Forgetting `(a, b) => a - b` on `.sort()`** — `[10, 2, 1].sort()` returns `[1, 10, 2]` and mutates the array.
+2. **Expecting `const` or `{ ...obj }` to freeze nested arrays** — Both protect only one level; copy nested arrays (`[...player.scores]`).
+3. **Using objects as `Map` / `Set` keys** — Reference equality treats two identical `{ r, c }` objects as different keys.
+4. **Using `||` instead of `??` on numeric defaults** — `0 || fallback` silently triggers the fallback.
+
+---
+
+## Final Recall
+
+1. How do `undefined` and `null` differ in intent, and when does `??` behave differently from `||`?
+2. Why does `[...original].sort((a, b) => a - b)` use both spread and a comparator?
+3. What happens when two distinct `{ row: 1, col: 2 }` literals are used in a `Map`?
+4. Why is `error` typed as `unknown` inside `catch (error)` under strict TypeScript?
+5. Beyond `bun test`, what command proves your TypeScript types are valid?
+
+---
+
+## Continue & Official References
+
+When your checks pass, compare the choices above with the [TypeScript DSA toolkit](../typescript-dsa-toolkit/), then return to the [TypeScript learning track](../../learn/typescript/).
+
+- [TypeScript Handbook: Everyday Types](https://www.typescriptlang.org/docs/handbook/2/everyday-types.html)
+- [TypeScript Handbook: Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html)
+- [TypeScript `strictNullChecks` reference](https://www.typescriptlang.org/tsconfig/strictNullChecks.html)
+- [TypeScript Modules](https://www.typescriptlang.org/docs/handbook/modules.html)
+- [Bun TypeScript support](https://bun.sh/docs/typescript)
+- [MDN: `Array.prototype.sort`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/sort)
+- [MDN: `Number` reference](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Number)
+
+</StudySection>

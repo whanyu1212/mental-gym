@@ -96,18 +96,23 @@ const {
 <style>
 	.note-launchpad {
 		display: grid;
-		grid-template-columns: 1.15fr 1fr;
+		grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
 		gap: var(--space-3);
 		margin: var(--space-4) 0 var(--space-5);
 	}
 
+	.note-launchpad[hidden] {
+		display: none;
+	}
+
 	@media (max-width: 820px) {
 		.note-launchpad {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 
 	.launchpad-card {
+		min-width: 0;
 		background: var(--panel);
 		border: 1px solid var(--border);
 		border-radius: var(--radius-md);
@@ -148,6 +153,12 @@ const {
 		margin: 0;
 		line-height: var(--lh-snug);
 		max-width: none;
+		min-width: 0;
+	}
+
+	.launchpad-list li > :not(.launchpad-check) {
+		min-width: 0;
+		overflow-wrap: anywhere;
 	}
 
 	.launchpad-check {
@@ -204,9 +215,20 @@ const {
 		outline-offset: 2px;
 	}
 
+	.launchpad-jump > span:first-child {
+		min-width: 0;
+	}
+
 	.launchpad-sub {
 		color: var(--muted);
 		font-size: var(--fs-fine);
 		white-space: nowrap;
+	}
+
+	@media (max-width: 520px) {
+		.launchpad-sub {
+			white-space: normal;
+			text-align: right;
+		}
 	}
 </style>

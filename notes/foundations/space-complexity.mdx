@@ -11,28 +11,62 @@ tags:
   - memory
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import StackDepthChart from '../../web/src/components/StackDepthChart.astro';
 
 # Space Complexity
 
-Space complexity measures the **peak memory** an algorithm holds simultaneously as a function of input size $n$. An algorithm that runs in $O(n \log n)$ time can still crash or fail on large inputs if it uses $O(n^2)$ memory.
+> **Core rule:** Space complexity measures **peak simultaneous memory** live at once — add your **allocated collections** to your **deepest active call-stack path**, not the total calls over the whole run.
 
-## Auxiliary Space vs. Total Space
+<NoteLaunchpad
+  coreCount={4}
+  extCount={2}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Models"
+  corePrompt="First time?"
+  extLabel="Languages & Quick Check"
+  extPrompt="Language nuances?"
+  extSub="Views, copies + 5 Qs →"
+  refLabel="Cheat Sheet & Pitfalls"
+  refPrompt="Interview refresh?"
+  refSub="60-sec scan →"
+  prerequisites={[
+    { label: "Asymptotic growth & recursion trees", linkText: "Asymptotic Analysis", href: "../asymptotic-analysis/" },
+    { label: "Control-flow time complexity", linkText: "Time Complexity", href: "../time-complexity/" },
+    { label: "How recursion maps to loops & explicit stacks", linkText: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
+  ]}
+  readyIf="you know why 'in-place' means O(1) auxiliary space even though the input itself takes O(n)."
+/>
 
-Always be clear about which one you mean:
+<StudySection tab="core" label="Core Models" badge="4 sprints">
 
-- **Total space** = memory for the input + extra memory used by the algorithm.
-- **Auxiliary space** = memory used *beyond* the input (extra variables, helper collections, call stack).
+## Part 1: Memory Models & Call Stacks
 
-When we say an algorithm is **in-place** or uses $O(1)$ space, we mean $O(1)$ **auxiliary** space — the input itself still occupies $O(n)$ memory.
+An algorithm that runs in $O(n \log n)$ time can still crash or OOM on large inputs if it holds $O(n^2)$ memory at once. Work through these four sprints to separate input size, auxiliary allocations, and call-stack depth cleanly.
 
-**Example:** Merge sort needs an $O(n)$ temporary merge buffer, so its auxiliary space is $O(n)$ (and total space is $O(n) + O(n) = O(n)$). Heap sort sorts in-place: $O(1)$ auxiliary space, $O(n)$ total space.
+<PatternSprint
+  id="aux-vs-total"
+  tab="core"
+  num="1 / 4"
+  title="Auxiliary vs. Total & 4 Memory Sources"
+  complexity="Peak Live Memory"
+  minutes="4m"
+>
 
-## Four Sources of Memory Usage
+### 1. Auxiliary Space vs. Total Space
 
-### 1. Fixed overhead — $O(1)$
+> **Rule:** Always state whether you mean **auxiliary space** (extra memory beyond the input, including the call stack) or **total space** (input + auxiliary).
 
-Scalar variables, loop counters, and pointers take constant space regardless of $n$:
+- **Total space:** Memory for the input + extra memory used by the algorithm.
+- **Auxiliary space:** Extra memory used *beyond* the input (scalar variables, helper collections, call stack).
+- **"In-place" / $O(1)$ space:** Means $O(1)$ **auxiliary** space — the input itself still occupies $O(n)$ memory (e.g., heap sort is $O(1)$ auxiliary / $O(n)$ total, while merge sort needs an $O(n)$ temporary merge buffer).
+
+#### Four Sources of Memory Usage
+
+**1. Fixed overhead — $O(1)$:** Scalar variables, loop counters, and pointers take constant space regardless of $n$:
 
 ```python
 def sum_array(arr):
@@ -69,9 +103,7 @@ fn sum_array(arr: &[i64]) -> i64 {
 }
 ```
 
-### 2. Allocated collections — $O(n)$
-
-Any new array, hash map, set, or string whose size grows with the input:
+**2. Allocated collections — $O(n)$:** Any new array, hash map, set, or string whose size grows with the input:
 
 ```python
 def copy_and_double(arr):
@@ -93,17 +125,26 @@ fn copy_and_double(arr: &[i64]) -> Vec<i64> {
 }
 ```
 
-### 3. The call stack — $O(\text{max depth})$
-
-Every active function call pushes a **stack frame** (arguments, local variables, return address). When a call returns, its frame is popped and that memory is reused.
+**3. The call stack — $O(\text{max depth})$:** Every active function call pushes a **stack frame** (arguments, locals, return address) and pops it on return so memory is reused.
 
 > **Key rule:** Call-stack space is determined by **maximum simultaneous depth** — *not* the total number of calls made over the entire run.
 
-### 4. Output — context-dependent
+**4. Output — context-dependent:** If a problem requires returning a new size-$n$ collection, interviews often exclude the output from auxiliary space; state your convention explicitly: *"O(1) auxiliary space, excluding the output list."*
 
-If a problem requires returning a new array of size $n$, interviews often exclude that output from auxiliary space (since any valid solution must allocate it). State your convention explicitly: *"O(1) auxiliary space, excluding the output list."*
+</PatternSprint>
+
+<PatternSprint
+  id="call-stack-depth"
+  tab="core"
+  num="2 / 4"
+  title="The Call Stack in Depth"
+  complexity="O(depth) Stack"
+  minutes="5m"
+>
 
 ## The Call Stack in Depth
+
+> **Rule:** Because completed subtrees pop their frames before sibling branches run, peak stack space equals the **deepest single root-to-leaf path** — even for exponential $O(2^n)$ trees.
 
 For when recursion depth should push you to write an explicit loop instead, see [Recursion vs Iteration](../recursion-and-iteration/).
 
@@ -134,7 +175,7 @@ fn sum_to(n: u64) -> u64 {
 }
 ```
 
-At the base case, `sum_to(n) → sum_to(n-1) → ... → sum_to(0)` are all waiting on the stack at once: $n + 1$ frames $\implies O(n)$ space.
+At the base case, `sum_to(n) → sum_to(n-1) → ... → sum_to(0)` are all live at once: $n + 1$ frames $\implies O(n)$ space.
 
 ### Halving recursion — $O(\log n)$
 
@@ -189,7 +230,7 @@ fn binary_search(arr: &[i32], lo: usize, hi: usize, target: i32) -> Option<usize
 }
 ```
 
-Only one branch is taken per level, halving the range each time: at most $\lfloor \log_2 n \rfloor + 1$ frames live at once $\implies O(\log n)$ space (compared to $O(1)$ for an iterative loop).
+Only one branch is taken per level, halving the range each time: at most $\lfloor \log_2 n \rfloor + 1$ frames live at once $\implies O(\log n)$ space (vs. $O(1)$ for iterative).
 
 ### Two-branch recursion — $O(n)$ space, even with $O(2^n)$ calls
 
@@ -218,7 +259,7 @@ fn fib(n: u64) -> u64 {
 }
 ```
 
-Why is space only $O(n)$ when the call tree has exponentially many nodes? Watch the live stack during `fib(4)`:
+Watch the live stack during `fib(4)`:
 
 ```text
 Step 1: [ fib(4) ]                              depth 1
@@ -230,7 +271,7 @@ Step 6: [ fib(4) → fib(3) → fib(1) ]            depth 3          fib(2) popp
 Step 7: [ fib(4) → fib(2) → ... ]               depth ≤ 3        fib(3) popped before fib(2) starts
 ```
 
-Because `fib(n - 1)` finishes and pops its entire subtree *before* `fib(n - 2)` even starts, at most **one root-to-leaf path** is ever on the stack at once. Peak depth is $n$, so space is $O(n)$.
+Because `fib(n - 1)` pops its entire subtree *before* `fib(n - 2)` starts, peak depth is $n$, so space is $O(n)$.
 
 ### Tree recursion — $O(h)$
 
@@ -273,7 +314,7 @@ fn max_depth(node: Option<&TreeNode>) -> usize {
 }
 ```
 
-By the same rule, only one root-to-leaf path is live at a time, so space is $O(h)$ where $h$ is the tree height: $O(\log n)$ for a balanced tree, $O(n)$ for a skewed tree.
+Space is $O(h)$ where $h$ is tree height: $O(\log n)$ balanced, $O(n)$ skewed.
 
 <div class="chart-section">
   <h3>Call Stack Depth by Recursion Pattern</h3>
@@ -330,49 +371,82 @@ fn factorial_tail(n: u64, acc: u64) -> u64 {
 }
 ```
 
-Compilers with **tail-call optimisation (TCO)** reuse the current stack frame, reducing space from $O(n)$ to $O(1)$. However, **do not assume TCO** in Python, Julia, TypeScript on V8 (Chrome/Node), or unoptimised Rust — count $O(n)$ stack space unless your runtime guarantees TCO (e.g. Scheme, Haskell, Scala `@tailrec`).
+**Do not assume TCO:** Python, Julia, TS on V8 (Chrome/Node), and unoptimised Rust do **not** guarantee tail-call optimisation — count $O(n)$ stack space unless your runtime guarantees TCO (e.g. Scheme, Haskell, Scala `@tailrec`).
 
-## Space Costs of Common Algorithms and Structures
+</PatternSprint>
 
-### Sorting
+<SprintCheckpoint
+  title="Checkpoint — Pause & Check Stack Depth Intuition"
+  body="Lock in auxiliary vs. call-stack depth before checking algorithm tables and time-space trade-offs."
+  problems={[
+    { label: "Space Complexity Questions", href: "../space-complexity-questions/" },
+    { label: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
+  ]}
+/>
+
+<PatternSprint
+  id="space-costs-algorithms"
+  tab="core"
+  num="3 / 4"
+  title="Space Costs of Algorithms & Structures"
+  complexity="Sort · BFS/DFS · DS"
+  minutes="4m"
+>
+
+### 3. Space Costs of Common Algorithms and Structures
+
+> **Rule:** Compare tree BFS ($O(w)$ width) vs. tree DFS ($O(h)$ height) by tree shape, and check whether sorts allocate buffers ($O(n)$) or only call-stack depth ($O(\log n)$).
+
+#### Sorting
 
 | Algorithm | Auxiliary space | Why |
-|-----------|----------------|-----|
+|---|---|---|
 | Bubble / Insertion / Selection / Heap sort | $O(1)$ | Swaps elements in place |
 | Quick sort | $O(\log n)$ avg, $O(n)$ worst | Recursion call stack |
 | Merge sort / Timsort | $O(n)$ | Temporary merge buffer |
 | Counting sort | $O(k)$ | Count array of size $k$ (value range) |
 | Radix sort | $O(n + k)$ | Output buffer + digit counts |
 
-### Graph and Tree Traversals
+#### Graph and Tree Traversals
 
 | Traversal | Tree space | Graph space | What fills memory |
-|-----------|-----------|-------------|-------------------|
+|---|---|---|---|
 | BFS (queue) | $O(w)$ (max width; $O(n)$ balanced) | $O(V)$ | Frontier queue + visited set |
 | DFS (recursive or stack) | $O(h)$ (height; $O(\log n)$ balanced, $O(n)$ skewed) | $O(V)$ | Active path + visited set |
 | Dijkstra | — | $O(V)$ | Priority queue + distance map |
 
-Notice the symmetry: on a balanced binary tree, DFS uses $O(\log n)$ space while BFS uses $O(n)$ (the bottom level holds $n/2$ nodes). On a single long chain, BFS uses $O(1)$ queue space while DFS uses $O(n)$.
+Notice the symmetry: on a balanced binary tree, DFS uses $O(\log n)$ while BFS uses $O(n)$ (bottom level holds $n/2$ nodes). On a single long chain, BFS uses $O(1)$ queue space while DFS uses $O(n)$.
 
-### Data Structures
+#### Data Structures
 
 | Structure | Space |
-|-----------|-------|
+|---|---|
 | Array / list / heap / binary tree ($n$ items) | $O(n)$ |
 | Hash table ($n$ entries) | $O(n)$ |
 | Graph: adjacency list | $O(V + E)$ |
 | Graph: adjacency matrix | $O(V^2)$ |
 | Trie ($n$ strings, average length $k$) | $O(n \cdot k)$ |
 
-## The Time-Space Trade-off
+</PatternSprint>
 
-Most classic speedups spend extra memory to avoid repeating work — or eliminate extra memory when you can track state with pointers instead.
+<PatternSprint
+  id="time-space-tradeoffs"
+  tab="core"
+  num="4 / 4"
+  title="The Time-Space Trade-off"
+  complexity="Spend O(n) vs Save O(1)"
+  minutes="4m"
+>
 
-### Spend $O(n)$ space to save time
+### 4. The Time-Space Trade-off
 
-1. **Memoisation / DP:** Cache solved subproblems to turn $O(2^n)$ recursive Fibonacci into $O(n)$ time and $O(n)$ space.
-2. **Hash maps / sets:** Spend $O(n)$ space once to drop repeated membership checks from $O(n)$ to $O(1)$.
-3. **Prefix sums:** Precompute cumulative sums in an $O(n)$ array so every range-sum query runs in $O(1)$ instead of $O(n)$:
+> **Rule:** Spend $O(n)$ space (memoisation, hash sets, prefix sums) to eliminate repeated work — or save space down to $O(1)$ when indices/two pointers replace copied buffers.
+
+#### Spend $O(n)$ space to save time
+
+- **Memoisation / DP:** Cache solved subproblems to turn $O(2^n)$ recursive Fibonacci into $O(n)$ time and $O(n)$ space.
+- **Hash maps / sets:** Spend $O(n)$ space once to drop repeated membership checks from $O(n)$ to $O(1)$.
+- **Prefix sums:** Precompute cumulative sums in an $O(n)$ array so every range-sum query runs in $O(1)$ instead of $O(n)$:
 
 ```python
 # O(n) space once, O(1) per range sum query
@@ -413,7 +487,7 @@ for (i, &x) in arr.iter().enumerate() {
 let range_sum = |l: usize, r: usize| prefix[r + 1] - prefix[l];
 ```
 
-### Save space with two pointers ($O(n) \to O(1)$)
+#### Save space with two pointers ($O(n) \to O(1)$)
 
 ```python
 # O(n) space — builds a reversed copy
@@ -473,11 +547,30 @@ fn is_palindrome(s: &str) -> bool {
 }
 ```
 
-## Language-Specific Memory Patterns
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Languages & Quick Check" badge="2 sprints">
+
+## Part 2: Language Memory Semantics & Quick Check
+
+<PatternSprint
+  id="lang-memory-patterns"
+  tab="extensions"
+  num="1 / 2"
+  title="Language-Specific Memory Patterns"
+  complexity="Python · Julia · TS · Rust"
+  minutes="4m"
+>
+
+### 5. Language-Specific Memory Patterns
+
+> **Rule:** Watch whether an operation yields lazily ($O(1)$), borrows a zero-copy view ($O(1)$), aliases a reference ($O(1)$), or allocates a copy ($O(n)$).
 
 Switch tabs to compare how the same operation allocates (or avoids allocating) across languages.
 
-### Lazy iterators vs. materialised collections
+#### Lazy iterators vs. materialised collections
 
 ```python
 # O(n) space — materialises every value upfront
@@ -511,7 +604,7 @@ let squares_vec: Vec<u64> = (0..n).map(|x| x * x).collect();
 let squares_iter = (0..n).map(|x| x * x);
 ```
 
-### Slicing copies vs. zero-copy views
+#### Slicing copies vs. zero-copy views
 
 ```python
 # O(n) space — slicing copies the elements
@@ -543,7 +636,7 @@ let half = &arr[..arr.len() / 2];
 let half_copy = arr[..arr.len() / 2].to_vec();
 ```
 
-### Reference semantics, moves, and copies
+#### Reference semantics, moves, and copies
 
 ```python
 a = [1, 2, 3]
@@ -567,65 +660,93 @@ let c = a.clone(); // O(n) extra space — independent copy
 let d = a;         // O(1) extra space — moves ownership of a into d
 ```
 
-*(In Python, note that `sys.getsizeof(lst)` only reports the size of the pointer array, not the objects it points to; use `tracemalloc` for real profiling.)*
+*(In Python, `sys.getsizeof(lst)` only reports the size of the pointer array, not the objects it points to; use `tracemalloc` for real profiling.)*
 
-## Common Mistakes
+</PatternSprint>
 
-1. **Forgetting the call stack** — recursive depth $d$ always uses $O(d)$ space even with zero heap allocations.
-2. **Ignoring slice copies** — passing `arr[1:]` to a recursive call copies $O(n)$ per frame, turning $O(n)$ into $O(n^2)$ time and space.
-3. **Confusing in-place with zero space** — in-place means $O(1)$ *auxiliary* space; the input still takes $O(n)$.
-4. **Forgetting memoisation cache lifetimes** — an unbounded `@lru_cache(maxsize=None)` in a long-running service grows forever unless cleared or bounded.
-5. **Leaving output space ambiguous** — explicitly say whether you are counting the returned structure.
+<PatternSprint
+  id="space-quick-check"
+  tab="extensions"
+  num="2 / 2"
+  title="Quick Check Drills (Q1–Q5)"
+  complexity="5 Self-Checks"
+  minutes="4m"
+>
 
-## Quick Check
+### 6. Quick Check
 
 Try each question before opening its answer. For more scenario drills, continue to [Space Complexity Questions](../space-complexity-questions/).
 
-**Q1.** What is the auxiliary space complexity of iterative vs. recursive binary search?
-
 <details>
-<summary>Show answer</summary>
+<summary>1. Auxiliary space of iterative vs. recursive binary search?</summary>
 
 Iterative: $O(1)$ (just `lo`, `hi`, `mid`). Recursive: $O(\log n)$ for the call stack.
 
 </details>
 
-**Q2.** Recursive DFS runs on a balanced binary tree of $n$ nodes. What is its space complexity, and how does it change if the tree is skewed?
-
 <details>
-<summary>Show answer</summary>
+<summary>2. Recursive DFS space on a balanced vs. skewed binary tree of $n$ nodes?</summary>
 
 $O(\log n)$ on a balanced tree (stack depth equals height). On a skewed tree (a chain), height is $n$, so space degrades to $O(n)$.
 
 </details>
 
-**Q3.** Compare the space complexity of naive recursive Fibonacci vs. memoised Fibonacci.
-
 <details>
-<summary>Show answer</summary>
+<summary>3. Space complexity of naive recursive Fibonacci vs. memoised Fibonacci?</summary>
 
 Both use $O(n)$ space: naive uses $O(n)$ call stack; memoised uses $O(n)$ cache + $O(n)$ call stack = $O(n)$. What changes dramatically is time ($O(\phi^n) \to O(n)$).
 
 </details>
 
-**Q4.** Why do iterative BFS and recursive DFS have the same $O(V)$ worst-case space on a graph?
-
 <details>
-<summary>Show answer</summary>
+<summary>4. Why do iterative BFS and recursive DFS share the same $O(V)$ worst-case graph space?</summary>
 
 They hit $O(V)$ on opposite graph shapes: BFS fills its queue with $V - 1$ neighbours on a star graph, while DFS fills its stack with all $V$ vertices on a single long path.
 
 </details>
 
-**Q5.** Why does dynamic-array `append` temporarily use $O(n)$ space during a resize?
-
 <details>
-<summary>Show answer</summary>
+<summary>5. Why does dynamic-array <code>{"append"}</code> temporarily use $O(n)$ space during a resize?</summary>
 
 When capacity is full, the runtime allocates a larger backing array and copies all $n$ elements before freeing the old one — briefly holding both buffers in memory at once.
 
 </details>
 
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Pitfalls" badge="Ref">
+
+## Common Mistakes
+
+1. **Forgetting the call stack:** Recursive depth $d$ always uses $O(d)$ space even with zero heap allocations.
+2. **Ignoring slice copies:** Passing `arr[1:]` to a recursive call copies $O(n)$ per frame, turning $O(n)$ into $O(n^2)$ time and space.
+3. **Confusing in-place with zero space:** In-place means $O(1)$ *auxiliary* space; the input still takes $O(n)$.
+4. **Forgetting memoisation cache lifetimes:** An unbounded `@lru_cache(maxsize=None)` in a long-running service grows forever unless cleared or bounded.
+5. **Leaving output space ambiguous:** Explicitly say whether you are counting the returned structure.
+
 ---
 
+## Quick Space Reference
+
+| Source | Space | Example |
+|---|---|---|
+| Fixed locals / pointers | $O(1)$ | Two pointers, loop counters |
+| Allocated container / DP table | $O(n)$ / $O(nm)$ | Hash map, prefix array, 2D grid |
+| Linear / tree call stack | $O(n)$ / $O(h)$ | Recursive DFS, `sum_to(n)` |
+| Halving call stack | $O(\log n)$ | Recursive binary search, balanced tree DFS |
+| Exponential tree with sequential branches | $O(n)$ stack | Naive `fib(n)` (depth $n$, not $2^n$) |
+
+---
+
+## Final Recall & Next Steps
+
+1. Am I allocating a **collection** that grows with $n$ or $n \cdot m$?
+2. What is the **deepest simultaneous call-stack path** (excluding tail-call optimisation unless guaranteed)?
+3. Did I clearly state whether **output storage** is excluded from auxiliary space?
+4. Do any **slices or copies** inside loops/recursion silently multiply memory to $O(n^2)$?
+
 **Next:** Test yourself with [Time Complexity Interview Questions](../time_complexity_interview_questions/) and [Space Complexity Questions](../space-complexity-questions/).
+
+</StudySection>

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -159,5 +159,42 @@ test("polished pattern notes expose launchpad, all three study tabs, and follow-
 		assert.match(raw, /<StudySection\s+tab="reference"/, `${file} missing reference StudySection`);
 		assert.match(raw, /Interview follow-ups/, `${file} missing interview follow-ups`);
 		assert.match(raw, /## Final Recall/, `${file} missing Final Recall`);
+	}
+});
+
+test("all study .mdx notes use Option 1 study-mode components with matching sprint counts", () => {
+	const notesRoot = new URL("../../notes/", import.meta.url);
+	const files: string[] = [];
+
+	function walk(dir: URL, prefix = "") {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const rel = prefix ? `${prefix}/${entry.name}` : entry.name;
+			if (entry.isDirectory()) {
+				if (rel === "templates" || rel === "roadmap/examples") continue;
+				walk(new URL(`${entry.name}/`, dir), rel);
+			} else if (entry.name.endsWith(".mdx")) {
+				files.push(rel);
+			}
+		}
+	}
+
+	walk(notesRoot);
+	assert.ok(files.length >= 39, `expected at least 39 .mdx study notes, found ${files.length}`);
+
+	for (const rel of files) {
+		const raw = readFileSync(new URL(rel, notesRoot), "utf8");
+		assert.match(raw, /<NoteLaunchpad/, `${rel}: missing NoteLaunchpad`);
+		assert.match(raw, /<StudySection\s+tab="core"/, `${rel}: missing core StudySection`);
+		assert.match(raw, /<StudySection\s+tab="reference"/, `${rel}: missing reference StudySection`);
+
+		const coreCountProp = raw.match(/\bcoreCount=\{(\d+)\}/);
+		const extCountProp = raw.match(/\bextCount=\{(\d+)\}/);
+		const actualCore = raw.match(/<PatternSprint\b[^>]*tab="core"/g)?.length ?? 0;
+		const actualExt = raw.match(/<PatternSprint\b[^>]*tab="extensions"/g)?.length ?? 0;
+
+		assert.ok(coreCountProp, `${rel}: missing coreCount prop`);
+		assert.equal(Number(coreCountProp[1]), actualCore, `${rel}: coreCount mismatch`);
+		assert.equal(extCountProp ? Number(extCountProp[1]) : 0, actualExt, `${rel}: extCount mismatch`);
+		assert.equal(raw.match(/<PatternSprint\b[^>]*tab="reference"/g), null, `${rel}: PatternSprint cannot use tab="reference"`);
 	}
 });
