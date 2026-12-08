@@ -1,0 +1,646 @@
+---
+title: Recursion vs Iteration
+slug: recursion-and-iteration
+description: When to reach for recursion and when to reach for a loop — the mental model, a decision guide, problems that suit one or both, and how to convert recursion into an explicit stack.
+category: Complexity
+order: 6
+status: stable
+tags:
+  - recursion
+  - iteration
+  - call-stack
+  - fundamentals
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Recursion vs Iteration
+
+> **Rule of thumb:** Use **recursion** when the problem is shaped like a **tree** (or needs work on the way back up). Use **iteration** when it is shaped like a **line**, or when depth could overflow the call stack.
+
+<NoteLaunchpad
+  coreCount={3}
+  extCount={2}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Mental Model"
+  corePrompt="First time?"
+  extLabel="Explicit Stack Conversions"
+  extPrompt="Convert to iterative?"
+  extSub="Pre/In/Postorder + DFS →"
+  refLabel="Mistakes & Checklist"
+  refPrompt="Interview refresh?"
+  refSub="60-sec scan →"
+  prerequisites={[
+    { label: "Call-stack depth vs. total calls", linkText: "Space Complexity", href: "../space-complexity/#the-call-stack-in-depth" },
+    { label: "Stack push/pop LIFO invariant", linkText: "Stack Pattern", href: "../stack/" },
+  ]}
+  readyIf="you know why stack space equals maximum depth (not total calls) and what a loop invariant is."
+/>
+
+<StudySection tab="core" label="Core Mental Model" badge="3 sprints">
+
+## Part 1: Mental Model & Direct Conversions
+
+Any recursive algorithm can be rewritten as a loop with an explicit stack, and any loop as recursion. The practical question is which one is **natural, safe, and efficient** for the problem in front of you. To practise after reading, see [Recursion and Iteration Drills](../recursion-and-iteration-drills/).
+
+<PatternSprint
+  id="rec-mental-model"
+  tab="core"
+  num="1 / 3"
+  title="3-Part Recursive Model & Call Stack"
+  complexity="Base · Step · Progress"
+  minutes="4m"
+>
+
+### 1. The Mental Model
+
+> **Rule:** Write down the **base case**, **recursive case**, and **progress** before coding — and remember that code *after* the recursive call runs on the way back up for free.
+
+Every correct recursive function has three parts:
+- **Base case:** Smallest input, answered directly without recursing.
+- **Recursive case:** Solve using the answer to a smaller copy of itself.
+- **Progress:** Each call's input moves strictly closer to the base case.
+
+```python
+def sum_to(n):
+    if n == 0:              # 1. base case
+        return 0
+    return n + sum_to(n - 1)  # 2. recursive case, 3. n shrinks by 1
+```
+```julia
+function sum_to(n)
+    if n == 0                 # 1. base case
+        return 0
+    end
+    return n + sum_to(n - 1)  # 2. recursive case, 3. n shrinks by 1
+end
+```
+```ts
+function sumTo(n: number): number {
+  if (n === 0) {            // 1. base case
+    return 0;
+  }
+  return n + sumTo(n - 1);  // 2. recursive case, 3. n shrinks by 1
+}
+```
+```rust
+fn sum_to(n: u64) -> u64 {
+    if n == 0 {               // 1. base case
+        return 0;
+    }
+    n + sum_to(n - 1)         // 2. recursive case, 3. n shrinks by 1
+}
+```
+
+#### What the call stack is doing
+
+Each call pushes a **frame** (arguments, locals, return address) until a base case returns, then unwinds in reverse order. Code *before* the call runs on the way down; code *after* it runs on the way back up:
+
+```python
+def countdown(n):
+    if n == 0:
+        return
+    print("down", n)   # runs on the way down: 3, 2, 1
+    countdown(n - 1)
+    print("up", n)     # runs on the way up:   1, 2, 3
+```
+```julia
+function countdown(n)
+    if n == 0
+        return
+    end
+    println("down ", n)   # runs on the way down: 3, 2, 1
+    countdown(n - 1)
+    println("up ", n)     # runs on the way up:   1, 2, 3
+end
+```
+```ts
+function countdown(n: number): void {
+  if (n === 0) {
+    return;
+  }
+  console.log("down", n);   // runs on the way down: 3, 2, 1
+  countdown(n - 1);
+  console.log("up", n);     // runs on the way up:   1, 2, 3
+}
+```
+```rust
+fn countdown(n: u32) {
+    if n == 0 {
+        return;
+    }
+    println!("down {n}");   // runs on the way down: 3, 2, 1
+    countdown(n - 1);
+    println!("up {n}");     // runs on the way up:   1, 2, 3
+}
+```
+
+Stack space is **$O(\text{maximum depth})$**, not $O(\text{total calls})$ — see [Space Complexity](../space-complexity/#the-call-stack-in-depth).
+
+#### A loop has the same three parts
+
+| Recursion | Iteration |
+|---|---|
+| Base case | Loop exit condition |
+| Recursive case | Loop body |
+| Progress toward the base case | Progress toward the exit condition |
+| State held in parameters and frames | State held in variables you update |
+
+For loops, match this with a **loop invariant**: finish *"At the top of each iteration, it is always true that ___."*
+
+</PatternSprint>
+
+<PatternSprint
+  id="rec-vs-iter-choice"
+  tab="core"
+  num="2 / 3"
+  title="Choosing Between Recursion & Iteration"
+  complexity="Tree vs. Line"
+  minutes="4m"
+>
+
+### 2. Choosing Between Them
+
+> **Rule:** Maximum depth is usually the deciding factor — balanced trees go $\approx 20$ levels deep for $10^6$ nodes (safe recursively), while a $10^6$-node linked list crashes Python's $\approx 1{,}000$-frame limit.
+
+| Factor | Favours recursion | Favours iteration |
+|---|---|---|
+| **Problem shape** | Trees, nested data, divide and conquer | Arrays, strings, streams |
+| **Maximum depth** | Small/bounded ($O(\log n)$ balanced trees, halving) | Could be $O(n)$ or unbounded (long lists, skewed trees, large grids) |
+| **Work after the call** | Must combine child results (postorder, merge step) | Nothing to combine after stepping |
+| **Language** | Guaranteed tail calls (Scheme, Haskell, Scala `@tailrec`) | Python ($\approx 1000$ limit), Julia, Java, JS/TS, C++, Rust (no guaranteed TCO) |
+| **Readability** | Mirrors recursive definition | Small explicit loop state |
+| **Performance** | Usually fine | Hot inner loops avoid call overhead |
+| **Extra memory** | $O(\text{depth})$ call stack, always | Often $O(1)$ |
+
+#### Where each shines (and where both work)
+
+- **Recursion fits naturally:** Backtracking (subsets, permutations, [Generate Parentheses](../../algorithms/22-generate-parentheses) / [Stack](../stack/)), divide-and-conquer ([Sort an Array](../../algorithms/912-sort-an-array)), postorder tree problems (height, diameter, LCA), recursive descent parsers, and top-down DP (`@functools.cache`).
+- **Iteration fits naturally:** Deep/unbounded depth (long linked lists, skewed trees, huge grids), BFS level-order (needs a queue, not a stack), linear scans ([Two Pointers](../two_pointers/), [Sliding Window](../sliding_window/), [Prefix Sum](../prefix_sum_pattern/), [Kadane](../kadane_algorithm/)), and $O(1)$-space bottom-up DP.
+
+<details>
+<summary>Side-by-side table: problems where both work well (10 examples)</summary>
+
+| Problem | Recursive | Iterative | Usually preferred |
+|---|---|---|---|
+| Factorial, sum of list | Mirrors definition | Simple loop | Iterative (no stack) |
+| Fibonacci | Memoized recursion | Two rolling variables | Iterative ($O(1)$ space) |
+| Binary search | Recurse on one half | `while lo <= hi` | Iterative |
+| GCD (Euclid) | `gcd(b, a % b)` | `while b: a, b = b, a % b` | Either |
+| Reverse linked list | Short, $O(n)$ stack | Three pointers, $O(1)$ | Iterative |
+| Merge two sorted lists | Short, $O(n+m)$ stack | Dummy head + tail ([Merge Two Lists](../../algorithms/21-merge-two-sorted-lists)) | Iterative for long lists |
+| Reverse string in place | Recurse on two indices | Two pointers ([Reverse String](../../algorithms/344-reverse-string)) | Iterative |
+| Inorder / preorder | Three lines | Explicit stack | Recursive unless depth is risky |
+| DFS on graph or grid | Clean | Explicit stack | Iterative for large grids |
+| Fast exponentiation | Square `pow(x, n // 2)` | Bit-by-bit loop | Either |
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="tail-recursion-loop"
+  tab="core"
+  num="3 / 3"
+  title="Tail Recursion → Direct Loop"
+  complexity="Accumulator → while"
+  minutes="3m"
+>
+
+## Converting recursion to iteration
+
+> **Rule:** When nothing waits after the recursive call (**tail recursion**), parameters turn directly into loop variables and the recursive call becomes reassignment — use an **accumulator** to expose tail calls.
+
+### Tail recursion becomes a loop directly
+
+```python
+def gcd(a, b):          # tail-recursive
+    if b == 0:
+        return a
+    return gcd(b, a % b)
+
+def gcd_iter(a, b):     # same thing as a loop
+    while b != 0:
+        a, b = b, a % b
+    return a
+```
+```julia
+# Named gcd_rec so it doesn't clash with Base.gcd.
+function gcd_rec(a, b)  # tail-recursive
+    if b == 0
+        return a
+    end
+    return gcd_rec(b, a % b)
+end
+
+function gcd_iter(a, b) # same thing as a loop
+    while b != 0
+        a, b = b, a % b
+    end
+    return a
+end
+```
+```ts
+function gcd(a: number, b: number): number {      // tail-recursive
+  if (b === 0) {
+    return a;
+  }
+  return gcd(b, a % b);
+}
+
+function gcdIter(a: number, b: number): number {  // same thing as a loop
+  while (b !== 0) {
+    [a, b] = [b, a % b];
+  }
+  return a;
+}
+```
+```rust
+fn gcd(a: u64, b: u64) -> u64 {               // tail-recursive
+    if b == 0 {
+        return a;
+    }
+    gcd(b, a % b)
+}
+
+fn gcd_iter(mut a: u64, mut b: u64) -> u64 {  // same thing as a loop
+    while b != 0 {
+        (a, b) = (b, a % b);
+    }
+    a
+}
+```
+
+A non-tail function can often carry its partial result in an **accumulator**:
+
+```python
+def factorial(n, acc=1):
+    if n == 0:
+        return acc
+    return factorial(n - 1, acc * n)   # nothing left to do after this call
+```
+```julia
+# Named factorial_acc so it doesn't clash with Base.factorial.
+function factorial_acc(n, acc=1)
+    if n == 0
+        return acc
+    end
+    return factorial_acc(n - 1, acc * n)   # nothing left to do after this call
+end
+```
+```ts
+function factorial(n: number, acc = 1): number {
+  if (n === 0) {
+    return acc;
+  }
+  return factorial(n - 1, acc * n);   // nothing left to do after this call
+}
+```
+```rust
+// Rust has no default arguments: call it as factorial(n, 1).
+fn factorial(n: u64, acc: u64) -> u64 {
+    if n == 0 {
+        return acc;
+    }
+    factorial(n - 1, acc * n)   // nothing left to do after this call
+}
+```
+
+**Runtime caveat:** None of Python, Julia, TypeScript on V8 (Chrome/Node; only Safari implements ES6 TCO), or debug-mode Rust *guarantees* tail-call elimination. The win is that rewriting with an accumulator makes the $O(1)$-space `while` loop obvious.
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Core Recursion/Iteration Complete"
+  body="Ready for explicit stack conversions in Extensions, or jump directly into leveled drills."
+  problems={[
+    { label: "Explicit Stack Conversions", href: "#3-simulating-the-stack-preorder--inorder" },
+    { label: "Recursion and Iteration Drills", href: "../recursion-and-iteration-drills/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Explicit Stack Conversions" badge="2 sprints">
+
+## Part 2: Simulating the Call Stack
+
+When work happens *after* a recursive call, replace the implicit call stack with an explicit stack holding what each suspended frame would remember.
+
+<PatternSprint
+  id="explicit-stack-pre-in"
+  tab="extensions"
+  num="1 / 2"
+  title="Simulating the Stack: Preorder & Inorder"
+  complexity="Tree Traversals"
+  minutes="5m"
+>
+
+### 3. Simulating the Stack: Preorder & Inorder
+
+> **Rule:** For **preorder**, push `right` before `left` so `left` pops first; for **inorder**, walk left pushing nodes until `None`, then pop, visit, and step `node = node.right`.
+
+#### Preorder (work happens *before* visiting children)
+
+```python
+def preorder(root):
+    out, stack = [], [root] if root else []
+    while stack:
+        node = stack.pop()
+        out.append(node.val)
+        if node.right:
+            stack.append(node.right)   # push right first so left is popped first
+        if node.left:
+            stack.append(node.left)
+    return out
+```
+```julia
+mutable struct TreeNode
+    val::Int
+    left::Union{TreeNode, Nothing}
+    right::Union{TreeNode, Nothing}
+end
+
+function preorder(root)
+    out = Int[]
+    stack = root === nothing ? TreeNode[] : [root]
+    while !isempty(stack)
+        node = pop!(stack)
+        push!(out, node.val)
+        if node.right !== nothing
+            push!(stack, node.right)   # push right first so left is popped first
+        end
+        if node.left !== nothing
+            push!(stack, node.left)
+        end
+    end
+    return out
+end
+```
+```ts
+interface TreeNode {
+  val: number;
+  left: TreeNode | null;
+  right: TreeNode | null;
+}
+
+function preorder(root: TreeNode | null): number[] {
+  const out: number[] = [];
+  const stack: TreeNode[] = root ? [root] : [];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    out.push(node.val);
+    if (node.right) {
+      stack.push(node.right);   // push right first so left is popped first
+    }
+    if (node.left) {
+      stack.push(node.left);
+    }
+  }
+  return out;
+}
+```
+```rust
+struct TreeNode {
+    val: i32,
+    left: Option<Box<TreeNode>>,
+    right: Option<Box<TreeNode>>,
+}
+
+// Takes a borrowed root: call it as preorder(tree.as_deref()).
+fn preorder(root: Option<&TreeNode>) -> Vec<i32> {
+    let mut out = Vec::new();
+    let mut stack: Vec<&TreeNode> = root.into_iter().collect();
+    while let Some(node) = stack.pop() {
+        out.push(node.val);
+        if let Some(right) = node.right.as_deref() {
+            stack.push(right);   // push right first so left is popped first
+        }
+        if let Some(left) = node.left.as_deref() {
+            stack.push(left);
+        }
+    }
+    out
+}
+```
+
+#### Inorder (come back after the left subtree)
+
+```python
+def inorder(root):
+    out, stack, node = [], [], root
+    while stack or node:
+        while node:                 # walk as far left as possible
+            stack.append(node)
+            node = node.left
+        node = stack.pop()          # the leftmost node not yet visited
+        out.append(node.val)
+        node = node.right
+    return out
+```
+```julia
+function inorder(root)
+    out, stack, node = Int[], TreeNode[], root
+    while !isempty(stack) || node !== nothing
+        while node !== nothing      # walk as far left as possible
+            push!(stack, node)
+            node = node.left
+        end
+        node = pop!(stack)          # the leftmost node not yet visited
+        push!(out, node.val)
+        node = node.right
+    end
+    return out
+end
+```
+```ts
+function inorder(root: TreeNode | null): number[] {
+  const out: number[] = [];
+  const stack: TreeNode[] = [];
+  let node = root;
+  while (stack.length > 0 || node) {
+    while (node) {                // walk as far left as possible
+      stack.push(node);
+      node = node.left;
+    }
+    node = stack.pop()!;          // the leftmost node not yet visited
+    out.push(node.val);
+    node = node.right;
+  }
+  return out;
+}
+```
+```rust
+fn inorder(root: Option<&TreeNode>) -> Vec<i32> {
+    let mut out = Vec::new();
+    let mut stack: Vec<&TreeNode> = Vec::new();
+    let mut node = root;
+    while !stack.is_empty() || node.is_some() {
+        while let Some(current) = node {        // walk as far left as possible
+            stack.push(current);
+            node = current.left.as_deref();
+        }
+        let current = stack.pop().unwrap();     // the leftmost node not yet visited
+        out.push(current.val);
+        node = current.right.as_deref();
+    }
+    out
+}
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. In iterative preorder, why must <code>node.right</code> be pushed before <code>node.left</code>?</summary>
+
+A stack is LIFO. Pushing `right` first puts `left` on top so the left subtree is popped and visited before the right subtree, matching recursive preorder.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="explicit-stack-post-dfs"
+  tab="extensions"
+  num="2 / 2"
+  title="Postorder Visited-Flag & Graph DFS"
+  complexity="General Conversion"
+  minutes="5m"
+>
+
+### 4. Postorder Visited-Flag & Iterative DFS Nuances
+
+> **Rule:** For **postorder** (or any general recursion), push `(node, children_done)` onto the stack: when `False`, re-push `(node, True)` underneath its children; when `True`, run the post-recursion work.
+
+```python
+def postorder(root):
+    out, stack = [], [(root, False)]
+    while stack:
+        node, children_done = stack.pop()
+        if node is None:
+            continue
+        if children_done:
+            out.append(node.val)             # the "after the calls" work
+        else:
+            stack.append((node, True))       # come back after the children
+            stack.append((node.right, False))
+            stack.append((node.left, False))
+    return out
+```
+```julia
+function postorder(root)
+    out = Int[]
+    stack = Tuple{Union{TreeNode, Nothing}, Bool}[(root, false)]
+    while !isempty(stack)
+        node, children_done = pop!(stack)
+        if node === nothing
+            continue
+        end
+        if children_done
+            push!(out, node.val)               # the "after the calls" work
+        else
+            push!(stack, (node, true))         # come back after the children
+            push!(stack, (node.right, false))
+            push!(stack, (node.left, false))
+        end
+    end
+    return out
+end
+```
+```ts
+function postorder(root: TreeNode | null): number[] {
+  const out: number[] = [];
+  const stack: Array<[TreeNode | null, boolean]> = [[root, false]];
+  while (stack.length > 0) {
+    const [node, childrenDone] = stack.pop()!;
+    if (node === null) {
+      continue;
+    }
+    if (childrenDone) {
+      out.push(node.val);               // the "after the calls" work
+    } else {
+      stack.push([node, true]);         // come back after the children
+      stack.push([node.right, false]);
+      stack.push([node.left, false]);
+    }
+  }
+  return out;
+}
+```
+```rust
+fn postorder(root: Option<&TreeNode>) -> Vec<i32> {
+    let mut out = Vec::new();
+    let mut stack = vec![(root, false)];
+    while let Some((node, children_done)) = stack.pop() {
+        let Some(node) = node else { continue };
+        if children_done {
+            out.push(node.val);                         // the "after the calls" work
+        } else {
+            stack.push((Some(node), true));             // come back after the children
+            stack.push((node.right.as_deref(), false));
+            stack.push((node.left.as_deref(), false));
+        }
+    }
+    out
+}
+```
+
+The visited-flag pattern works for **any** recursive function — it directly simulates "call children, then return to this frame."
+
+#### Iterative DFS is not always identical to recursive DFS
+
+- **Visit order:** Push neighbours in reverse order if you need exact recursive DFS visitation order.
+- **When to mark visited:** Marking on *push* prevents duplicate stack entries, while marking on *pop* (plus reverse push) reproduces exact recursive DFS order at the cost of extra stack entries. For reachability (connected components, flood fill), neither difference matters.
+
+#### Check Yourself
+
+<details>
+<summary>1. In postorder, why is <code>(node, True)</code> pushed <em>before</em> right and left children?</summary>
+
+Stacks reverse order: pushing `(node, True)` first leaves it deepest among the three, so `left` runs first, then `right`, and `(node, True)` pops last after both subtrees finish.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Mistakes & Checklist" badge="Ref">
+
+## Common Mistakes
+
+| Mistake | Symptom | Fix |
+|---|---|---|
+| Missing or unreachable base case (stepping `n - 2` from odd `n` toward `0`) | `RecursionError` / stack overflow | Check every input hits base case (`n <= 0` or two base cases) |
+| Slicing on every call (`f(lst[1:])` / `f(v[2:end])` / `f(arr.slice(1))`) | $O(n^2)$ time and memory from copies | Pass index bounds, or zero-copy views (`&v[1..]` / `@view v[2:end]`) |
+| Ignoring call stack in space analysis | Claiming $O(1)$ space on recursive DFS | State $O(h)$ or $O(\text{depth})$ explicitly |
+| Branching recursion with overlapping subproblems | Exponential time (naive `fib`) | Memoize, or go bottom-up |
+| Mutable default argument in Python (`def f(x, seen=set())`) | State leaks between calls | Default to `None` and allocate inside |
+| Forgetting to undo backtracking choice | Duplicated/corrupted paths | Pair every `append` with `pop` after recursion |
+| Raising `sys.setrecursionlimit` sky-high in Python | Interpreter segfaults on C stack exhaustion | Convert to an iterative loop / explicit stack |
+
+---
+
+## Interview Checklist
+
+1. **Start recursive** for trees and backtracking — quickest to write and reason about.
+2. **State maximum depth** in terms of $n$ or $h$; if it can reach $\sim 10^4$ in Python, flag stack overflow and offer an iterative conversion.
+3. **For DP:** Write top-down (recursion + memo) first to validate the recurrence, then convert to bottom-up if space matters.
+4. **Always count the call stack** in space complexity.
+5. **Know both conversions:** Tail recursion $\to$ loop variables; general recursion $\to$ explicit stack with visited flag.
+
+---
+
+## Final Recall & Practice
+
+1. What are the **3 parts** every recursive function needs?
+2. What is the **only thing** recursion gives you for free compared to a plain loop? (Work on the way back up!)
+3. When does recursion beat iteration, and when does depth force you to switch to a loop or BFS?
+4. How do you convert **any** postorder / tree recursion into an iterative loop? (`(node, children_done)` flag!)
+
+**Practice next:** [Recursion and Iteration Drills](../recursion-and-iteration-drills/)
+
+</StudySection>

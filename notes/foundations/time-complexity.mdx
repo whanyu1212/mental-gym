@@ -11,17 +11,56 @@ tags:
   - algorithms
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import SortingChart from '../../web/src/components/SortingChart.astro';
 
 # Time Complexity
 
-If [Asymptotic Analysis](../asymptotic-analysis/) gave you the language of growth rates, this note is about **applying it fast when reading or writing code**: recognizing complexity patterns at a glance, using problem constraints to pick an approach, and knowing the costs of the building blocks you reach for.
+> **Core rule:** Read complexity straight from control flow (`log` halving, linear pass, `n log n` sort/merge, nested loops), pick your target class from the **$n$ constraint**, and watch for hidden $O(n)$ calls inside loops.
 
-## Reading Complexity from Code
+<NoteLaunchpad
+  coreCount={4}
+  extCount={3}
+  sprintTime="~4–5 min each"
+  coreLabel="Core Models & Costs"
+  corePrompt="First time?"
+  extLabel="Gotchas & Quick Check"
+  extPrompt="Spot hidden costs?"
+  extSub="Strings, slices + 5 Qs →"
+  refLabel="Cheat Sheet & Constraints"
+  refPrompt="Interview refresh?"
+  refSub="60-sec scan →"
+  prerequisites={[
+    { label: "Growth curves, Big O/Omega/Theta & Master Theorem", linkText: "Asymptotic Analysis", href: "../asymptotic-analysis/" },
+    { label: "Auxiliary vs. total memory & call stacks", linkText: "Space Complexity", href: "../space-complexity/" },
+    { label: "Language-specific stdlib Big-O costs", linkText: "Python Big-O Cheatsheet", href: "../python-big-o-cheatsheet/" },
+  ]}
+  readyIf="you know why O(n) drops constant multipliers and why O(n log n) dominates O(n)."
+/>
 
-Given unfamiliar code, you can usually read off the time complexity directly from its control flow.
+<StudySection tab="core" label="Core Models & Costs" badge="4 sprints">
 
-### $O(1)$ — Direct access or closed-form formula
+## Part 1: Reading Code & Picking Algorithms
+
+If [Asymptotic Analysis](../asymptotic-analysis/) gave you the language of growth rates, these four sprints turn it into **fast pattern recognition** when reading code or choosing a strategy from constraints.
+
+<PatternSprint
+  id="reading-complexity"
+  tab="core"
+  num="1 / 4"
+  title="Reading Complexity from Code"
+  complexity="O(1) → O(2ⁿ)"
+  minutes="5m"
+>
+
+### 1. Reading Complexity from Code
+
+> **Rule:** Map control-flow shapes straight to bounds: direct lookup is $O(1)$, halving is $O(\log n)$, one pass is $O(n)$, sorting/divide-merge is $O(n \log n)$, nested loops are $O(n^2)$, and 2-branch recursion is $O(2^n)$.
+
+#### $O(1)$ — Direct access or closed-form formula
 
 No loops, no recursion, no input-dependent work:
 
@@ -46,7 +85,7 @@ map[&key];           // or map.get(&key) if the key may be missing
 n * (n + 1) / 2;     // closed-form formula
 ```
 
-### $O(\log n)$ — Halving or doubling
+#### $O(\log n)$ — Halving or doubling
 
 The remaining work is cut (or grown) by a constant factor on every step:
 
@@ -108,9 +147,9 @@ while lo < hi {
 
 Whenever you see a value halved, doubled, or split at a midpoint, think $O(\log n)$.
 
-### $O(n)$ — Single pass
+#### $O(n)$ — Single pass
 
-One loop (or two pointers moving monotonically), constant work per step:
+One loop (or two pointers moving monotonically), constant work per step — including building a hash map, linear scans, prefix sums, and sliding windows:
 
 ```python
 total = 0
@@ -136,9 +175,7 @@ for &x in &arr {
 }
 ```
 
-Also includes building a hash map from an array, linear scans, prefix sums, and sliding windows.
-
-### $O(n \log n)$ — Sort, or divide-and-conquer with linear merge
+#### $O(n \log n)$ — Sort, or divide-and-conquer with linear merge
 
 Either an explicit sort, or splitting into halves ($\log n$ levels) while doing $O(n)$ total work at each level:
 
@@ -194,7 +231,7 @@ fn merge_sort(arr: &[i32]) -> Vec<i32> {
 }
 ```
 
-### $O(n^2)$ — Nested loops (and hidden linear calls inside loops)
+#### $O(n^2)$ — Nested loops (and hidden linear calls inside loops)
 
 ```python
 for i in range(n):
@@ -249,7 +286,7 @@ for x in &arr {
 }
 ```
 
-### $O(2^n)$ — Branching recursion or subsets
+#### $O(2^n)$ — Branching recursion or subsets
 
 Each step branches into two (or more) subproblems of size $n - 1$, doubling the work at each level:
 
@@ -282,12 +319,32 @@ fn f(n: u32) {
 }
 ```
 
-## Reading Constraints to Pick an Approach
+#### Check Yourself
 
-In interviews and coding assessments, the input constraint $n$ tells you what complexity class you need before you even design the algorithm. Assuming roughly $10^7$ simple operations per second:
+<details>
+<summary>1. Why does TypeScript's <code>arr.sort()</code> without a comparator cause subtle bugs on numbers?</summary>
+
+Without `(a, b) => a - b`, `Array.prototype.sort` converts elements to strings and sorts lexicographically (`[10, 2]` stays `[10, 2]`).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="constraints-to-approach"
+  tab="core"
+  num="2 / 4"
+  title="Reading Constraints to Pick an Approach"
+  complexity="10⁷ ops/sec budget"
+  minutes="4m"
+>
+
+### 2. Reading Constraints to Pick an Approach
+
+> **Rule:** Use the input size $n$ (against a $\approx 10^7$ ops/sec budget) to rule in or rule out algorithm families **before** you start coding.
 
 | $n$ constraint | Target complexity | Typical techniques |
-|----------------|-------------------|--------------------|
+|---|---|---|
 | $n \leq 12$ | $O(n!)$ or $O(2^n \cdot n)$ | Backtracking, permutation search |
 | $n \leq 25$ | $O(2^n)$ | Subsets, bitmask DP, recursion with pruning |
 | $n \leq 500$ | $O(n^3)$ | 3D DP, Floyd-Warshall, triple loop |
@@ -296,12 +353,10 @@ In interviews and coding assessments, the input constraint $n$ tells you what co
 | $n \leq 10^6$ | $O(n)$ | Hash maps, two pointers, sliding window, prefix sums, monotonic stack |
 | $n \leq 10^9$ | $O(\log n)$ or $O(\sqrt{n})$ | Binary search on answer, math, fast exponentiation |
 
-### Common Optimization Moves
-
-When your first brute-force idea is too slow for the constraints, reach for the matching move:
+#### Common Optimization Moves
 
 | Slow baseline | Target | Tool |
-|---------------|--------|------|
+|---|---|---|
 | $O(n^2)$ lookup in a loop | $O(n)$ | Hash set / hash map |
 | $O(n^2)$ checking all pairs | $O(n \log n)$ | Sort + two pointers |
 | $O(2^n)$ overlapping recursion | $O(n)$ or $O(n^2)$ | Memoisation / dynamic programming |
@@ -309,12 +364,41 @@ When your first brute-force idea is too slow for the constraints, reach for the 
 | $O(n)$ per range-sum query | $O(1)$ per query | Prefix sums |
 | $O(n)$ repeated min/max scan | $O(\log n)$ per update | Binary heap (priority queue) |
 
-## Data Structure Operations
+#### Check Yourself
 
-Every time you use a data structure inside a loop, its operation cost multiplies by the loop count.
+<details>
+<summary>1. Constraints say <code>n &lt;= 10^5</code>. Why does an $O(n^2)$ nested loop time out?</summary>
+
+$(10^5)^2 = 10^{10}$ operations — roughly 1,000$\times$ larger than a typical $\approx 10^7$ ops/sec budget, whereas $O(n \log n) \approx 1.7 \times 10^6$ finishes comfortably.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Pause & Lock in Control Flow + Constraints"
+  body="Now review Data Structure and Sorting/Graph costs, or test yourself on Time Complexity Interview Questions."
+  problems={[
+    { label: "Data Structure Costs", href: "#3-data-structure-operations" },
+    { label: "Time Complexity Interview Questions", href: "../time_complexity_interview_questions/" },
+  ]}
+/>
+
+<PatternSprint
+  id="data-structure-operations"
+  tab="core"
+  num="3 / 4"
+  title="Data Structure Operations"
+  complexity="Arrays · Maps · Trees · Heaps"
+  minutes="4m"
+>
+
+### 3. Data Structure Operations
+
+> **Rule:** Every operation you put inside an $O(n)$ loop multiplies its cost by $n$ — know whether each method is $O(1)$, $O(\log n)$, or secretly $O(n)$.
 
 | Structure | Access | Search | Insert | Delete | Space |
-|-----------|--------|--------|--------|--------|-------|
+|---|---|---|---|---|---|
 | Array (static) | $O(1)$ | $O(n)$ | $O(n)$ | $O(n)$ | $O(n)$ |
 | Dynamic array | $O(1)$ | $O(n)$ | $O(1)$† | $O(n)$ | $O(n)$ |
 | Singly linked list | $O(n)$ | $O(n)$ | $O(1)$‡ | $O(1)$‡ | $O(n)$ |
@@ -327,17 +411,41 @@ Every time you use a data structure inside a loop, its operation cost multiplies
 
 † Amortized at the end. ‡ Given a pointer to the node. \* Average case — worst case is $O(n)$ under hash collisions or an unbalanced BST. $k$ = key length.
 
-> **Why arrays and linked lists have opposite trade-offs:** An array stores elements contiguously in memory, so jumping to index `i` is simple pointer arithmetic ($O(1)$), but inserting in the middle requires shifting every later element ($O(n)$). A linked list scatters nodes in memory, so rewiring a pointer to insert is $O(1)$, but reaching index `i` requires walking the chain from the head ($O(n)$).
+> **Why arrays and linked lists have opposite trade-offs:** An array stores elements contiguously in memory, so jumping to index `i` is simple pointer arithmetic ($O(1)$), while middle insertion shifts later elements ($O(n)$). A linked list scatters nodes in memory, so rewiring a pointer to insert is $O(1)$, while reaching index `i` walks from the head ($O(n)$).
 
-For exact standard-library operation tables (`list.pop(0)`, `deque`, `Vec`, `HashMap`, `Map`/`Set`), see the dedicated language references:
+For exact standard-library operation tables (`list.pop(0)`, `deque`, `Vec`, `HashMap`, `Map`/`Set`):
 - [Python Big-O Cheatsheet](../python-big-o-cheatsheet/)
 - [TypeScript Big-O Cheatsheet](../typescript-big-o-cheatsheet/)
 - [Rust Big-O Cheatsheet](../rust-big-o-cheatsheet/)
 
-## Sorting Algorithms
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>Binary heap</code> search $O(n)$ even though insert and pop-min are $O(\log n)$?</summary>
+
+A binary heap only enforces parent $\le$ children (heap property), not full sorted order across siblings, so finding an arbitrary key requires scanning the array.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sorting-and-graphs"
+  tab="core"
+  num="4 / 4"
+  title="Sorting & Graph Algorithms"
+  complexity="Sort · BFS/DFS · Shortest Path"
+  minutes="5m"
+>
+
+### 4. Sorting & Graph Algorithms
+
+> **Rule:** Pick sorting by stability, space, and worst-case guarantees; pick graph algorithms by edge weights ($O(V + E)$ unweighted vs. $O((V + E)\log V)$ non-negative) and graph density (list vs. matrix).
+
+#### Sorting Algorithms
 
 | Algorithm | Best | Average | Worst | Space | Stable |
-|-----------|------|---------|-------|-------|--------|
+|---|---|---|---|---|---|
 | Bubble sort | $O(n)$ | $O(n^2)$ | $O(n^2)$ | $O(1)$ | Yes |
 | Selection sort | $O(n^2)$ | $O(n^2)$ | $O(n^2)$ | $O(1)$ | No |
 | Insertion sort | $O(n)$ | $O(n^2)$ | $O(n^2)$ | $O(1)$ | Yes |
@@ -356,16 +464,15 @@ $k$ = range of values, $d$ = number of digits.
   <SortingChart />
 </div>
 
-**Key trade-offs:**
-- **Merge sort** guarantees $O(n \log n)$ worst-case *and* stability, at the cost of $O(n)$ auxiliary space.
-- **Quick sort** is fast in practice (cache-friendly, low overhead), but degrades to $O(n^2)$ on sorted input if you pick a naive pivot; randomising the pivot avoids this.
-- **Insertion sort** runs in $O(n)$ on nearly-sorted data and has tiny constant factors — which is why hybrid sorts like Timsort use it on short runs ($< 64$ elements).
-- **Counting / Radix sort** beat the $\Omega(n \log n)$ comparison lower bound by using integer digit structure instead of pairwise comparisons, assuming bounded key ranges.
+- **Merge sort:** Guarantees $O(n \log n)$ worst case and stability at the cost of $O(n)$ auxiliary buffer.
+- **Quick sort:** Fast in practice (cache-friendly, low overhead), but degrades to $O(n^2)$ on sorted input unless pivot is randomized.
+- **Insertion sort:** $O(n)$ on nearly-sorted data with tiny constants — why hybrid sorts like Timsort use it on short runs ($< 64$ elements).
+- **Counting / Radix sort:** Beat the $\Omega(n \log n)$ comparison lower bound by using integer digit structure on bounded key ranges.
 
-## Graph Algorithms
+#### Graph Algorithms
 
 | Algorithm | Time | Space | Use case |
-|-----------|------|-------|----------|
+|---|---|---|---|
 | BFS | $O(V + E)$ | $O(V)$ | Shortest path (unweighted), level-order |
 | DFS | $O(V + E)$ | $O(V)$ | Connectivity, cycle detection, topological sort |
 | Dijkstra (binary heap) | $O((V + E) \log V)$ | $O(V)$ | Shortest path, non-negative weights |
@@ -381,15 +488,34 @@ $V$ = vertices, $E$ = edges, $\alpha$ = inverse Ackermann function ($\alpha(n) \
 **Adjacency representation matters:**
 
 | Representation | Space | Check if edge $(u, v)$ exists | Iterate neighbours of $v$ |
-|----------------|-------|-------------------------------|---------------------------|
+|---|---|---|---|
 | Adjacency matrix | $O(V^2)$ | $O(1)$ | $O(V)$ |
 | Adjacency list | $O(V + E)$ | $O(\deg(v))$ | $O(\deg(v))$ |
 
-For sparse graphs ($E \ll V^2$), adjacency lists save both time and memory. Adjacency matrices pay off only for dense graphs or when $O(1)$ edge existence queries dominate.
+For sparse graphs ($E \ll V^2$), adjacency lists save both time and memory; matrices pay off only for dense graphs or frequent $O(1)$ edge queries.
 
-## Tricky Cases and Gotchas
+</PatternSprint>
 
-### 1. String concatenation inside a loop
+</StudySection>
+
+<StudySection tab="extensions" label="Gotchas & Quick Check" badge="3 sprints">
+
+## Part 2: Tricky Cases & Quick Check Drills
+
+<PatternSprint
+  id="gotcha-strings-slicing"
+  tab="extensions"
+  num="1 / 3"
+  title="Hidden O(n²): Strings & Slicing"
+  complexity="O(n²) → O(n)"
+  minutes="4m"
+>
+
+### 5. Hidden $O(n^2)$ Traps: String Building & Slicing
+
+> **Rule:** Never build immutable strings with `+=` in a loop or slice copies (`arr[i:]`) inside a loop — join once at the end and pass index bounds or zero-copy views (`@view` / `&arr[i..]`).
+
+#### 1. String concatenation inside a loop
 
 Where strings are immutable, appending in a loop copies the entire growing prefix on every step: $L + 2L + \cdots + nL = O(n^2 L)$.
 
@@ -437,7 +563,7 @@ for part in &parts {
 }
 ```
 
-### 2. Slicing inside a loop
+#### 2. Slicing inside a loop
 
 In Python, Julia (`arr[i:end]`), and TypeScript (`arr.slice(i)`), slicing **copies** the subarray — turning a single loop into $n + (n-1) + \cdots + 1 = O(n^2)$:
 
@@ -465,24 +591,44 @@ for i in 0..n {
 
 Pass start/end indices instead of copying slices, or use a zero-copy view (`@view` in Julia, `&arr[i..]` in Rust).
 
-### 3. Constants matter on small or nearly-sorted inputs
+</PatternSprint>
 
-Insertion sort is $O(n^2)$ and merge sort is $O(n \log n)$, yet insertion sort beats merge sort on a 20-element or nearly-sorted array because it avoids recursion overhead and extra allocations. Big O ignores constants — knowing when constants win is part of the craft.
+<PatternSprint
+  id="gotcha-constants-hash-sort"
+  tab="extensions"
+  num="2 / 3"
+  title="Constants, Collisions & Sorted Inputs"
+  complexity="Practical Bounds"
+  minutes="3m"
+>
 
-### 4. Hash table worst case
+### 6. Constants, Hash Worst Case & Already-Sorted Inputs
 
-Hash lookups are $O(1)$ **average**, not $O(1)$ worst case. If all keys collide into one bucket, lookups degrade to $O(n)$. Modern runtimes (Python's randomised hash seed, Rust's keyed SipHash) defend against adversarial strings, but custom hash functions can still accidentally create collisions.
+> **Rule:** Big O hides constants, average-case hashing hides $O(n)$ collision worst cases, and already-sorted inputs flip sorting performance completely.
 
-### 5. Already-sorted input changes sorting behaviour
+- **Constants matter on small or nearly-sorted inputs:** Insertion sort ($O(n^2)$) beats merge sort ($O(n \log n)$) on a 20-element or nearly-sorted array because it avoids recursion overhead and extra allocations.
+- **Hash table worst case:** Hash lookups are $O(1)$ **average**, not $O(1)$ worst case. If all keys collide into one bucket, lookups degrade to $O(n)$. Modern runtimes (Python's randomised hash seed, Rust's keyed SipHash) defend against adversarial strings, while custom hashes can still collide.
+- **Already-sorted input changes sorting behaviour:**
 
 | Algorithm | On already-sorted input |
-|-----------|------------------------|
+|---|---|
 | Insertion sort | $O(n)$ — best case |
 | Timsort (Python) | $O(n)$ — detects existing runs |
 | Merge sort | $O(n \log n)$ — unchanged |
 | Quick sort (naive pivot) | $O(n^2)$ — worst case |
 
-## Quick Check
+</PatternSprint>
+
+<PatternSprint
+  id="time-quick-check"
+  tab="extensions"
+  num="3 / 3"
+  title="Quick Check Drills (Q1–Q5)"
+  complexity="5 Self-Checks"
+  minutes="4m"
+>
+
+### 7. Quick Check
 
 Try each question before opening the answer. For a full set of interview drills and a step-by-step interview checklist, continue to [Time Complexity Interview Questions](../time_complexity_interview_questions/).
 
@@ -531,48 +677,78 @@ fn f(arr: &[i32]) -> Vec<i32> {
 ```
 
 <details>
-<summary>Show answer</summary>
+<summary>1. Show answer for Q1</summary>
 
 $O(n^2)$ time and $O(n^2)$ space. The inner loop runs $n + (n-1) + \cdots + 1 = \frac{n(n+1)}{2} = O(n^2)$ times, and every iteration appends an entry to `result`.
 
 </details>
 
-**Q2.** Why is `list.pop(0)` $O(n)$ while `list.pop()` is $O(1)$?
-
 <details>
-<summary>Show answer</summary>
+<summary>2. Why is <code>list.pop(0)</code> $O(n)$ while <code>list.pop()</code> is $O(1)$?</summary>
 
 A dynamic array stores items contiguously. Removing from the end only decrements the length ($O(1)$). Removing from index 0 requires shifting all $n - 1$ remaining elements left by one slot ($O(n)$). Use a deque if you need $O(1)$ removal from both ends.
 
 </details>
 
-**Q3.** What is the time complexity of building a hash set from an array of $n$ elements, then running $q$ membership queries?
-
 <details>
-<summary>Show answer</summary>
+<summary>3. Time &amp; space of building a hash set from $n$ items, then running $q$ lookups?</summary>
 
 $O(n + q)$ average time ($O(n)$ to build the set, $O(1)$ per query) and $O(n)$ extra space. Note that $n$ and $q$ are independent variables, so both stay in the bound.
 
 </details>
 
-**Q4.** Two algorithms both run in $O(n \log n)$. Can you tell from Big O alone which is faster?
-
 <details>
-<summary>Show answer</summary>
+<summary>4. Two algorithms both run in $O(n \log n)$. Can Big O alone tell which is faster?</summary>
 
 No. Big O hides constant factors, memory allocations, and cache locality. One algorithm could do $2\,n\log n$ operations in-place while another does $50\,n\log n$ with heavy heap allocations.
 
 </details>
 
-**Q5.** How would you optimize an $O(n^2)$ double loop that checks whether an array contains any duplicate?
-
 <details>
-<summary>Show answer</summary>
+<summary>5. How would you optimize an $O(n^2)$ double loop checking for duplicates?</summary>
 
 Track seen elements in a hash set (`O(n)` time, `O(n)` space), returning early on the first repeat. If you cannot use extra space, sort in-place (`O(n log n)` time) and check adjacent elements.
 
 </details>
 
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Constraints" badge="Ref">
+
+## Constraint-to-Complexity Quick Reference
+
+| Constraint | Max viable Big-O | Primary moves |
+|---|---|---|
+| $n \leq 12$ | $O(n!)$ | Backtracking, permutations |
+| $n \leq 25$ | $O(2^n)$ | Subsets, bitmask DP |
+| $n \leq 500$ | $O(n^3)$ | 3D DP, Floyd-Warshall |
+| $n \leq 5{,}000$ | $O(n^2)$ | 2D DP, nested pairs |
+| $n \leq 10^5$ | $O(n \log n)$ | Sort, heap, binary search per item |
+| $n \leq 10^6$ | $O(n)$ | Hash map/set, two pointers, sliding window, prefix sum |
+| $n \leq 10^9$ | $O(\log n)$ / $O(\sqrt{n})$ | Binary search on answer, math |
+
 ---
 
-**Next:** [Space Complexity](../space-complexity/) — auxiliary vs. total space, live call-stack traces, and time-space trade-offs.
+## Hidden-Cost Checklist
+
+- **Membership inside a loop:** `x in list` / `.includes()` / `.contains()` on a list/Vec is $O(n)$ $\implies$ build a `set` / `Set` / `HashSet` first.
+- **Removing from front:** `list.pop(0)` / `array.shift()` is $O(n)$ $\implies$ use `deque` / `VecDeque` or index pointer.
+- **String building:** `+=` in Python/Julia loops is $O(n^2)$ $\implies$ collect and `"".join(parts)` / `join(parts)`.
+- **Loop slicing:** `arr[i:]` / `arr.slice(i)` copies $O(n - i)$ $\implies$ pass indices or zero-copy views (`@view` / `&arr[i..]`).
+- **Sorting stability & pivot:** Naive quicksort degrades to $O(n^2)$ on sorted data; Python's Timsort is $O(n)$ on already-sorted runs.
+
+---
+
+## Final Recall & Next Steps
+
+1. What is the **input size $n$** (and are there independent dimensions $n, m$ or $V, E$)?
+2. Does any **inside-the-loop** library call (`in`, `slice`, `pop(0)`, `+=`) add a hidden $O(n)$ factor?
+3. Which **optimization move** removes the bottleneck (hash lookup, sort + two pointers, memoisation, binary search, prefix sum, or heap)?
+
+**Next:**
+- [Space Complexity](../space-complexity/) — auxiliary vs. total space, live call-stack traces, and time-space trade-offs.
+- [Time Complexity Interview Questions](../time_complexity_interview_questions/) — 12 graded drills + 6-step interview playbook.
+
+</StudySection>
