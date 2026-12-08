@@ -1,0 +1,516 @@
+---
+title: A/A Testing
+description: A practical guide to validating experiment infrastructure with A/A tests.
+category: Recommendation Systems
+status: stable
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+<a id="top"></a>
+
+# A/A Testing
+
+> **核心原则 / Core rule:** A/A Testing 把**完全相同的策略**同时分配给 Control 和 Treatment，用来验证**实验平台本身**（分流、埋点、指标与统计校准），而不是评估模型效果；成熟平台只在基建或数据链路变更时重跑。
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={2}
+  sprintTime="~3–5 min each"
+  coreLabel="Core Mechanics"
+  corePrompt="First time?"
+  extLabel="Debugging & Case"
+  extPrompt="Troubleshooting?"
+  extSub="Triage flowchart + case →"
+  refLabel="Checklists & Pitfalls"
+  refPrompt="Pre-launch scan?"
+  refSub="3 checklists + 5 myths →"
+  prerequisites={[
+    { label: "Hash bucketing, SRM checks & statistical tests", linkText: "A/B Testing", href: "../ab-testing/" },
+    { label: "Metric definitions, denominators & aggregation", linkText: "Metrics", href: "../metrics/" },
+    { label: "Where A/A gates fit in the full release flow", linkText: "Experiment Lifecycle", href: "../online-experiment-lifecycle/" },
+  ]}
+  readyIf="you know why Control and Treatment running the exact same strategy should produce Treatment Effect ≈ 0."
+/>
+
+<details>
+<summary>目录 / Full Table of Contents</summary>
+
+- [1. 定义与边界](#sec-1)
+- [2. 适用场景](#sec-2)
+- [3. 实验设计](#sec-3)
+  - [3.1 两组使用相同策略](#sec-3-1)
+  - [3.2 使用正式实验链路](#sec-3-2)
+  - [3.3 实验单位与业务周期](#sec-3-3)
+- [4. 验证与分析](#sec-4)
+  - [4.1 随机分流与 SRM](#sec-4-1)
+  - [4.2 埋点与指标链路](#sec-4-2)
+  - [4.3 基线、方差与时间趋势](#sec-4-3)
+  - [4.4 统计校准](#sec-4-4)
+  - [4.5 A/A Testing 与 SRM](#sec-4-5)
+- [5. 异常排查](#sec-5)
+- [6. 推荐系统示例](#sec-6)
+- [7. 检查清单](#sec-7)
+  - [实验配置](#section-16)
+  - [数据质量](#section-17)
+  - [统计分析](#section-18)
+- [8. 常见误区](#sec-8)
+  - [8.1 每个 A/B Test 前都必须运行 A/A Test](#sec-8-1)
+  - [8.2 A/A Test 的所有指标都必须完全相同](#sec-8-2)
+  - [8.3 A/A Test 不显著就证明平台没有问题](#sec-8-3)
+  - [8.4 A/A Test 显著一定说明平台有 Bug](#sec-8-4)
+  - [8.5 SRM 正常就代表实验完全可信](#sec-8-5)
+
+</details>
+
+<StudySection tab="core" label="Core Mechanics" badge="4 sprints">
+
+## Part 1: Core Mechanics（核心机制）
+
+按顺序完成以下 **4 个短冲刺（Sprints）**，掌握 A/A Testing 的适用边界、配置对齐原则、四层验证链路与统计校准标准。
+
+<PatternSprint
+  id="aa-definition-and-scope"
+  tab="core"
+  num="1 / 4"
+  title="Definition & When to Run"
+  complexity="A/A vs A/B · Triggers"
+  minutes="4m"
+>
+
+### 1. 定义与边界｜Definition & Scope <a id="sec-1"></a>
+
+> **核心结论 / Core takeaway:** A/A 验证的是“测量仪器准不准”，不是“新模型好不好”；它不是每个 A/B Test 前的固定前置步骤。
+
+A/A Testing 将实验单位随机分配到两个使用**完全相同策略**的组，用于验证实验平台，而不是评估新模型效果。
+
+```text
+Control:   Existing Strategy A
+Treatment: Existing Strategy A
+```
+
+| 对比项 | A/A Testing | A/B Testing |
+|---|---|---|
+| Control | 策略 A | 策略 A |
+| Treatment | 策略 A | 策略 B |
+| 真实策略变化 | 无 | 有 |
+| 主要目的 | 验证实验平台 | 验证模型或产品策略 |
+| 显著差异的首要解释 | 平台、埋点、指标或随机假阳性 | 可能存在真实策略效果 |
+| 是否每次都需要 | 否 | 在线决策通常需要 |
+
+- **非固定前置：** A/A Testing 不是每个 A/B Test 的固定前置步骤。成熟平台通常只在实验基础设施或关键数据链路发生变化时重新执行。
+
+#### 2. 适用场景｜When to Run A/A <a id="sec-2"></a>
+
+需要执行 A/A Testing 的典型情况：
+
+- **首次上线：** 实验平台首次上线
+- **分流规则变更：** 更换 Hash 算法或 Experiment Salt 规则；Bucket 数量、实验单位、实验层或互斥逻辑变化
+- **数据链路变更：** 曝光定义、埋点或 ETL Pipeline 变化；实时指标链路上线
+- **指标或异常排查：** 新关键指标正式用于实验决策；多个 A/B Test 同时出现无法解释的偏移
+
+平台成熟、分流和数据链路未变化、仅上线新模型时，通常可以直接进入 A/B Testing。
+
+#### Check Yourself
+
+<details>
+<summary>1. 为什么在成熟实验平台上，每次上线新排序模型前不需要重跑 A/A Test？</summary>
+
+因为 A/A Testing 验证的是**实验平台与数据链路**（分桶、日志、ETL、统计口径），而不是业务模型本身。只要底层分流、埋点和指标计算逻辑没有变化，平台可靠性已由历史周期性 A/A、Canary 和持续 SRM 监控保障，可以直接进入 A/B Testing。
+
+</details>
+
+<details>
+<summary>2. A/A Test 中出现统计显著差异时，首要怀疑方向和 A/B Test 有什么不同？</summary>
+
+A/A Test 两组策略完全相同，不存在真实策略差异，因此显著结果的首要解释是**平台分流、埋点覆盖、指标口径或随机假阳性**；而 A/B Test 在通过 SRM 与数据质量校验后，首先考虑**真实策略效果**。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="aa-experiment-design"
+  tab="core"
+  num="2 / 4"
+  title="Experiment Design & Parity"
+  complexity="Config · Pipeline · Unit"
+  minutes="3m"
+>
+
+### 3. 实验设计｜Experiment Design <a id="sec-3"></a>
+
+> **核心结论 / Core takeaway:** 两组除了分组标签外必须 **100% 配置对齐**，并且完整走通正式线上链路，严禁用临时旁路脚本验证。
+
+#### 3.1 两组使用相同策略 <a id="sec-3-1"></a>
+
+不仅模型版本相同，以下配置也应保持一致：
+
+- **模型与特征：** 模型版本、特征版本、召回策略、排序参数
+- **系统与资格：** 缓存策略、客户端版本要求、降级逻辑、曝光资格
+
+#### 3.2 使用正式实验链路 <a id="sec-3-2"></a>
+
+- **端到端同路径：** A/A Test 应经过正式的随机化、分桶、参数下发、曝光、日志、指标和统计分析链路，不能使用单独编写的临时代码替代。
+
+#### 3.3 实验单位与业务周期 <a id="sec-3-3"></a>
+
+- **粒度一致：** 实验单位应与后续正式实验一致，例如 User ID、Device ID、Session ID、Creator ID、Region 或 Time Window。
+- **周期覆盖：** 运行时间应覆盖主要业务周期，包括工作日与周末、高峰与低峰、新老用户和主要客户端版本。
+- **样本要求：** A/A Test 不以检测业务 MDE 为目标，但样本量必须足以发现系统性问题。
+
+#### Check Yourself
+
+<details>
+<summary>为什么 A/A Test 不能用离线脚本或临时分流逻辑模拟，而必须走正式实验链路？</summary>
+
+临时脚本绕过了真实的参数下发、缓存隔离、客户端曝光条件和 ETL 指标聚合链路，即使临时脚本结果正常，也无法发现线上分桶 Bug、曝光口径错位或 Dashboard 计算差异。
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Design Parity Locked (Sprints 1–2)"
+  body="掌握了 A/A 的边界、触发场景与配置对齐原则后，进入最核心的四维验证链路（SRM、埋点、基线、统计校准）；也可以先跳转到异常排查流程图。"
+  problems={[
+    { label: "异常排查流程图 (Sec 5)", href: "#sec-5" },
+    { label: "检查清单 (Sec 7)", href: "#sec-7" },
+  ]}
+/>
+
+<PatternSprint
+  id="aa-validation-and-analysis"
+  tab="core"
+  num="3 / 4"
+  title="Validation: SRM, Logging & Metrics"
+  complexity="SRM · ETL · Baseline"
+  minutes="5m"
+>
+
+### 4. 验证与分析｜Validation & Analysis <a id="sec-4"></a>
+
+> **核心结论 / Core takeaway:** **SRM 是前置数据质量门槛**——一旦样本比例失配，立即停下排查分流、资格过滤和日志链路，不要继续解读业务指标。
+
+#### 4.1 随机分流与 SRM <a id="sec-4-1"></a>
+
+```text
+Experiment Unit ID
+        ↓
+Hash(Unit ID + Experiment Salt)
+        ↓
+Bucket
+        ↓
+Control / Treatment
+```
+
+需要检查：
+
+- **分流稳定性：** 同一实验单位是否稳定留在同一组；是否存在用户跨组
+- **桶与比例：** Bucket 分布是否异常集中；实际样本比例是否符合实验配置
+- **资格对齐：** 两组曝光资格和过滤条件是否一致
+
+SRM 是前置数据质量门槛。SRM Fail 时，应暂停业务指标分析并排查分流、资格过滤、日志和数据处理链路。
+
+#### 4.2 埋点与指标链路 <a id="sec-4-2"></a>
+
+需要验证：
+
+- **日志覆盖与质量：** 曝光、点击和转化日志覆盖率是否一致；是否存在漏报、重复记录或异常延迟
+- **口径与粒度：** 指标口径、去重和过滤逻辑是否一致；分析粒度是否与随机化粒度一致
+- **聚合与报表：** Ratio of Sums 与 Average of Ratios 是否被混用；ETL、Dashboard 与离线查询结果是否一致
+
+#### 4.3 基线、方差与时间趋势 <a id="sec-4-3"></a>
+
+常见基线变量包括：
+
+- **历史行为：** 历史活跃度、CTR、观看时长和付费金额
+- **用户属性：** 国家、设备类型、客户端版本、新老用户比例和用户生命周期
+
+- **波动 vs 偏移：** 有限样本中，少量差异属于正常随机波动；重点是是否出现大规模、持续性的组间偏差。
+- **时间切片排查：** 还应按小时或按天观察 Control、Treatment 及其差值。若偏差在版本发布、数据任务切换或流量高峰后突然出现，通常意味着系统链路发生变化。
+
+#### Check Yourself
+
+<details>
+<summary>1. 如果 A/A Test 在第 3 天中午后指标突然出现单边偏移，按小时拆分能帮你定位什么？</summary>
+
+按小时或按天观察差值曲线，可以把问题精准锁定到具体时间窗口内的系统变更——例如客户端发版、ETL 调度切换、配置下发异常或高峰期降级/超时差异，而不是把系统故障误当成随机波动。
+
+</details>
+
+<details>
+<summary>2. 为什么分析粒度必须与随机化粒度一致？</summary>
+
+如果按 User ID 随机分桶，却按曝光或点击事件直接做独立样本检验，同一用户的多条事件存在强相关性，会低估标准误，导致假阳性率虚高（看似显著，实则虚警）。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="aa-calibration-vs-srm"
+  tab="core"
+  num="4 / 4"
+  title="Statistical Calibration vs. SRM"
+  complexity="p-value · FPR · Scope"
+  minutes="4m"
+>
+
+### 4.4 统计校准｜Statistical Calibration <a id="sec-4-4"></a>
+
+> **核心结论 / Core takeaway:** A/A 的理想结果不是“指标差值绝对等于 0”，而是**围绕 0 随机波动**、置信区间覆盖合理、假阳性率接近预设 $\alpha$。
+
+A/A Test 的理想结果不是所有指标完全相等，而是：
+
+- **均值特征：** 差异围绕 0 随机波动，没有持续性单边偏移
+- **区间与误差：** 置信区间与标准误合理，大部分置信区间覆盖 0
+- **假阳性校准：** 多次实验的假阳性率接近预设显著性水平；p-value 整体分布不存在系统性异常
+
+一次 `p-value > 0.05` 不能证明平台完全可靠；一次显著也不一定代表平台有 Bug。应结合 SRM、日志、指标链路、时间趋势和多重检验综合判断。
+
+#### 4.5 A/A Testing 与 SRM <a id="sec-4-5"></a>
+
+| 项目 | A/A Testing | SRM Check |
+|---|---|---|
+| 目的 | 验证实验平台整体可靠性 | 检查实际样本比例是否符合预期 |
+| 是否要求两组策略相同 | 是 | 不要求 |
+| 检查范围 | 分流、日志、指标、统计分析 | 样本数量和比例 |
+| 是否用于正常 A/B Test | 不是每次必需 | 每个在线实验都应执行 |
+| 执行方式 | 平台验证实验 | 实验期间持续监控 |
+
+SRM 是 A/A Testing 的重要组成部分，但也必须独立应用于正式 A/B Testing。
+
+#### Check Yourself
+
+<details>
+<summary>1. 在 5% 显著性水平下，一次 A/A Test 同时观察 20 个独立指标，出现 1 个显著结果（<code>p &lt; 0.05</code>）意味着平台有 Bug 吗？</summary>
+
+不一定。即使零假设完全成立，在 $\alpha = 0.05$ 下检验 20 个指标，期望假阳性数就是 $20 \times 0.05 = 1$ 个。需要结合 SRM、日志覆盖、时间趋势和多重检验再判断，而不是看到单个显著指标就断定平台故障。
+
+</details>
+
+<details>
+<summary>2. 为什么 SRM 通过了，仍然不能说明埋点或指标口径一定正确？</summary>
+
+SRM 只检查分组**样本数量和比例**是否符合预期（例如 50/50）。如果某组漏报点击日志、去重逻辑有误、客户端版本下发不一致或混用了 Ratio of Sums 与 Average of Ratios，入组用户比例依然可能是完美的 50/50。
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Debugging & Case" badge="2 sprints">
+
+## Part 2: 异常排查与推荐系统示例
+
+把前面学到的排查顺序落到真实排障流程与推荐系统示例上。开启上方 **Focus: On** 可逐卡练习诊断推理。
+
+<PatternSprint
+  id="aa-debugging-flowchart"
+  tab="extensions"
+  num="1 / 2"
+  title="Triage Flowchart (异常排查)"
+  complexity="SRM → Cross → Log → Metric"
+  minutes="4m"
+>
+
+### 5. 异常排查｜Anomaly Triage Flowchart <a id="sec-5"></a>
+
+> **核心结论 / Core takeaway:** 当 A/A 出现显著差异时，严格按 **SRM → 跨组 → 埋点覆盖 → 指标口径 → 版本分布 → 统计假阳性** 顺序逐层排除。
+
+```mermaid
+%%{init: {
+  "theme": "neutral",
+  "flowchart": {
+    "curve": "linear",
+    "nodeSpacing": 50,
+    "rankSpacing": 55,
+    "htmlLabels": true
+  }
+}}%%
+flowchart TB
+    START["A/A 指标出现显著差异"] --> SRM{"SRM 是否正常？"}
+    SRM -->|否| FLOW["排查分流、资格过滤与日志缺失"]
+    SRM -->|是| CROSS{"是否存在用户跨组？"}
+    CROSS -->|是| UNIT["排查 Experiment Unit、Hash、Salt 与 Bucket"]
+    CROSS -->|否| LOG{"埋点覆盖率是否一致？"}
+    LOG -->|否| LOG_FIX["排查曝光、点击、转化、重复与延迟日志"]
+    LOG -->|是| METRIC{"指标口径是否一致？"}
+    METRIC -->|否| METRIC_FIX["排查聚合、去重、过滤、ETL 与 Dashboard"]
+    METRIC -->|是| VERSION{"客户端与服务端版本是否一致？"}
+    VERSION -->|否| VERSION_FIX["排查版本覆盖和参数下发"]
+    VERSION -->|是| STATS["检查多重检验、极端值与随机假阳性"]
+```
+
+排查时至少对比两组以下 6 个核心维度：
+
+- **曝光数量**与**用户覆盖率**
+- **空值比例**与**重复记录比例**
+- **日志延迟**与**客户端版本分布**
+
+#### Check Yourself
+
+<details>
+<summary>演练：SRM 正常、也无用户跨组，但 A/A 发现 Treatment 组曝光量明显偏低，下一步该查什么？</summary>
+
+先按流程检查**埋点覆盖率与曝光资格条件**：对比曝光日志的漏报/延迟/重复比例、空值率，以及客户端与服务端版本覆盖和参数下发是否一致（例如某些版本未正确上报曝光或过滤条件不一致）。
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="aa-recsys-example"
+  tab="extensions"
+  num="2 / 2"
+  title="RecSys Worked Case (CTR +12%)"
+  complexity="Case Study"
+  minutes="3m"
+>
+
+### 6. 推荐系统示例｜RecSys Case Study <a id="sec-6"></a>
+
+> **核心结论 / Core takeaway:** 两组运行完全相同的 Ranking Model V1 却出现 `CTR +12.0%` 的巨大差异，是典型的实验或数据链路故障信号，不能归结为模型收益。
+
+| 项目 | 配置 |
+|---|---|
+| Experiment Unit | User ID |
+| Control Traffic | 50% |
+| Treatment Traffic | 50% |
+| Control Strategy | Ranking Model V1 |
+| Treatment Strategy | Ranking Model V1 |
+| Primary Metric | Watch Time per User |
+| Secondary Metrics | CTR、Completion Rate、Retention |
+| Guardrail Metrics | Crash Rate、Latency、Complaint Rate |
+
+预期结果：
+
+```text
+Treatment Effect ≈ 0
+```
+
+异常示例：
+
+```text
+CTR:
+Control   = 10.0%
+Treatment = 11.2%
+
+Relative Difference = +12.0%
+```
+
+<details>
+<summary>点击展开排查推演 / Walkthrough: Why could Ranking Model V1 show <code>+12.0%</code> CTR?</summary>
+
+由于两组策略相同，应按以下优先级依次排查：
+
+1. **SRM 与曝光资格：** 检查两组 User ID 样本量是否符合 50/50，以及曝光过滤条件是否一致。
+2. **用户跨组：** 确认同一 User ID 在实验期间是否稳定落在同一组。
+3. **日志完整性：** 检查两组曝光与点击日志是否存在漏报、重复点击或延迟回流。
+4. **客户端版本：** 对比两组各 App Version、设备类型分布是否均衡。
+5. **指标 SQL 口径：** 确认 CTR 计算中分子（Clicks）与分母（Impressions）的去重、过滤及聚合方式一致。
+6. **随机假阳性：** 若以上系统链路全部一致，再核查多重检验与极端值影响。
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Checklists & Pitfalls" badge="Ref">
+
+## 7. 检查清单｜Launch & Audit Checklists <a id="sec-7"></a>
+
+### 实验配置 <a id="section-16"></a>
+
+- [ ] Control 和 Treatment 使用完全相同的策略
+- [ ] 实验单位与正式 A/B Test 一致
+- [ ] Hash、Salt、Bucket 和流量比例正确
+- [ ] 实验组互斥逻辑正确
+- [ ] 两组曝光资格一致
+
+### 数据质量 <a id="section-17"></a>
+
+- [ ] 无 SRM
+- [ ] 用户不会跨组
+- [ ] 两组日志覆盖率、延迟和重复率一致
+- [ ] 指标计算口径一致
+- [ ] Dashboard 与离线查询结果一致
+
+### 统计分析 <a id="section-18"></a>
+
+- [ ] 基线变量基本均衡
+- [ ] 指标差异围绕 0 波动
+- [ ] 置信区间和方差合理
+- [ ] 没有持续性单边偏移
+- [ ] 已考虑多重检验
+- [ ] 已检查按时间拆分的结果
+
+---
+
+## 8. 常见误区｜Common Pitfalls <a id="sec-8"></a>
+
+### 8.1 每个 A/B Test 前都必须运行 A/A Test <a id="sec-8-1"></a>
+
+**结论：错误。** 成熟平台通常通过周期性 A/A、Canary、SRM 和数据质量监控维持可靠性。
+
+### 8.2 A/A Test 的所有指标都必须完全相同 <a id="sec-8-2"></a>
+
+**结论：错误。** 随机抽样必然产生波动，重点是差异是否符合随机波动。
+
+### 8.3 A/A Test 不显著就证明平台没有问题 <a id="sec-8-3"></a>
+
+**结论：错误。** 一次不显著不能验证完整实验链路（可能受限于样本量、指标覆盖范围或特定时间窗口）。
+
+### 8.4 A/A Test 显著一定说明平台有 Bug <a id="sec-8-4"></a>
+
+**结论：不一定。** 也可能是随机假阳性、多重检验或极端值，需要系统排查。
+
+### 8.5 SRM 正常就代表实验完全可信 <a id="sec-8-5"></a>
+
+**结论：错误。** SRM 无法发现埋点差异、指标口径错误、用户跨组和统计实现问题。
+
+---
+
+## Final Recall
+
+合上正文前，先口头回答这 4 个问题再点开核对：
+
+1. **什么时候才必须跑 A/A Testing？**
+<details>
+<summary>Show answer</summary>
+
+实验平台首次上线、更换 Hash/Salt/Bucket/互斥逻辑、修改曝光定义或 ETL/实时指标链路、新关键指标正式启用，或出现多个 A/B 实验无法解释的同步偏移时；仅上线新模型通常直接跑 A/B。
+
+</details>
+
+2. **A/A Testing 和 SRM Check 的核心区别是什么？**
+<details>
+<summary>Show answer</summary>
+
+A/A Testing 要求两组使用完全相同的策略，用来全面验证分流、日志、指标与统计校准；SRM Check 只检验实际样本比例是否符合预期配置，不要求策略相同，且每个正式 A/B Test 都必须持续执行。
+
+</details>
+
+3. **A/A 合格的标准是什么？**
+<details>
+<summary>Show answer</summary>
+
+不是所有指标差值为 0，而是差异围绕 0 随机波动、无持续单边偏移、大部分置信区间覆盖 0、假阳性率接近预设 $\alpha$ 且 p-value 分布无系统性异常。
+
+</details>
+
+4. **看到 A/A 出现显著差异，前 4 步排查顺序是什么？**
+<details>
+<summary>Show answer</summary>
+
+① 查 **SRM** → ② 查**用户跨组**（Unit / Hash / Salt / Bucket）→ ③ 查**埋点覆盖率**（漏报 / 重复 / 延迟）→ ④ 查**指标口径与 ETL/Dashboard 一致性**（随后再查版本分布和随机假阳性）。
+
+</details>
+
+</StudySection>
