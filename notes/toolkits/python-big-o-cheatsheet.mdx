@@ -11,7 +11,36 @@ tags:
   - reference
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
 # Python Big O Cheatsheet
+
+> **Core trade-off:** Every collection trades fast end/key operations ($O(1)$) for hidden linear copies (`s[a:b]`, `list.pop(0)`, `x in list`, repeated string `+=`)—spotting which call hides a hidden $O(n)$ inside a loop is half of Python DSA optimization.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={2}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Types"
+  corePrompt="Checking a cost?"
+  extLabel="Deques & Heaps"
+  extPrompt="Using deque or heapq?"
+  extSub="Queues, heaps, heapify →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="60-sec cost scan?"
+  refSub="Sorting + Decision Guide →"
+  prerequisites={[
+    { label: "Reading Big-O bounds from loops", linkText: "Time Complexity", href: "../time-complexity/" },
+    { label: "Choosing the right Python data structure", linkText: "Python DSA Quick Reference", href: "../python-dsa-toolkit/" },
+    { label: "Built-in methods & return semantics", linkText: "Python Standard Library", href: "../python_builtins_for_leetcode/" },
+  ]}
+  readyIf="you know why list.pop(0) shifts O(n) elements while deque.popleft() runs in O(1)."
+/>
+
+<StudySection tab="core" label="Core Types" badge="4 sprints">
 
 Use this note to check the time and space cost of Python operations. It is the performance reference—not an API guide or algorithm-pattern tutorial.
 
@@ -21,12 +50,23 @@ Use this note to check the time and space cost of Python operations. It is the p
 > - Looking up syntax and APIs → [Python Standard Library for DSA](../python_builtins_for_leetcode/)
 > - Checking operation costs → **Python Big O Cheatsheet** (this note)
 
+<PatternSprint
+  id="list-operations"
+  tab="core"
+  num="1 / 4"
+  title="List Operations & Gotchas"
+  complexity="O(1) end · O(n) front/scan"
+  minutes="4m"
+>
+
 ## List Operations
+
+> **Rule:** Lists are dynamic arrays: indexing, `append`, and trailing `pop()` are $O(1)$ (amortized for `append`), while `insert(0)`, `pop(0)`, `x in list`, and slicing `[a:b]` cost $O(n)$.
 
 Lists in Python are implemented as dynamic arrays. This means they excel at random access and appending to the end, but struggle with operations that require shifting elements (like inserting at the beginning).
 
 | Operation | Average Case | Worst Case | Notes |
-|-----------|--------------|------------|-------|
+|---|---|---|---|
 | `list[i]` | $O(1)$ | $O(1)$ | Index access |
 | `list[i] = x` | $O(1)$ | $O(1)$ | Index assignment |
 | `list.append(x)` | $O(1)$ | $O(1)$ | Amortized (resizes under the hood) |
@@ -51,51 +91,73 @@ Lists in Python are implemented as dynamic arrays. This means they excel at rand
 ### List Gotchas
 
 ```python
-# BAD: $O(n)$ each time - shifts all elements
+# BAD: O(n) each time - shifts all elements
 for item in items:
-    my_list.insert(0, item)  # $O(n^2)$ total!
+    my_list.insert(0, item)  # O(n²) total!
 
-# GOOD: $O(1)$ each time
+# GOOD: O(1) each time
 for item in items:
-    my_list.append(item)  # $O(n)$ total
-my_list.reverse()  # $O(n)$
+    my_list.append(item)  # O(n) total
+my_list.reverse()  # O(n)
 
-# BAD: $O(n)$ membership check
+# BAD: O(n) membership check
 if x in my_list:  # Linear search
     ...
 
-# GOOD: $O(1)$ membership check
-my_set = set(my_list)  # $O(n)$ once to build
-if x in my_set:  # $O(1)$ lookup
+# GOOD: O(1) membership check
+my_set = set(my_list)  # O(n) once to build
+if x in my_set:  # O(1) lookup
     ...
 ```
 
-### Check yourself
+#### Check Yourself
 
-1. What does this cost for `q` queries against a list of `n` numbers, and how do you fix it?
+**1. What does this cost for `q` queries against a list of `n` numbers, and how do you fix it?**
 
-   ```python
-   hits = [x for x in queries if x in nums]
-   ```
-
-2. What does `result = result + [x]` inside a loop over `n` items cost in total?
-3. What do `lst[::-1]` and `lst.reverse()` each cost in time and extra space?
+```python
+hits = [x for x in queries if x in nums]
+```
 
 <details>
-<summary>Answer</summary>
+<summary>1. Show answer — query cost and fix above</summary>
 
-1. O(q · n), because each `in` scans the list. Build `num_set = set(nums)` once, which is O(n), and then each check is O(1) on average, for O(n + q) in total.
-2. O(n²). `+` builds a new list each time. `result.append(x)` makes it O(n) in total.
-3. Both take O(n) time. The slice builds a new list, so it uses O(n) extra space. `reverse()` works in place with O(1) extra space.
+$O(q \cdot n)$, because each `in` scans the list. Build `num_set = set(nums)` once, which is $O(n)$, and then each check is $O(1)$ on average, for $O(n + q)$ in total.
 
 </details>
 
+<details>
+<summary>2. What does <code>result = result + [x]</code> inside a loop over <code>n</code> items cost in total?</summary>
+
+$O(n^2)$. `+` builds a new list each time. `result.append(x)` makes it $O(n)$ in total.
+
+</details>
+
+<details>
+<summary>3. What do <code>lst[::-1]</code> and <code>lst.reverse()</code> each cost in time and extra space?</summary>
+
+Both take $O(n)$ time. The slice builds a new list, so it uses $O(n)$ extra space. `reverse()` works in place with $O(1)$ extra space.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="dictionary-operations"
+  tab="core"
+  num="2 / 4"
+  title="Dictionary Operations"
+  complexity="O(1) avg · O(n) worst"
+  minutes="3m"
+>
+
 ## Dictionary Operations
+
+> **Rule:** `dict` lookup, insert, delete, and `.keys()`/`.values()`/`.items()` views are $O(1)$ on average—iteration is $O(n)$, and `key in dict` checks keys only.
 
 Dictionaries are implemented as Hash Tables. They provide incredible $O(1)$ average lookup and insertion speeds.
 
 | Operation | Average Case | Worst Case | Notes |
-|-----------|--------------|------------|-------|
+|---|---|---|---|
 | `dict[key]` | $O(1)$ | $O(n)$ | Get item |
 | `dict[key] = value` | $O(1)$ | $O(n)$ | Set item |
 | `key in dict` | $O(1)$ | $O(n)$ | Membership (checks keys only) |
@@ -113,18 +175,31 @@ Dictionaries are implemented as Hash Tables. They provide incredible $O(1)$ aver
 ### Dictionary Iteration
 
 ```python
-for key in dict:           # $O(n)$ - iterates keys
-for key in dict.keys():    # $O(n)$ - same as above
-for val in dict.values():  # $O(n)$ - iterates values
-for k, v in dict.items():  # $O(n)$ - iterates pairs
+for key in dict:           # O(n) - iterates keys
+for key in dict.keys():    # O(n) - same as above
+for val in dict.values():  # O(n) - iterates values
+for k, v in dict.items():  # O(n) - iterates pairs
 ```
 
+</PatternSprint>
+
+<PatternSprint
+  id="set-operations"
+  tab="core"
+  num="3 / 4"
+  title="Set Operations & Algebra"
+  complexity="O(1) lookup · O(min(n,m)) intersect"
+  minutes="3m"
+>
+
 ## Set Operations
+
+> **Rule:** `set` gives $O(1)$ average membership/insert/delete, intersection (`&`) takes $O(\min(n, m))$ average time, and `discard(x)` removes safely without raising `KeyError`.
 
 Sets are implemented under the hood exactly like dictionaries, but without the values. They are your go-to data structure for deduplication and rapid membership checking.
 
 | Operation | Average Case | Worst Case | Notes |
-|-----------|--------------|------------|-------|
+|---|---|---|---|
 | `x in set` | $O(1)$ | $O(n)$ | Membership |
 | `set.add(x)` | $O(1)$ | $O(n)$ | Add element |
 | `set.remove(x)` | $O(1)$ | $O(n)$ | Remove (raises `KeyError` if missing) |
@@ -141,14 +216,14 @@ Sets are implemented under the hood exactly like dictionaries, but without the v
 ### Set Use Cases
 
 ```python
-# Finding duplicates - $O(n)$
+# Finding duplicates - O(n)
 def has_duplicates(arr):
     return len(arr) != len(set(arr))
 
-# Finding common elements - $O(n + m)$
+# Finding common elements - O(n + m)
 common = set(list1) & set(list2)
 
-# Removing duplicates while preserving order - $O(n)$
+# Removing duplicates while preserving order - O(n)
 def unique_ordered(arr):
     seen = set()
     result = []
@@ -159,27 +234,48 @@ def unique_ordered(arr):
     return result
 ```
 
-### Check yourself
-
-1. What do time and space cost for `has_duplicates` above?
-2. Why can a `dict` lookup be O(n) in the worst case?
-3. You need to remove arbitrary items from a set that may not contain them. Which method avoids an exception?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. What do time and space cost for <code>has_duplicates</code> above?</summary>
 
-1. O(n) average time to build the set, and O(n) extra space for it.
-2. If many keys hash to the same slot, a lookup has to probe past all of them. Python's hashing makes that rare in practice.
-3. `set.discard(x)`. `set.remove(x)` raises `KeyError` when `x` is missing.
+$O(n)$ average time to build the set, and $O(n)$ extra space for it.
 
 </details>
 
+<details>
+<summary>2. Why can a <code>dict</code> lookup be $O(n)$ in the worst case?</summary>
+
+If many keys hash to the same slot, a lookup has to probe past all of them. Python's hashing makes that rare in practice.
+
+</details>
+
+<details>
+<summary>3. You need to remove arbitrary items from a set that may not contain them. Which method avoids an exception?</summary>
+
+`set.discard(x)`. `set.remove(x)` raises `KeyError` when `x` is missing.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="string-operations"
+  tab="core"
+  num="4 / 4"
+  title="String Operations & Traps"
+  complexity="Immutable · O(n) join vs O(n²) +"
+  minutes="3m"
+>
+
 ## String Operations
+
+> **Rule:** Because Python strings are immutable, every slice `s[a:b]` or `s + t` allocates a new copy—collect parts in a list and `"".join(parts)` once, and walk an index instead of `s = s[1:]`.
 
 Strings in Python are immutable sequences of characters. Modifying a string always results in allocating a brand new string.
 
 | Operation | Time | Notes |
-|-----------|------|-------|
+|---|---|---|
 | `s[i]` | $O(1)$ | Index access |
 | `s[a:b]` | $O(b-a)$ | Slice creates new string |
 | `len(s)` | $O(1)$ | Stored attribute |
@@ -197,49 +293,79 @@ Strings in Python are immutable sequences of characters. Modifying a string alwa
 ### String Gotchas
 
 ```python
-# BAD: $O(n^2)$ - creates new string each iteration
+# BAD: O(n²) - creates new string each iteration
 result = ""
 for char in chars:
     result += char  # Each += requires copying the previous string
 
-# GOOD: $O(n)$ - single allocation
+# GOOD: O(n) - single allocation
 result = ''.join(chars)
 
-# BAD: $O(n \cdot m)$ for each check
+# BAD: O(n * m) for each check
 for word in words:
-    if word in long_string:  # $O(n \cdot m)$ each time
+    if word in long_string:  # O(n * m) each time
         ...
 
 # GOOD: Use set for multiple lookups
-word_set = set(words)  # $O(\text{total chars in words})$
+word_set = set(words)  # O(total chars in words)
 # Then do single pass of long_string
 ```
 
-### Check yourself
+#### Check Yourself
 
-1. What does this cost for a string of length `n`?
+**1. What does this cost for a string of length `n`?**
 
-   ```python
-   while s:
-       s = s[1:]
-   ```
-
-2. You build a string of `n` characters. Why is `"".join(parts)` preferred over `result += ch`?
+```python
+while s:
+    s = s[1:]
+```
 
 <details>
-<summary>Answer</summary>
+<summary>1. Show answer — cost of repeated string slicing above</summary>
 
-1. O(n²). Each slice copies the rest of the string, and there are n slices. Walk an index `i` instead.
-2. `join` computes the final size once and copies each character once, so it's O(n). `+=` may copy the growing string each time, which is O(n²) in the worst case. CPython sometimes optimizes `+=` in place, but that isn't guaranteed.
+$O(n^2)$. Each slice copies the rest of the string, and there are `n` slices. Walk an index `i` instead.
 
 </details>
 
+<details>
+<summary>2. You build a string of <code>n</code> characters. Why is <code>"".join(parts)</code> preferred over <code>result += ch</code>?</summary>
+
+`join` computes the final size once and copies each character once, so it's $O(n)$. `+=` may copy the growing string each time, which is $O(n^2)$ in the worst case. CPython sometimes optimizes `+=` in place, but that isn't guaranteed.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Structures Checked — Move on to Deques & Heaps!"
+  body="You've reviewed lists, dicts, sets, and strings. Next: double-ended queues, heapq costs, and the full sorting/decision cheat sheet."
+  problems={[
+    { label: "Deque Operations", href: "#deque-operations-collectionsdeque" },
+    { label: "Sorting & Quick Decision Guide", href: "#sorting-comparison" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Deques & Heaps" badge="2 sprints">
+
+<PatternSprint
+  id="deque-operations"
+  tab="extensions"
+  num="1 / 2"
+  title="Deque Operations (collections.deque)"
+  complexity="O(1) both ends · O(n) index"
+  minutes="2m"
+>
+
 ## Deque Operations (`collections.deque`)
+
+> **Rule:** `deque` gives $O(1)$ pushes and pops at **both** ends, but indexing `deque[i]` is $O(n)$—use `deque` for queues/BFS/sliding windows and `list` for random access.
 
 Deques (Double Ended Queues) are implemented as doubly-linked lists under the hood. They are optimized for fast appends and pops from both ends.
 
 | Operation | Time | Notes |
-|-----------|------|-------|
+|---|---|---|
 | `deque.append(x)` | $O(1)$ | Add to right |
 | `deque.appendleft(x)` | $O(1)$ | Add to left |
 | `deque.pop()` | $O(1)$ | Remove from right |
@@ -252,12 +378,25 @@ Deques (Double Ended Queues) are implemented as doubly-linked lists under the ho
 - Need fast append/pop from both ends? Use `deque`.
 - Need fast random access by index? Use `list`.
 
+</PatternSprint>
+
+<PatternSprint
+  id="heap-operations"
+  tab="extensions"
+  num="2 / 2"
+  title="Heap Operations (heapq)"
+  complexity="O(log n) push/pop · O(n) heapify"
+  minutes="4m"
+>
+
 ## Heap Operations (`heapq`)
+
+> **Rule:** `heapify(list)` runs in $O(n)$ (beating $n$ calls to `heappush` in $O(n \log n)$), peeking `h[0]` is $O(1)$, and `nlargest`/`nsmallest` take $O(n \log k)$.
 
 Python's `heapq` module provides an implementation of the heap queue algorithm, also known as the priority queue algorithm, natively on lists.
 
 | Operation | Time | Notes |
-|-----------|------|-------|
+|---|---|---|
 | `heapq.heappush(h, x)` | $O(\log n)$ | Add element |
 | `heapq.heappop(h)` | $O(\log n)$ | Remove smallest |
 | `heapq.heapify(list)` | $O(n)$ | Convert list to heap |
@@ -283,32 +422,49 @@ heapq.heappush(max_heap, -1)
 largest = -heapq.heappop(max_heap)  # Returns 3
 ```
 
-### Check yourself
-
-1. You have all `n` values up front. What does `heapify(values)` cost, compared with `n` calls to `heappush`?
-2. You need the 10 largest out of 10^6 numbers. Compare `heapq.nlargest(10, nums)` with `sorted(nums)[-10:]`.
-3. What does `dq[len(dq) // 2]` cost on a `deque`, and why?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. You have all <code>n</code> values up front. What does <code>heapify(values)</code> cost, compared with <code>n</code> calls to <code>heappush</code>?</summary>
 
-1. `heapify` is O(n). Pushing one at a time is O(n log n).
-2. `nlargest` is O(n log k) with k = 10, which is close to linear. `sorted` is O(n log n) and builds a full sorted copy.
-3. O(n). A deque is a linked list of blocks, so reaching the middle means walking from one end. Use a `list` when you need random access.
+`heapify` is $O(n)$. Pushing one at a time is $O(n \log n)$.
 
 </details>
+
+<details>
+<summary>2. You need the 10 largest out of $10^6$ numbers. Compare <code>heapq.nlargest(10, nums)</code> with <code>sorted(nums)[-10:]</code>.</summary>
+
+`nlargest` is $O(n \log k)$ with $k = 10$, which is close to linear. `sorted` is $O(n \log n)$ and builds a full sorted copy.
+
+</details>
+
+<details>
+<summary>3. What does <code>dq[len(dq) // 2]</code> cost on a <code>deque</code>, and why?</summary>
+
+$O(n)$. A deque is a linked list of blocks, so reaching the middle means walking from one end. Use a `list` when you need random access.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
 
 ## Sorting Comparison
 
 | Method | Time | Space | Stable? | Notes |
-|--------|------|-------|---------|-------|
+|---|---|---|---|---|
 | `list.sort()` | $O(n \log n)$ | $O(n)$ | Yes | In-place (modifies list) |
 | `sorted(iter)` | $O(n \log n)$ | $O(n)$ | Yes | Returns new list |
 | `heapq.nsmallest(k, iter)` | $O(n \log k)$ | $O(k)$ | No | Best when $k \ll n$ |
 
+---
+
 ## Common Patterns Summary
 
 ### $O(1)$ - Constant
+
 ```python
 arr[i]              # Array access
 dict[key]           # Hash lookup
@@ -317,6 +473,7 @@ len(collection)     # Length check
 ```
 
 ### $O(n)$ - Linear
+
 ```python
 x in list           # List membership
 list.copy()         # Copying
@@ -326,12 +483,14 @@ for x in collection # Iteration
 ```
 
 ### $O(n \log n)$ - Linearithmic
+
 ```python
 sorted(list)        # Sorting
 list.sort()         # In-place sort
 ```
 
 ### $O(n^2)$ - Quadratic (Usually avoid!)
+
 ```python
 # Nested loops over same collection
 for i in arr:
@@ -344,10 +503,12 @@ for x in arr:
     s += str(x)  # Use ''.join() instead
 ```
 
+---
+
 ## Quick Decision Guide
 
 | Need to... | Use | Time |
-|------------|-----|------|
+|---|---|---|
 | Check membership | `set` | $O(1)$ |
 | Count occurrences | `collections.Counter` | $O(n)$ to build, $O(1)$ to query |
 | Get k smallest/largest | `heapq.nsmallest/nlargest` | $O(n \log k)$ |
@@ -357,9 +518,35 @@ for x in arr:
 | Default values | `collections.defaultdict` | $O(1)$ |
 | Preserve insertion order | `dict` (Python 3.7+) | $O(1)$ |
 
+---
+
+## Debugging Checklist (Hidden $O(n)$ in Loops)
+
+| Looks innocent in a loop | Real cost per call | Linear fix |
+|---|---|---|
+| `list.insert(0, x)` / `list.pop(0)` | $O(n)$ shift | `deque.appendleft` / `deque.popleft`, or `append` + `reverse()` |
+| `x in my_list` | $O(n)$ linear scan | Pre-build `my_set = set(my_list)` in $O(n)$ |
+| `s += part` / `s = s[1:]` | $O(n)$ string copy | `"".join(parts)` / pass index `i` instead of slicing |
+| `result = result + [x]` | $O(n)$ list copy | `result.append(x)` |
+| `dq[mid]` on a `deque` | $O(n)$ block walk | Use `list` when random indexing is needed |
+| `n` calls to `heappush` | $O(n \log n)$ | `heapq.heapify(items)` in $O(n)$ when all items exist up front |
+
+---
+
+## Final Recall
+
+1. Why does `x in list` inside a loop of `q` queries cost $O(q \cdot n)$, and how do you bring it to $O(n + q)$?
+2. Why is `deque[len(deque) // 2]` $O(n)$ while `list[i]` is $O(1)$?
+3. When all `n` values exist up front, what does `heapq.heapify(nums)` save compared to pushing one by one?
+4. How do you get the top $k$ elements in $O(n \log k)$ instead of $O(n \log n)$?
+
+---
+
 ## See Also
 
 - [Python DSA Quick Reference](../python-dsa-toolkit/) — choosing the tool
 - [Python Standard Library for DSA](../python_builtins_for_leetcode/) — syntax and APIs
 - [TypeScript Big O Cheatsheet](../typescript-big-o-cheatsheet/) — the same costs in TypeScript
 - [Rust Big O Cheatsheet](../rust-big-o-cheatsheet/) — the same costs in Rust
+
+</StudySection>

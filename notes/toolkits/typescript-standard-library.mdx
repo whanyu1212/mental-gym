@@ -12,7 +12,36 @@ tags:
   - reference
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
 # TypeScript Standard Library for DSA
+
+> **Core rule:** Separate mutating methods (`push` returns length, `sort`/`reverse` mutate in place) from copying methods (`slice`/`map`/`filter`), watch `ES2022` vs. `ES2023+` typecheck boundaries, and keep short drop-in substitutes ready for `deque`, `bisect`, and `heapq`.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={3}
+  sprintTime="~3–6 min each"
+  coreLabel="Core Built-ins"
+  corePrompt="Checking APIs?"
+  extLabel="Iteration & DIY Substitutes"
+  extPrompt="Need Heap, BFS or Bisect?"
+  extSub="Iteration, MinHeap, lowerBound →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="60-sec API traps?"
+  refSub="Mutate vs Copy + Substitutes →"
+  prerequisites={[
+    { label: "Choosing the right TypeScript structure", linkText: "TypeScript DSA Quick Reference", href: "../typescript-dsa-toolkit/" },
+    { label: "Strict TypeScript & JavaScript runtime rules", linkText: "TypeScript Essentials", href: "../typescript-essentials/" },
+    { label: "Big-O costs of JS arrays, strings & substitutes", linkText: "TypeScript Big O Cheatsheet", href: "../typescript-big-o-cheatsheet/" },
+  ]}
+  readyIf="you know why Array(3).fill([]) shares one array reference while Array.from({ length: 3 }, () => []) creates three."
+/>
+
+<StudySection tab="core" label="Core Built-ins" badge="4 sprints">
 
 Use this note when you already know which TypeScript tool you need and want its exact behavior: what it returns, whether it mutates, and how it differs from Python.
 
@@ -26,9 +55,18 @@ Use this note when you already know which TypeScript tool you need and want its 
 
 Each section follows the same shape: what the tool is for, the calls, the Python equivalent, then a short **Check yourself** block. Try the questions before opening the answers.
 
----
+<PatternSprint
+  id="ts-arrays"
+  tab="core"
+  num="1 / 4"
+  title="Arrays (Create, Mutate, Copy, Sort)"
+  complexity="Mutates vs Copies · Numeric sort cmp"
+  minutes="5m"
+>
 
 ## Arrays
+
+> **Rule:** `push`/`unshift` return the new **length**, `sort`/`reverse` mutate and return the same array, `Array.from({ length: n }, fn)` prevents shared-row aliasing, and numeric `sort` always requires `(a, b) => a - b`.
 
 Arrays are your `list`: a stack, a buffer, a grid row, a DP table.
 
@@ -113,22 +151,41 @@ The comparator returns a **number**: negative means `a` comes first, positive me
 
 ### Check yourself: Arrays
 
-1. What does `[10, 9, 1].sort()` return?
-2. What is `x` after `const x = [1, 2, 3].push(4);`?
-3. Spot the bug: `const buckets: number[][] = Array(3).fill([]); buckets[0].push(7);`
-
 <details>
-<summary>Answers</summary>
+<summary>1. What does <code>[10, 9, 1].sort()</code> return?</summary>
 
-1. `[1, 10, 9]`. Without a comparator the items are compared as strings, and `"10" < "9"`. Pass `(a, b) => a - b`.
-2. `4`. `push` returns the new length, not the array.
-3. `fill([])` puts the **same** empty array in all three slots, so after the push every bucket shows `[7]`. Use `Array.from({ length: 3 }, () => [])`.
+`[1, 10, 9]`. Without a comparator the items are compared as strings, and `"10" < "9"`. Pass `(a, b) => a - b`.
 
 </details>
 
----
+<details>
+<summary>2. What is <code>x</code> after <code>const x = [1, 2, 3].push(4);</code>?</summary>
+
+`4`. `push` returns the new length, not the array.
+
+</details>
+
+<details>
+<summary>3. Spot the bug: <code>const buckets: number[][] = Array(3).fill([]); buckets[0].push(7);</code></summary>
+
+`fill([])` puts the **same** empty array in all three slots, so after the push every bucket shows `[7]`. Use `Array.from({ length: 3 }, () => [])`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ts-strings"
+  tab="core"
+  num="2 / 4"
+  title="Strings & Character Codes"
+  complexity="Immutable · charCodeAt · join()"
+  minutes="4m"
+>
 
 ## Strings
+
+> **Rule:** Strings are immutable with no `char` type—`replace()` only changes the first match (`replaceAll()` changes all), out-of-range `s[i]` silently yields `undefined`, and collecting parts in an array before `parts.join("")` keeps string building $O(n)$.
 
 Strings are immutable, as in Python. Every "change" builds a new string.
 
@@ -191,22 +248,41 @@ parts.join("-"); // "A-B-C"
 
 ### Check yourself: Strings
 
-1. What does `"banana".replace("a", "o")` return?
-2. Write one expression that turns `"hello"` into `"olleh"`.
-3. What is `"abc"[5]`, and what would Python do instead?
-
 <details>
-<summary>Answers</summary>
+<summary>1. What does <code>"banana".replace("a", "o")</code> return?</summary>
 
-1. `"bonana"`. `replace` with a string pattern changes only the first match. Use `replaceAll` for all of them.
-2. `[..."hello"].reverse().join("")`. Strings have no `reverse`, so go through an array.
-3. `undefined`. Python raises `IndexError`. TypeScript's type for `s[i]` is `string`, so the compiler won't warn you either.
+`"bonana"`. `replace` with a string pattern changes only the first match. Use `replaceAll` for all of them.
 
 </details>
 
----
+<details>
+<summary>2. Write one expression that turns <code>"hello"</code> into <code>"olleh"</code>.</summary>
+
+`[..."hello"].reverse().join("")`. Strings have no `reverse`, so go through an array.
+
+</details>
+
+<details>
+<summary>3. What is <code>"abc"[5]</code>, and what would Python do instead?</summary>
+
+`undefined`. Python raises `IndexError`. TypeScript's type for `s[i]` is `string`, so the compiler won't warn you either.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ts-map-set"
+  tab="core"
+  num="3 / 4"
+  title="Map and Set"
+  complexity="O(1) expected · Reference identity"
+  minutes="4m"
+>
 
 ## Map and Set
+
+> **Rule:** Both `Map` and `Set` preserve insertion order—use `.size` (a property), `map.get(k) ?? 0` for counting, and encoded primitive keys because object/array keys compare by reference identity.
 
 `Map` is your `dict` and `Set` is your `set`. Both keep insertion order when you iterate, like Python.
 
@@ -270,22 +346,41 @@ Use `Map` rather than a plain object `{}` for counting. Object keys are always s
 
 ### Check yourself: Map and Set
 
-1. What is `new Set([[1, 2], [1, 2]]).size`?
-2. Write one line that increments `count` for key `ch`, starting from 0.
-3. `count.get("x")` returned `undefined`. Does that prove `"x"` is missing?
-
 <details>
-<summary>Answers</summary>
+<summary>1. What is <code>new Set([[1, 2], [1, 2]]).size</code>?</summary>
 
-1. `2`. The two arrays are separate objects, so the set treats them as different values.
-2. `count.set(ch, (count.get(ch) ?? 0) + 1);`
-3. No. The key could exist with the value `undefined` stored in it. `count.has("x")` answers the question directly. For counters this almost never matters, but it does for maps that store optional values.
+`2`. The two arrays are separate objects, so the set treats them as different values.
 
 </details>
 
----
+<details>
+<summary>2. Write one line that increments <code>count</code> for key <code>ch</code>, starting from 0.</summary>
+
+`count.set(ch, (count.get(ch) ?? 0) + 1);`
+
+</details>
+
+<details>
+<summary>3. <code>count.get("x")</code> returned <code>undefined</code>. Does that prove <code>"x"</code> is missing?</summary>
+
+No. The key could exist with the value `undefined` stored in it. `count.has("x")` answers the question directly. For counters this almost never matters, but it does for maps that store optional values.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ts-numbers-math"
+  tab="core"
+  num="4 / 4"
+  title="Numbers, Math, BigInt & Bitwise"
+  complexity="IEEE-754 · % dividend sign · 32-bit ops"
+  minutes="5m"
+>
 
 ## Numbers, Math, and BigInt
+
+> **Rule:** `number` integers are only exact up to $2^{53} - 1$ (switch to `bigint` above that), `%` takes the sign of the left operand (`((a % m) + m) % m` for positive mod), and bitwise operators truncate to signed 32-bit ints.
 
 `number` is a 64-bit float that also serves as the integer type. Integers are exact up to `2^53 - 1`.
 
@@ -370,22 +465,54 @@ function popcount(n: number): number {
 
 ### Check yourself: Numbers
 
-1. What is `-7 % 3` in TypeScript?
-2. `2 ** 53 + 1 === 2 ** 53`. True or false?
-3. What does `Math.max(...[])` return, and why does it matter in a "max of subarray" solution?
-
 <details>
-<summary>Answers</summary>
+<summary>1. What is <code>-7 % 3</code> in TypeScript?</summary>
 
-1. `-1`. TypeScript's `%` keeps the sign of the left operand, while Python's keeps the sign of the right. Use `((a % m) + m) % m` for Python behavior.
-2. True. Past `2^53` the gaps between floats are wider than 1, so `2^53 + 1` rounds back down to `2^53`. Switch to `bigint`.
-3. `-Infinity`. Spreading an empty array silently produces `-Infinity` instead of an error, so a missing empty-input check shows up as a strange answer rather than a crash.
+`-1`. TypeScript's `%` keeps the sign of the left operand, while Python's keeps the sign of the right. Use `((a % m) + m) % m` for Python behavior.
 
 </details>
 
----
+<details>
+<summary>2. <code>2 ** 53 + 1 === 2 ** 53</code>. True or false?</summary>
+
+True. Past `2^53` the gaps between floats are wider than 1, so `2^53 + 1` rounds back down to `2^53`. Switch to `bigint`.
+
+</details>
+
+<details>
+<summary>3. What does <code>Math.max(...[])</code> return, and why does it matter in a "max of subarray" solution?</summary>
+
+`-Infinity`. Spreading an empty array silently produces `-Infinity` instead of an error, so a missing empty-input check shows up as a strange answer rather than a crash.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Built-ins Complete — Build the Missing DSA Helpers!"
+  body="TypeScript lacks Counter, deque, heapq, and bisect in its standard library. Move to Extensions to grab clean ES2022 substitutes."
+  problems={[
+    { label: "Not Built In: Substitutes", href: "#not-built-in-what-to-write-instead" },
+    { label: "Iteration Helpers", href: "#iteration-helpers" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Iteration & Missing DSA Tools" badge="3 sprints">
+
+<PatternSprint
+  id="ts-iteration"
+  tab="extensions"
+  num="1 / 3"
+  title="Iteration Helpers"
+  complexity="for...of · entries() · prefixSums"
+  minutes="3m"
+>
 
 ## Iteration Helpers
+
+> **Rule:** Use `for...of` (with `.entries()` when indices are needed)—avoid `for...in` on arrays because it yields string keys `"0"`, `"1"`, and pass an explicit initial `0` to `reduce` so empty arrays don't throw.
 
 TypeScript has no `enumerate`, `zip`, or `range`, but each one is a single line.
 
@@ -418,22 +545,41 @@ const sumOf1to3 = prefix[4] - prefix[1];       // 1 + 4 + 1 = 6
 
 ### Check yourself: Iteration
 
-1. What does `for (const i in ["a", "b"]) console.log(typeof i)` print?
-2. Why does `reduce((acc, x) => acc + x)` without the `0` crash on `[]`?
-3. Write `range(2, 10, 3)` as an array expression.
-
 <details>
-<summary>Answers</summary>
+<summary>1. What does <code>for (const i in ["a", "b"]) console.log(typeof i)</code> print?</summary>
 
-1. `string` twice. `for...in` gives the keys `"0"` and `"1"` as strings. `for...of` gives the values.
-2. With no initial value, `reduce` uses the first element as the starting accumulator. An empty array has no first element, so it throws a `TypeError` ("reduce of empty array with no initial value").
-3. `Array.from({ length: 3 }, (_, i) => 2 + 3 * i)` gives `[2, 5, 8]`.
+`string` twice. `for...in` gives the keys `"0"` and `"1"` as strings. `for...of` gives the values.
 
 </details>
 
----
+<details>
+<summary>2. Why does <code>reduce((acc, x) =&gt; acc + x)</code> without the <code>0</code> crash on <code>[]</code>?</summary>
+
+With no initial value, `reduce` uses the first element as the starting accumulator. An empty array has no first element, so it throws a `TypeError` ("reduce of empty array with no initial value").
+
+</details>
+
+<details>
+<summary>3. Write <code>range(2, 10, 3)</code> as an array expression.</summary>
+
+`Array.from({ length: 3 }, (_, i) => 2 + 3 * i)` gives `[2, 5, 8]`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ts-not-built-in"
+  tab="extensions"
+  num="2 / 3"
+  title="Not Built In: Heap, BFS Queue & Bisect"
+  complexity="groupBy · head++ · lowerBound · MinHeap"
+  minutes="6m"
+>
 
 ## Not Built In: What to Write Instead
+
+> **Rule:** Replace Python's missing stdlib modules with short interview-ready helpers: `head++` array queue for BFS, `lowerBound` binary search for `bisect_left`, and a comparator-based `MinHeap<T>` (flipping `<` to `>` for a max-heap).
 
 Python's `collections`, `heapq`, `bisect`, and `functools` have no standard TypeScript equivalent. Each substitute below is short enough to type in an interview.
 
@@ -581,22 +727,41 @@ When the state is small integers, a 2D array (`Array.from({ length: rows }, () =
 
 ### Check yourself: Substitutes
 
-1. Which comparison do you change to turn `lowerBound` into `bisect_right`?
-2. You need the 3 smallest numbers from a stream. Which substitute do you use, and how large does it get?
-3. Why does the BFS queue use `head++` instead of `queue.shift()`?
-
 <details>
-<summary>Answers</summary>
+<summary>1. Which comparison do you change to turn <code>lowerBound</code> into <code>bisect_right</code>?</summary>
 
-1. `sorted[mid] < target` becomes `sorted[mid] <= target`, so equal values are skipped and you land after them.
-2. A **max**-heap (`new MinHeap((a, b) => a > b)`) capped at 3 items. When it holds more than 3, pop the largest. The heap never grows past 4 items, so each step costs O(log 3).
-3. `shift()` moves every remaining element down one slot, which is O(n) per dequeue and O(n²) for the whole BFS. Moving an index is O(1).
+`sorted[mid] < target` becomes `sorted[mid] <= target`, so equal values are skipped and you land after them.
 
 </details>
 
----
+<details>
+<summary>2. You need the 3 smallest numbers from a stream. Which substitute do you use, and how large does it get?</summary>
+
+A **max**-heap (`new MinHeap((a, b) => a > b)`) capped at 3 items. When it holds more than 3, pop the largest. The heap never grows past 4 items, so each step costs $O(\log 3)$.
+
+</details>
+
+<details>
+<summary>3. Why does the BFS queue use <code>head++</code> instead of <code>queue.shift()</code>?</summary>
+
+`shift()` moves every remaining element down one slot, which is $O(n)$ per dequeue and $O(n^2)$ for the whole BFS. Moving an index is $O(1)$.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ts-printing-running"
+  tab="extensions"
+  num="3 / 3"
+  title="Printing and Running (Bun)"
+  complexity="console.log · JSON.stringify · typecheck"
+  minutes="2m"
+>
 
 ## Printing and Running
+
+> **Rule:** Use `JSON.stringify` for compact nested output, run files with `bun ...`, and check ES2022 compatibility with `bun run typecheck`.
 
 ```ts
 console.log([1, 2, 3]);                    // [ 1, 2, 3 ]
@@ -607,6 +772,47 @@ console.log(`answer = ${42}`);             // template string, like an f-string
 
 Run a file from the repo root with `bun src/leetcode/<folder>/typescript/<name>.ts`, and type-check with `bun run typecheck`. `if (import.meta.main) { ... }` plays the role of `if __name__ == "__main__":`.
 
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Mutate vs. Return & ES2022 Traps
+
+| Trap | What actually happens | Safe fix |
+|---|---|---|
+| `const len = arr.push(x)` | `push` / `unshift` return the new **length**, not the array | Call `arr.push(x)` as a statement |
+| `arr.sort()` on numbers | Compares stringified values (`[10, 9, 1].sort()` → `[1, 10, 9]`) | Always pass `(a, b) => a - b` |
+| `toSorted`, `findLast`, `Map.groupBy` | ES2023+/ES2024 methods fail `bun run typecheck` (`lib: ES2022`) | Copy & mutate (`[...arr].sort(...)`), reverse loop, or `groupBy` helper |
+| `"banana".replace("a", "o")` | Replaces only the **first** match (`"bonana"`) | Use `replaceAll("a", "o")` |
+| `Array(rows).fill(Array(cols).fill(0))` | Every row points to the exact same array instance | `Array.from({ length: rows }, () => Array(cols).fill(0))` |
+| `new Set([[1, 2]]).has([1, 2])` | Returns `false` (arrays compare by reference) | Encode compound keys as strings (`` `${r},${c}` ``) |
+| `-7 % 3` or `Math.max(...[])` | `-7 % 3` is `-1` (dividend sign); `Math.max(...[])` is `-Infinity` | `((a % m) + m) % m`; guard empty inputs |
+| `arr.reduce((a, b) => a + b)` on `[]` | Throws `TypeError` with no initial accumulator | Always pass initial value `0` |
+
+---
+
+## Python → Missing TypeScript Stdlib Summary
+
+| Python | TypeScript substitute | Jump to code |
+|---|---|---|
+| `Counter(xs)` | `Map<T, number>` with `(map.get(k) ?? 0) + 1` | [Map and Set](#map-and-set) |
+| `defaultdict(list)` | `groupBy` helper (`Map<K, T[]>`) | [Not Built In](#not-built-in-what-to-write-instead) |
+| `deque.popleft()` | Array + `head++` index | [Not Built In](#not-built-in-what-to-write-instead) |
+| `bisect_left` / `bisect_right` | `lowerBound` (`<` vs `<=`) | [Not Built In](#not-built-in-what-to-write-instead) |
+| `heapq` (min or max) | `MinHeap<T>` with `(a, b) => a < b` or `a > b` | [Not Built In](#not-built-in-what-to-write-instead) |
+| `@lru_cache` | `Map<string, V>` with template key `${r},${c}` | [Not Built In](#not-built-in-what-to-write-instead) |
+
+---
+
+## Final Recall
+
+1. What does `[1, 2, 3].push(4)` return, and why does `Array(3).fill([])` corrupt buckets?
+2. Which string method replaces all occurrences instead of just the first, and what does `"abc"[5]` return?
+3. Why does `count.get("x") === undefined` not prove `"x"` is absent from a `Map`?
+4. How do you flip `lowerBound` into `bisect_right`, and how do you turn `MinHeap<T>` into a max-heap?
+
 ---
 
 ## See Also
@@ -615,3 +821,5 @@ Run a file from the repo root with `bun src/leetcode/<folder>/typescript/<name>.
 - [TypeScript Big O Cheatsheet](../typescript-big-o-cheatsheet/) — what each of these calls costs
 - [Python Standard Library for DSA](../python_builtins_for_leetcode/) — the same reference for Python
 - [Rust Standard Library for DSA](../rust-standard-library/) — the same reference for Rust
+
+</StudySection>

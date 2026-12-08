@@ -12,7 +12,36 @@ tags:
   - reference
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
 # Python Standard Library for DSA
+
+> **Core rule:** Know what each built-in **returns vs. mutates** (`list.sort()` returns `None`, `sorted()` returns a new list; `str.find()` returns `-1`, `str.index()` raises) and how Python's floor division `//` behaves on negatives before reaching for advanced modules.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={3}
+  sprintTime="~3–5 min each"
+  coreLabel="Core Types & Math"
+  corePrompt="Checking syntax?"
+  extLabel="Modules, Idioms & I/O"
+  extPrompt="Need heapq, bisect or I/O?"
+  extSub="collections, itertools, idioms →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="Quick API scan?"
+  refSub="Gotchas + Recall →"
+  prerequisites={[
+    { label: "Knowing which structure solves the task", linkText: "Python DSA Quick Reference", href: "../python-dsa-toolkit/" },
+    { label: "Basic Python control flow & data types", linkText: "Python Essentials", href: "../python-essentials/" },
+    { label: "Time & space cost of list/dict/set ops", linkText: "Python Big O Cheatsheet", href: "../python-big-o-cheatsheet/" },
+  ]}
+  readyIf="you know why buckets = [[]] * n aliases one list while [[] for _ in range(n)] creates independent lists."
+/>
+
+<StudySection tab="core" label="Core Types & Math" badge="4 sprints">
 
 Use this note when you already know which Python tool you need and want its syntax, methods, return behavior, or important gotchas.
 
@@ -24,11 +53,21 @@ Use this note when you already know which Python tool you need and want its synt
 
 This reference is organized by Python type and standard-library module. Algorithm templates and pattern recognition live in the quick reference and dedicated Pattern notes.
 
----
+<PatternSprint
+  id="string-operations"
+  tab="core"
+  num="1 / 4"
+  title="String Operations"
+  complexity="Immutable · ord/chr · ASCII"
+  minutes="4m"
+>
 
 ## String Operations
 
+> **Rule:** Strings are immutable—map lowercase letters with `ord(char) - ord('a')`, use `s.find(sub)` when missing returns `-1` (instead of raising `ValueError`), and remember `s.split()` without args collapses runs of whitespace.
+
 ### String Constants
+
 ```python
 import string
 string.ascii_lowercase  # 'abcdefghijklmnopqrstuvwxyz'
@@ -38,6 +77,7 @@ string.hexdigits        # '0123456789abcdefABCDEF'
 ```
 
 ### String Methods
+
 - `s.split(sep)` - Split string by separator (default: whitespace)
 - `s.join(iterable)` - Join iterable elements with separator `s`
 - `s.strip()` / `s.lstrip()` / `s.rstrip()` - Remove whitespace
@@ -49,11 +89,13 @@ string.hexdigits        # '0123456789abcdefABCDEF'
 - `s.count(sub)` - Count occurrences of substring
 
 ### Character-ASCII Conversion
+
 - `ord(char)` - Get ASCII/Unicode code point of a character (e.g., `ord('a')` -> 97)
 - `chr(code)` - Get character from ASCII/Unicode code point (e.g., `chr(97)` -> 'a')
 - Common pattern: `ord(char) - ord('a')` maps 'a'-'z' to 0-25
 
 **Character Counting Pattern for Lowercase Strings:**
+
 ```python
 # Count frequency of each character 'a'-'z'
 count = [0] * 26
@@ -62,31 +104,52 @@ for char in string:
 ```
 
 ### String Formatting
+
 ```python
 f"{value}"                    # f-strings (Python 3.6+)
 "{:.2f}".format(3.14159)     # Format to 2 decimal places
 ```
 
-### Check yourself
-
-1. Predict: `"a,b,,c".split(",")` and `" a  b ".split()`
-2. `"banana".find("x")` returns `-1`. What does `"banana".index("x")` do?
-3. Predict: `chr(ord("a") + 25)`
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Predict: <code>"a,b,,c".split(",")</code> and <code>" a  b ".split()</code></summary>
 
-1. `["a", "b", "", "c"]` and `["a", "b"]`. With an explicit separator you get an empty string between the two commas. With no argument, `split` treats any run of whitespace as one separator and ignores leading and trailing space.
-2. It raises `ValueError`. Use `find` when "not found" is a normal outcome.
-3. `"z"`
+`["a", "b", "", "c"]` and `["a", "b"]`. With an explicit separator you get an empty string between the two commas. With no argument, `split` treats any run of whitespace as one separator and ignores leading and trailing space.
 
 </details>
 
----
+<details>
+<summary>2. <code>"banana".find("x")</code> returns <code>-1</code>. What does <code>"banana".index("x")</code> do?</summary>
+
+It raises `ValueError`. Use `find` when "not found" is a normal outcome.
+
+</details>
+
+<details>
+<summary>3. Predict: <code>chr(ord("a") + 25)</code></summary>
+
+`"z"`
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sequence-operations"
+  tab="core"
+  num="2 / 4"
+  title="Sequence Operations (Lists & Slices)"
+  complexity="Dynamic array · Slicing copies"
+  minutes="4m"
+>
 
 ## Sequence Operations
 
+> **Rule:** `list.sort()` and `list.reverse()` mutate in place and return `None` (`sorted()` returns a new list); slicing always allocates a copy; and `[[]] * n` aliases every row to the same list.
+
 ### List Methods
+
 - `list.append(x)` - Add element to end (O(1))
 - `list.pop()` / `list.pop(i)` - Remove and return last/i-th element
 - `list.insert(i, x)` - Insert at index i (O(n))
@@ -100,6 +163,7 @@ f"{value}"                    # f-strings (Python 3.6+)
 - `list.index(x)` - Return index of first occurrence
 
 ### List Slicing
+
 ```python
 lst[start:end]          # Elements from start to end-1
 lst[start:]             # From start to end
@@ -111,6 +175,7 @@ lst[start:end:step]     # General form
 ```
 
 ### List Initialization Pitfall (2D Arrays / Buckets)
+
 Crucial for initializing hash table buckets (separate chaining) or graph adjacency lists.
 
 ```python
@@ -129,26 +194,46 @@ buckets[0].append(1)
 
 **Reason:** The `*` operator copies the *reference* of the mutable list `[]`, whereas the list comprehension executes the expression `[]` `n` times, creating `n` new lists.
 
-### Check yourself
-
-1. `lst = [1, 2, 3, 4, 5]`. Predict `lst[1:4]` and `lst[::-2]`.
-2. Spot the bug: `ordered = nums.sort()`
-3. Predict: `lst = [1, 2, 3, 2]; lst.remove(2); print(lst)`
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. <code>lst = [1, 2, 3, 4, 5]</code>. Predict <code>lst[1:4]</code> and <code>lst[::-2]</code>.</summary>
 
-1. `[2, 3, 4]` and `[5, 3, 1]`
-2. `list.sort()` sorts in place and returns `None`, so `ordered` is `None`. Use `ordered = sorted(nums)` to keep `nums` unchanged, or call `nums.sort()` on its own line.
-3. `[1, 3, 2]`. `remove` deletes only the first match.
+`[2, 3, 4]` and `[5, 3, 1]`
 
 </details>
 
----
+<details>
+<summary>2. Spot the bug: <code>ordered = nums.sort()</code></summary>
+
+`list.sort()` sorts in place and returns `None`, so `ordered` is `None`. Use `ordered = sorted(nums)` to keep `nums` unchanged, or call `nums.sort()` on its own line.
+
+</details>
+
+<details>
+<summary>3. Predict: <code>lst = [1, 2, 3, 2]; lst.remove(2); print(lst)</code></summary>
+
+`[1, 3, 2]`. `remove` deletes only the first match.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="builtin-iterables"
+  tab="core"
+  num="3 / 4"
+  title="Built-in Functions for Iterables"
+  complexity="Lazy transforms · key= selectors"
+  minutes="3m"
+>
 
 ## Built-in Functions for Iterables
 
+> **Rule:** `map`, `filter`, `zip`, `enumerate`, and `reversed` return lazy iterators—wrap them in `list(...)` or consume them in a loop, and note `zip` stops at the shortest iterable.
+
 ### Aggregation
+
 - `sum(iterable, start=0)` - Sum of elements
 - `min(iterable)` / `max(iterable)` - Minimum/maximum element
 - `min(iterable, key=func)` / `max(iterable, key=func)` - Min/max by custom key
@@ -157,6 +242,7 @@ buckets[0].append(1)
 - `any(iterable)` - True if any element is truthy
 
 ### Transformation
+
 - `map(func, iterable)` - Apply function to each element (returns iterator)
 - `filter(func, iterable)` - Filter elements (returns iterator)
 - `zip(*iterables)` - Combine iterables element-wise (returns iterator)
@@ -165,35 +251,57 @@ buckets[0].append(1)
 - `sorted(iterable, key=None, reverse=False)` - Return sorted list
 
 #### `zip()` Deep Dive
+
 *(See previous notes for detailed examples)*
 
 ### Construction
+
 - `list(iterable)` - Create list from iterable
 - `tuple(iterable)` - Create tuple from iterable
 - `set(iterable)` - Create set from iterable
 - `dict(iterable)` / `dict(**kwargs)` - Create dictionary
 - `range(stop)` / `range(start, stop, step)` - Integer sequence
 
-### Check yourself
-
-1. Predict: `max(["pear", "fig", "banana"], key=len)`
-2. Predict: `list(zip([1, 2, 3], "ab"))`
-3. What are `any([])` and `all([])`?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Predict: <code>max(["pear", "fig", "banana"], key=len)</code></summary>
 
-1. `"banana"`
-2. `[(1, "a"), (2, "b")]`. `zip` stops at the shortest input.
-3. `False` and `True`. No element is truthy, and no element is falsy.
+`"banana"`
 
 </details>
 
----
+<details>
+<summary>2. Predict: <code>list(zip([1, 2, 3], "ab"))</code></summary>
+
+`[(1, "a"), (2, "b")]`. `zip` stops at the shortest input.
+
+</details>
+
+<details>
+<summary>3. What are <code>any([])</code> and <code>all([])</code>?</summary>
+
+`False` and `True`. No element is truthy, and no element is falsy.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="math-numbers"
+  tab="core"
+  num="4 / 4"
+  title="Math, Numbers & Bitwise Ops"
+  complexity="Floor // · Arbitrary-precision int"
+  minutes="4m"
+>
 
 ## Math & Numbers
 
+> **Rule:** Python `//` rounds toward $-\infty$ (not toward zero like C/JS/Rust!) and `%` takes the sign of the divisor—use `int(a / b)` when a problem requires truncation toward zero.
+
 ### Arithmetic Operators
+
 ```python
 +, -, *, /              # Basic arithmetic
 //                      # Integer division (floor division)
@@ -203,6 +311,7 @@ divmod(a, b)            # Returns (a // b, a % b)
 ```
 
 ### Standard Math Functions (`import math`)
+
 ```python
 from math import ceil, floor, gcd, lcm, sqrt, log, log2, log10, inf, factorial, pow, pi
 
@@ -223,6 +332,7 @@ round(x, n)                         # Round to n places (built-in)
 ```
 
 ### Bitwise Operators
+
 ```python
 &                       # AND
 |                       # OR
@@ -234,26 +344,59 @@ bin(x)                  # Convert to binary string
 hex(x)                  # Convert to hexadecimal string
 ```
 
-### Check yourself
-
-1. Predict: `-7 // 2`, `-7 % 3`, `divmod(17, 5)`
-2. Predict: `5 & 3`, `5 ^ 3`, `1 << 4`
-3. `bin(10)` returns `"0b1010"`. How do you get just `"1010"`?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Predict: <code>-7 // 2</code>, <code>-7 % 3</code>, <code>divmod(17, 5)</code></summary>
 
-1. `-4`, `2`, `(3, 2)`. `//` rounds toward negative infinity, and `%` takes the sign of the divisor.
-2. `1`, `6`, `16`
-3. `bin(10)[2:]`, or `format(10, "b")`.
+`-4`, `2`, `(3, 2)`. `//` rounds toward negative infinity, and `%` takes the sign of the divisor.
 
 </details>
 
----
+<details>
+<summary>2. Predict: <code>5 &amp; 3</code>, <code>5 ^ 3</code>, <code>1 &lt;&lt; 4</code></summary>
+
+`1`, `6`, `16`
+
+</details>
+
+<details>
+<summary>3. <code>bin(10)</code> returns <code>"0b1010"</code>. How do you get just <code>"1010"</code>?</summary>
+
+`bin(10)[2:]`, or `format(10, "b")`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Types Complete — Ready for stdlib modules!"
+  body="Now that strings, lists, built-in iterables, and math semantics are solid, jump into collections/heapq/bisect or inspect the Cheat Sheet."
+  problems={[
+    { label: "Advanced Modules (collections/heapq)", href: "#advanced-data-structures--algorithms" },
+    { label: "Cheat Sheet & Debug", href: "#method-return-and-mutation-traps" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Modules, Idioms & I/O" badge="3 sprints">
+
+<PatternSprint
+  id="advanced-modules"
+  tab="extensions"
+  num="1 / 3"
+  title="collections, heapq, bisect, itertools & functools"
+  complexity="Stdlib algorithms · O(1)–O(log n)"
+  minutes="5m"
+>
 
 ## Advanced Data Structures & Algorithms
 
+> **Rule:** Reach for `collections` (`Counter`, `defaultdict`, `deque`), `heapq` (min-heap on a list), `bisect` (binary search boundaries), `itertools`, and `functools` (`@lru_cache(None)`, `cmp_to_key`) instead of reimplementing standard containers.
+
 ### `collections` Module
+
 ```python
 from collections import Counter, defaultdict, deque, OrderedDict
 
@@ -273,6 +416,7 @@ dq.rotate(n)                        # Rotate n steps right
 ```
 
 ### `heapq` Module (Min-Heap)
+
 ```python
 from heapq import heappush, heappop, heapify, nlargest, nsmallest
 
@@ -287,6 +431,7 @@ max_val = -heappop(heap)
 ```
 
 ### `bisect` Module (Binary Search)
+
 ```python
 from bisect import bisect_left, bisect_right, insort
 
@@ -302,6 +447,7 @@ if idx != len(arr) and arr[idx] == x:
 ```
 
 ### `itertools` Module
+
 ```python
 from itertools import accumulate, chain, combinations, permutations, product, groupby
 
@@ -313,6 +459,7 @@ product(iter, repeat=n)             # Cartesian product
 ```
 
 ### `functools` Module
+
 ```python
 from functools import lru_cache, reduce, cmp_to_key
 
@@ -322,26 +469,50 @@ def fib(n): ...
 sorted(items, key=cmp_to_key(func)) # Custom comparator
 ```
 
-### Check yourself
-
-1. Predict: `Counter("banana").most_common(1)`
-2. Predict: `dq = deque([1, 2, 3]); dq.rotate(1); print(dq)`
-3. `arr = [1, 3, 3, 5]`. After `insort(arr, 3)`, what is `bisect_right(arr, 3)`?
-4. You need the 3 largest values of a list. Which one call does it?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Predict: <code>Counter("banana").most_common(1)</code></summary>
 
-1. `[("a", 3)]`
-2. `deque([3, 1, 2])`. `rotate(1)` moves the last item to the front.
-3. `4`. `arr` is now `[1, 3, 3, 3, 5]`, and the first index past the 3s is 4.
-4. `heapq.nlargest(3, nums)`
+`[("a", 3)]`
 
 </details>
 
----
+<details>
+<summary>2. Predict: <code>dq = deque([1, 2, 3]); dq.rotate(1); print(dq)</code></summary>
+
+`deque([3, 1, 2])`. `rotate(1)` moves the last item to the front.
+
+</details>
+
+<details>
+<summary>3. <code>arr = [1, 3, 3, 5]</code>. After <code>insort(arr, 3)</code>, what is <code>bisect_right(arr, 3)</code>?</summary>
+
+`4`. `arr` is now `[1, 3, 3, 3, 5]`, and the first index past the 3s is `4`.
+
+</details>
+
+<details>
+<summary>4. You need the 3 largest values of a list. Which one call does it?</summary>
+
+`heapq.nlargest(3, nums)`
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="core-python-idioms"
+  tab="extensions"
+  num="2 / 3"
+  title="Core Python Idioms"
+  complexity="nonlocal · Unpacking · Generators"
+  minutes="3m"
+>
 
 ## Core Python Idioms
+
+> **Rule:** Use `nonlocal` when an inner DFS helper rebinds an outer scalar, destructure swaps/tails with tuple unpacking, and prefer generator expressions over temporary lists inside `sum(...)`/`any(...)`/`all(...)`.
 
 These are language features rather than algorithm patterns.
 
@@ -384,21 +555,31 @@ sum(x**2 for x in range(1_000_000))
 
 For task-to-tool choices and compact DSA idioms, use [Python DSA Quick Reference](../python-dsa-toolkit/).
 
----
+</PatternSprint>
+
+<PatternSprint
+  id="system-operators-io"
+  tab="extensions"
+  num="3 / 3"
+  title="System Limits, Operators & I/O"
+  complexity="Recursion limit · Types · stdin/stdout"
+  minutes="3m"
+>
 
 ## System & Recursion
 
+> **Rule:** Raise `sys.setrecursionlimit` for deep recursive trees/graphs (or better, rewrite iteratively so you cannot overflow the C stack), and check `is None` with identity (`is`), not `==`.
+
 ### Recursion Limit
-Python's default recursion limit is often 1000, which is too low for deep DFS problems (e.g., graphs/trees with 10^4 nodes).
+
+Python's default recursion limit is often 1000, which is too low for deep DFS problems (e.g., graphs/trees with $10^4$ nodes).
 
 ```python
 import sys
 sys.setrecursionlimit(2000) # Increase limit
 ```
 
----
-
-## Comparison & Logical Operators
+### Comparison & Logical Operators
 
 ```python
 ==, !=, <, <=, >, >=                # Comparison operators
@@ -407,9 +588,7 @@ in, not in                          # Membership operators
 and, or, not                        # Logical operators
 ```
 
----
-
-## Type Checking
+### Type Checking
 
 ```python
 type(obj)                           # Get type of object
@@ -417,9 +596,7 @@ isinstance(obj, class_or_tuple)     # Check instance
 issubclass(class, classinfo)        # Check subclass
 ```
 
----
-
-## Input/Output
+### Input/Output
 
 ```python
 # Reading input (for Kattis/competitive programming)
@@ -432,6 +609,48 @@ print(*values, sep=' ', end='\n')   # Print values
 print(f"{x:.2f}")                   # Formatted output
 ```
 
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Method Return and Mutation Traps
+
+| Code / Pattern | What actually happens | Safe alternative |
+|---|---|---|
+| `res = nums.sort()` | `nums.sort()` mutates in place and returns `None` | `res = sorted(nums)` or call `nums.sort()` on its own line |
+| `buckets = [[]] * n` | Every slot aliases the exact same `list` object | `buckets = [[] for _ in range(n)]` |
+| `s.index(sub)` when missing | Raises `ValueError` | `s.find(sub)` returns `-1` |
+| `s.split()` vs `s.split(" ")` | `split()` collapses whitespace and trims ends; `split(" ")` preserves empty tokens | Match separator rule explicitly |
+| `-7 // 2` vs C/JS/Rust | Python floors toward $-\infty$ (`-4`), not toward `0` (`-3`) | `int(-7 / 2)` for truncation toward zero |
+| `lst.remove(x)` | Removes only the **first** occurrence in $O(n)$ | Loop or comprehension if removing all |
+| `any([])` / `all([])` | `any([])` is `False`; `all([])` is `True` (vacuous truth) | Guard empty inputs when non-empty is required |
+| Deep DFS ($> 1000$ nodes) | Hits `RecursionError` at default stack limit | `sys.setrecursionlimit(...)` or explicit iterative stack |
+
+---
+
+## Stdlib Module Quick Lookup
+
+| Module | Key helpers | Use when... |
+|---|---|---|
+| `string` | `ascii_lowercase`, `digits` | Checking character sets without hardcoding |
+| `math` | `inf`, `ceil`, `floor`, `gcd`, `lcm`, `sqrt`, `log2` | Bounds, integer math, GCD/LCM |
+| `collections` | `Counter`, `defaultdict`, `deque`, `OrderedDict` | Counting, grouping, $O(1)$ both-end queues |
+| `heapq` | `heappush`, `heappop`, `heapify`, `nlargest`, `nsmallest` | Min-heap priority queue (negate for max-heap) |
+| `bisect` | `bisect_left`, `bisect_right`, `insort` | Lower/upper bounds in sorted lists |
+| `itertools` | `accumulate`, `chain`, `combinations`, `permutations`, `product`, `groupby` | Prefix sums and combinatorics |
+| `functools` | `lru_cache`, `reduce`, `cmp_to_key` | Memoized recursion and custom comparators |
+
+---
+
+## Final Recall
+
+1. Does `nums.sort()` return a sorted list or `None`? What about `sorted(nums)`?
+2. Why does `[[]] * n` break hash-table buckets, and how do you allocate `n` independent lists?
+3. What is the difference between `-7 // 2` and `int(-7 / 2)` in Python?
+4. When a character or substring might not exist, why prefer `s.find(sub)` over `s.index(sub)`?
+
 ---
 
 ## See Also
@@ -443,4 +662,4 @@ print(f"{x:.2f}")                   # Formatted output
 - [Two Pointers](../two_pointers/) — pointer invariants and movement rules
 - [Arrays & Hashing](../arrays_and_hashing/) — lookup, counting, and grouping patterns
 
----
+</StudySection>

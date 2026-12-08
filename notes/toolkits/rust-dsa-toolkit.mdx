@@ -12,7 +12,36 @@ tags:
   - quick-reference
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
 # Rust DSA Quick Reference
+
+> **Core rule:** Keep indices in `usize`, widen sums/products to `i64` before overflow, reach for `HashMap::entry` + `VecDeque` + `BinaryHeap<Reverse<T>>` + `partition_point`, and borrow (`&`) instead of `.clone()` inside hot loops.
+
+<NoteLaunchpad
+  coreCount={5}
+  extCount={2}
+  sprintTime="~3–5 min each"
+  coreLabel="Core Collections"
+  corePrompt="Solving in Rust?"
+  extLabel="Iterators, DP & Trees"
+  extPrompt="Recursion, trees & DP?"
+  extSub="Iterators, memo, Rc/Box →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="Need fast lookup?"
+  refSub="Quick-Pick + Gotchas →"
+  prerequisites={[
+    { label: "Ownership, borrowing, slices & enums", linkText: "Rust Essentials", href: "../rust-essentials/" },
+    { label: "Full std collection & iterator method APIs", linkText: "Rust Standard Library", href: "../rust-standard-library/" },
+    { label: "Worst/expected/amortized costs & clone traps", linkText: "Rust Big O Cheatsheet", href: "../rust-big-o-cheatsheet/" },
+  ]}
+  readyIf="you know why Rust only indexes Vec with usize and why BinaryHeap is a max-heap by default."
+/>
+
+<StudySection tab="core" label="Core Collections" badge="5 sprints">
 
 Use this note when you know the algorithm and need the Rust spelling. It gives one compact idiom per need. The pattern notes still own the invariant.
 
@@ -24,31 +53,18 @@ Use this note when you know the algorithm and need the Rust spelling. It gives o
 
 Baseline: `std` only (Rust 2021/2024 editions; repository crates use edition 2024). LeetCode does not let you add crates, so everything here is in the standard library.
 
----
-
-## Quick-Pick Table
-
-| When you need... | Reach for... | Remember |
-|---|---|---|
-| Fast membership or deduplication | `HashSet<T>` | `insert` returns `false` if the value was already there |
-| Key → value lookup | `HashMap<K, V>` | `get` returns `Option<&V>`, never a default |
-| Frequency counts | `HashMap<T, i32>` + `entry` | There is no `Counter`; `*map.entry(x).or_insert(0) += 1` |
-| Counts of `'a'..='z'` | `[i32; 26]` | Index with `(b - b'a') as usize` |
-| Stack, DFS, monotonic stack | `Vec<T>` | `push` / `pop` / `last` at the end |
-| Queue or BFS | `VecDeque<T>` | `push_back` / `pop_front` |
-| Repeated maximum | `BinaryHeap<T>` | It is a **max**-heap |
-| Repeated minimum or Dijkstra | `BinaryHeap<Reverse<T>>` | `std::cmp::Reverse` flips the order |
-| Lower / upper bound | `partition_point` | `binary_search` returns *some* match, not the first |
-| Sorted map with floor/ceiling queries | `BTreeMap` / `BTreeSet` | `range(x..).next()` is the ceiling |
-| k-th smallest without a full sort | `select_nth_unstable(k)` | Linear time, reorders the slice |
-| Adjacent pairs | `windows(2)` | Each window is a slice `&[T]` |
-| Memoized recursion | `HashMap<(usize, i32), i64>` or a `Vec` table | Tuples are valid keys; closures can't recurse |
-| Infinity sentinel | `i32::MAX`, `i64::MAX`, `f64::INFINITY` | Adding to `MAX` overflows |
-| Tuple-shaped keys, grid state | `(usize, usize)` | Tuples hash and compare by value |
-
----
+<PatternSprint
+  id="python-to-rust"
+  tab="core"
+  num="1 / 5"
+  title="Python → Rust & Integer Rules"
+  complexity="i32 vs i64 vs usize · div_euclid"
+  minutes="4m"
+>
 
 ## Python → Rust Cheat Sheet
+
+> **Rule:** `i32` is LeetCode's default integer, `i64` prevents overflow on sums/products, `usize` is required for indexing, and `/` / `%` truncate toward zero (use `div_euclid` / `rem_euclid` when matching Python floor division).
 
 | Python | Rust |
 |---|---|
@@ -75,24 +91,43 @@ Baseline: `std` only (Rust 2021/2024 editions; repository crates use edition 202
 
 Integer types matter. `i32` is the LeetCode default, `i64` holds sums and products that can pass about 2.1 billion, and `usize` is the only type you can index with. Convert explicitly with `as`.
 
-### Check yourself
-
-1. Translate `count[x] = count.get(x, 0) + 1` into Rust.
-2. What do `-7 / 2` and `-7 % 3` evaluate to in Rust? What do they give in Python?
-3. `nums` is a `Vec<i32>` and `i` is an `i32`. Why doesn't `nums[i]` compile?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Translate <code>count[x] = count.get(x, 0) + 1</code> into Rust.</summary>
 
-1. `*count.entry(x).or_insert(0) += 1;`
-2. Rust gives `-3` and `-1`: division rounds toward zero and `%` takes the sign of the left operand. Python gives `-4` and `2`. Use `(-7i32).div_euclid(2)` and `(-7i32).rem_euclid(3)` to get Python's answers.
-3. Rust only indexes with `usize`. Write `nums[i as usize]`, or keep `i` as a `usize` from the start.
+`*count.entry(x).or_insert(0) += 1;`
 
 </details>
 
----
+<details>
+<summary>2. What do <code>-7 / 2</code> and <code>-7 % 3</code> evaluate to in Rust? What do they give in Python?</summary>
+
+Rust gives `-3` and `-1`: division rounds toward zero and `%` takes the sign of the left operand. Python gives `-4` and `2`. Use `(-7i32).div_euclid(2)` and `(-7i32).rem_euclid(3)` to get Python's answers.
+
+</details>
+
+<details>
+<summary>3. <code>nums</code> is a <code>Vec&lt;i32&gt;</code> and <code>i</code> is an <code>i32</code>. Why doesn't <code>nums[i]</code> compile?</summary>
+
+Rust only indexes with `usize`. Write `nums[i as usize]`, or keep `i` as a `usize` from the start.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="counting-grouping"
+  tab="core"
+  num="2 / 5"
+  title="Counting, Membership & Grouping"
+  complexity="HashSet::insert · entry() · [i32; 26]"
+  minutes="3m"
+>
 
 ## Counting, Membership, and Grouping
+
+> **Rule:** Use `HashSet::insert(x)` to test-and-insert in one step (`false` means duplicate), `*map.entry(x).or_insert(0) += 1` / `.or_default().push(w)` for counting/grouping, and `[i32; 26]` for `'a'..='z'`.
 
 Use a `HashSet` when only presence matters and a `HashMap` when you need a value per key.
 
@@ -143,9 +178,36 @@ for b in "banana".bytes() {
 }
 ```
 
----
+#### Check Yourself
+
+<details>
+<summary>1. Write the one line that counts <code>x</code> in a <code>HashMap&lt;i32, i32&gt;</code> named <code>freq</code>.</summary>
+
+`*freq.entry(x).or_insert(0) += 1;`
+
+</details>
+
+<details>
+<summary>2. What does <code>HashSet::insert</code> return the second time you insert the same value?</summary>
+
+`false`. That return value is the duplicate check.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-queue-traversal"
+  tab="core"
+  num="3 / 5"
+  title="Stack, Queue & Grid Traversal"
+  complexity="Vec · VecDeque · i32 grid deltas"
+  minutes="4m"
+>
 
 ## Stack, Queue, and Traversal State
+
+> **Rule:** Use `Vec` (`push`/`pop`/`last`) for stacks, `VecDeque` (`push_back`/`pop_front`) for BFS queues, and compute grid neighbor offsets in `i32` before casting back to `usize` so `0 - 1` never underflows.
 
 A `Vec` is your stack. A `VecDeque` is your queue.
 
@@ -204,24 +266,29 @@ fn neighbours(r: usize, c: usize, rows: usize, cols: usize) -> Vec<(usize, usize
 }
 ```
 
-### Check yourself
-
-1. You need an unweighted shortest path. Which type holds the frontier, and which two methods do you call?
-2. Write the one line that counts `x` in a `HashMap<i32, i32>` named `freq`.
-3. What does `HashSet::insert` return the second time you insert the same value?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. You need an unweighted shortest path. Which type holds the frontier, and which two methods do you call?</summary>
 
-1. `VecDeque`, with `push_back` to enqueue and `pop_front` to dequeue.
-2. `*freq.entry(x).or_insert(0) += 1;`
-3. `false`. That return value is the duplicate check.
+`VecDeque`, with `push_back` to enqueue and `pop_front` to dequeue.
 
 </details>
 
----
+</PatternSprint>
+
+<PatternSprint
+  id="heaps-top-k"
+  tab="core"
+  num="4 / 5"
+  title="Heaps and Top-K"
+  complexity="BinaryHeap (max) · Reverse<T> (min)"
+  minutes="4m"
+>
 
 ## Heaps and Top-K
+
+> **Rule:** `BinaryHeap` is a **max-heap**—wrap values in `std::cmp::Reverse(x)` for a min-heap (or Dijkstra), cap a min-heap at size `k` for `k`-largest, and use `select_nth_unstable(k)` for an $O(n)$ one-off selection.
 
 `BinaryHeap` is a max-heap. Wrap values in `Reverse` to get a min-heap.
 
@@ -281,9 +348,44 @@ fn dijkstra(adj: &[Vec<(usize, i64)>], src: usize) -> Vec<i64> {
 
 For a one-off k-th element, `nums.select_nth_unstable(k)` runs in linear time and skips the heap.
 
----
+#### Check Yourself
+
+**1. Predict the output:**
+
+```rust
+let mut h = BinaryHeap::from(vec![2, 7, 4]);
+h.push(9);
+println!("{:?} {:?}", h.pop(), h.peek());
+```
+
+<details>
+<summary>1. Show answer — predict the <code>BinaryHeap</code> output above</summary>
+
+`Some(9) Some(7)`. It's a max-heap, so `pop` removes `9` and `peek` shows the new largest, `7`.
+
+</details>
+
+<details>
+<summary>2. You need the 3 smallest values out of a stream. Is that a <code>BinaryHeap&lt;i32&gt;</code> or a <code>BinaryHeap&lt;Reverse&lt;i32&gt;&gt;</code> capped at 3?</summary>
+
+A plain `BinaryHeap<i32>` (max-heap) capped at 3. The top is the largest of your 3 keepers, which is the one to evict when a smaller value arrives. This mirrors the k-largest case, where you keep a min-heap.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-sorting"
+  tab="core"
+  num="5 / 5"
+  title="Binary Search & Sorting"
+  complexity="partition_point · sort_unstable · total_cmp"
+  minutes="3m"
+>
 
 ## Binary Search and Sorting
+
+> **Rule:** Use `partition_point` for deterministic `bisect_left` (`|&x| x < t`) and `bisect_right` (`|&x| x <= t`), prefer `sort_unstable` when ties don't matter, and sort `f64` with `a.total_cmp(b)`.
 
 `partition_point` takes a predicate that is `true` for a prefix and `false` after it, and returns where the prefix ends. That gives you Python's `bisect_left` and `bisect_right`:
 
@@ -316,31 +418,42 @@ assert_eq!(order, vec![1, 2, 0]);
 
 `f64` doesn't implement `Ord`, so `sort()` won't compile on it. Use `v.sort_by(|a, b| a.total_cmp(b))`.
 
-### Check yourself
-
-1. Predict the output:
-
-   ```rust
-   let mut h = BinaryHeap::from(vec![2, 7, 4]);
-   h.push(9);
-   println!("{:?} {:?}", h.pop(), h.peek());
-   ```
-
-2. `nums` is sorted. Write one line that finds the first index whose value is at least `t`.
-3. You need the 3 smallest values out of a stream. Is that a `BinaryHeap<i32>` or a `BinaryHeap<Reverse<i32>>` capped at 3?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. <code>nums</code> is sorted. Write one line that finds the first index whose value is at least <code>t</code>.</summary>
 
-1. `Some(9) Some(7)`. It's a max-heap, so `pop` removes 9 and `peek` shows the new largest, 7.
-2. `let i = nums.partition_point(|&x| x < t);`
-3. A plain `BinaryHeap<i32>` (max-heap) capped at 3. The top is the largest of your 3 keepers, which is the one to evict when a smaller value arrives. This mirrors the k-largest case, where you keep a min-heap.
+`let i = nums.partition_point(|&x| x < t);`
 
 </details>
 
----
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Collections Complete — Move on to Iterators, DP & Trees!"
+  body="You've mastered Rust's integers, HashMap/HashSet, VecDeque, BinaryHeap, and sorting. Finish with Iterators, memoized recursion, and LeetCode's Box/Rc tree shapes."
+  problems={[
+    { label: "Iteration Helpers", href: "#iteration-helpers" },
+    { label: "Memoization, DP & Trees", href: "#memoization-dp-trees-and-lists" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Iterators, DP & Trees" badge="2 sprints">
+
+<PatternSprint
+  id="iteration-helpers"
+  tab="extensions"
+  num="1 / 2"
+  title="Iteration Helpers & Windows"
+  complexity="Lazy adapters · windows(2) · Prefix sums"
+  minutes="3m"
+>
 
 ## Iteration Helpers
+
+> **Rule:** Iterator adapters are lazy until consumed by `.sum()`, `.collect()`, `.count()`, or a `for` loop—and slice `.windows(2)` replaces Python's `itertools.pairwise` without extra allocations.
 
 ```rust
 let nums = vec![1, 4, 2, 8];
@@ -364,9 +477,20 @@ let range_sum = prefix[3] - prefix[1]; // nums[1..3] = 4 + 2
 
 Iterator adapters are lazy. Nothing runs until `sum`, `collect`, `count` or a `for` loop consumes them.
 
----
+</PatternSprint>
+
+<PatternSprint
+  id="memo-dp-trees-lists"
+  tab="extensions"
+  num="2 / 2"
+  title="Memoization, DP, Trees & Lists"
+  complexity="&mut memo · Box<ListNode> · Rc<RefCell>"
+  minutes="5m"
+>
 
 ## Memoization, DP, Trees, and Lists
+
+> **Rule:** Replace recursive closures and `nonlocal` with a named `fn` taking `&mut` state, walk `&Option<Rc<RefCell<TreeNode>>>` by borrowing instead of cloning subtrees, and rewire `Option<Box<ListNode>>` cleanly using `.take()`.
 
 A closure can't call itself, so memoized recursion is a plain function that takes the memo as `&mut`:
 
@@ -443,27 +567,62 @@ fn reverse_list(mut head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
 
 Cloning an `Rc` (`node.left.clone()`) only bumps a reference count. It doesn't copy the subtree.
 
-### Check yourself
+#### Check Yourself
 
-1. Spot the bug:
+**1. Spot the bug:**
 
-   ```rust
-   for r in 0..rows {
-       if grid[r - 1][0] == 1 { /* ... */ }
-   }
-   ```
-
-2. You wrote `let dfs = |i: usize| -> i32 { dfs(i + 1) };` and it won't compile. What's the usual fix?
-3. Does `vec![vec![0; 3]; 2]` share one inner vector the way Python's `[[0] * 3] * 2` does?
+```rust
+for r in 0..rows {
+    if grid[r - 1][0] == 1 { /* ... */ }
+}
+```
 
 <details>
-<summary>Answer</summary>
+<summary>1. Show answer — spot the <code>usize</code> bug above</summary>
 
-1. When `r` is `0`, `r - 1` underflows a `usize`. Debug builds panic with "attempt to subtract with overflow". Release builds wrap to a huge index, which then panics on the bounds check. Start the loop at `1`, or use `r.checked_sub(1)`.
-2. Make it a named `fn` and pass any shared state in as `&mut` parameters. Closures can't refer to themselves.
-3. No. `vec![elem; n]` clones `elem` for each row, so the rows are independent.
+When `r` is `0`, `r - 1` underflows a `usize`. Debug builds panic with "attempt to subtract with overflow". Release builds wrap to a huge index, which then panics on the bounds check. Start the loop at `1`, or use `r.checked_sub(1)`.
 
 </details>
+
+<details>
+<summary>2. You wrote <code>let dfs = |i: usize| -&gt; i32 &#123; dfs(i + 1) &#125;;</code> and it won't compile. What's the usual fix?</summary>
+
+Make it a named `fn` and pass any shared state in as `&mut` parameters. Closures can't refer to themselves.
+
+</details>
+
+<details>
+<summary>3. Does <code>vec![vec![0; 3]; 2]</code> share one inner vector the way Python's <code>[[0] * 3] * 2</code> does?</summary>
+
+No. `vec![elem; n]` clones `elem` for each row, so the rows are independent.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Quick-Pick Table
+
+| When you need... | Reach for... | Remember |
+|---|---|---|
+| Fast membership or deduplication | `HashSet<T>` | `insert` returns `false` if the value was already there |
+| Key → value lookup | `HashMap<K, V>` | `get` returns `Option<&V>`, never a default |
+| Frequency counts | `HashMap<T, i32>` + `entry` | There is no `Counter`; `*map.entry(x).or_insert(0) += 1` |
+| Counts of `'a'..='z'` | `[i32; 26]` | Index with `(b - b'a') as usize` |
+| Stack, DFS, monotonic stack | `Vec<T>` | `push` / `pop` / `last` at the end |
+| Queue or BFS | `VecDeque<T>` | `push_back` / `pop_front` |
+| Repeated maximum | `BinaryHeap<T>` | It is a **max**-heap |
+| Repeated minimum or Dijkstra | `BinaryHeap<Reverse<T>>` | `std::cmp::Reverse` flips the order |
+| Lower / upper bound | `partition_point` | `binary_search` returns *some* match, not the first |
+| Sorted map with floor/ceiling queries | `BTreeMap` / `BTreeSet` | `range(x..).next()` is the ceiling |
+| k-th smallest without a full sort | `select_nth_unstable(k)` | Linear time, reorders the slice |
+| Adjacent pairs | `windows(2)` | Each window is a slice `&[T]` |
+| Memoized recursion | `HashMap<(usize, i32), i64>` or a `Vec` table | Tuples are valid keys; closures can't recurse |
+| Infinity sentinel | `i32::MAX`, `i64::MAX`, `f64::INFINITY` | Adding to `MAX` overflows |
+| Tuple-shaped keys, grid state | `(usize, usize)` | Tuples hash and compare by value |
 
 ---
 
@@ -502,6 +661,15 @@ The helper is not the algorithm.
 
 ---
 
+## Final Recall
+
+1. Why does `0usize - 1` panic in debug mode, and how do you safely compute grid neighbors?
+2. Which wrapper turns `BinaryHeap` into a min-heap, and which heap keeps the 3 smallest elements from a stream?
+3. Why prefer `partition_point` over `binary_search` when duplicates can appear?
+4. How do you avoid cloning subtrees or calling recursive closures in Rust DFS?
+
+---
+
 ## See Also
 
 - [Rust Standard Library for DSA](../rust-standard-library/): full APIs by type
@@ -509,3 +677,5 @@ The helper is not the algorithm.
 - [Python DSA Quick Reference](../python-dsa-toolkit/): the same job in Python
 - [Julia DSA Quick Reference](../julia-dsa-toolkit/): the same job in Julia
 - [TypeScript DSA Quick Reference](../typescript-dsa-toolkit/): the same job in TypeScript
+
+</StudySection>

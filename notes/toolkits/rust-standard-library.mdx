@@ -12,7 +12,36 @@ tags:
   - reference
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
 # Rust Standard Library for DSA
+
+> **Core rule:** Distinguish owned vs. borrowed views (`String`/`&str`, `Vec<T>`/`&[T]`), handle `Option`/`Result` without blind unwraps, watch byte-vs-char indexing on UTF-8 strings, and use `entry()` + `BTree` ranges + `partition_point` for clean DSA code.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={5}
+  sprintTime="~3–5 min each"
+  coreLabel="Core Containers"
+  corePrompt="Checking APIs?"
+  extLabel="BTree, Iterators & Math"
+  extPrompt="Ordered sets, iterators or I/O?"
+  extSub="BTree, sort, Option, stdin →"
+  refLabel="Cheat Sheet & Debug"
+  refPrompt="60-sec API traps?"
+  refSub="Return Types + Traps →"
+  prerequisites={[
+    { label: "Ownership, borrowing, slices & pattern matching", linkText: "Rust Essentials", href: "../rust-essentials/" },
+    { label: "Choosing the right Rust DSA structure", linkText: "Rust DSA Quick Reference", href: "../rust-dsa-toolkit/" },
+    { label: "Worst/expected/amortized collection costs", linkText: "Rust Big O Cheatsheet", href: "../rust-big-o-cheatsheet/" },
+  ]}
+  readyIf="you know why s.len() counts UTF-8 bytes rather than chars, and why v.sort() returns () instead of a new Vec."
+/>
+
+<StudySection tab="core" label="Core Containers" badge="4 sprints">
 
 Use this note when you know which Rust type you need and want its methods, what they return, and when they panic.
 
@@ -31,9 +60,18 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet, VecDequ
 
 `Vec`, `String` and `Option` are always in scope.
 
----
+<PatternSprint
+  id="vec-and-slices"
+  tab="core"
+  num="1 / 4"
+  title="Vec and Slices"
+  complexity="Owned Vec<T> · Borrowed &[T] · Ranges"
+  minutes="4m"
+>
 
 ## Vec and Slices
+
+> **Rule:** `Vec<T>` owns heap elements while `&[T]` borrows a zero-copy slice view—remember `dedup()` only removes *consecutive* duplicates, `swap_remove(i)` is $O(1)$ but reorders, and `v.get(i)` avoids out-of-bounds panics.
 
 `Vec<T>` is Python's `list`. A slice `&[T]` is a borrowed view into part of a `Vec` (or an array), and most read-only methods live on slices.
 
@@ -85,31 +123,51 @@ d.push(1);
 
 Ranges follow Python's slice rules for the half-open part: `a..b` is `[a, b)`, `..b` starts at `0`, and `a..` runs to the end. `a..=b` includes `b`. There is no negative indexing and no step inside the brackets. Use `.iter().step_by(k)` for a step.
 
-### Check yourself
+#### Check Yourself
 
-1. Predict the output:
+**1. Predict the output:**
 
-   ```rust
-   let mut v = vec![10, 20, 30, 40];
-   let x = v.swap_remove(0);
-   println!("{x} {:?}", v);
-   ```
-
-2. What does `vec![3, 3, 1, 3].dedup()` leave in the vector?
-3. `v` might be empty. Write a line that reads the last element without panicking and falls back to `0`.
+```rust
+let mut v = vec![10, 20, 30, 40];
+let x = v.swap_remove(0);
+println!("{x} {:?}", v);
+```
 
 <details>
-<summary>Answer</summary>
+<summary>1. Show answer — predict the <code>swap_remove</code> output above</summary>
 
-1. `10 [40, 20, 30]`. The last element moves into the gap at index 0.
-2. `[3, 1, 3]`. Only *consecutive* duplicates are removed.
-3. `let last = v.last().copied().unwrap_or(0);`
+`10 [40, 20, 30]`. The last element moves into the gap at index `0`.
 
 </details>
 
----
+<details>
+<summary>2. What does <code>vec![3, 3, 1, 3].dedup()</code> leave in the vector?</summary>
+
+`[3, 1, 3]`. Only *consecutive* duplicates are removed.
+
+</details>
+
+<details>
+<summary>3. <code>v</code> might be empty. Write a line that reads the last element without panicking and falls back to <code>0</code>.</summary>
+
+`let last = v.last().copied().unwrap_or(0);`
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="strings-and-characters"
+  tab="core"
+  num="2 / 4"
+  title="Strings and Characters"
+  complexity="UTF-8 bytes · as_bytes() · char math"
+  minutes="5m"
+>
 
 ## Strings and Characters
+
+> **Rule:** `String::len()` counts **bytes** (not chars) and `s[0]` does not compile—use `s.as_bytes()` for $O(1)$ ASCII indexing, `s.chars().collect::<Vec<char>>()` for random Unicode indexing, and `s.push` / `s.push_str` for $O(n)$ building.
 
 A `String` is an owned, growable, UTF-8 buffer. A `&str` is a borrowed view of one. Every string literal is a `&str`. `len()` counts **bytes**, and you can't write `s[i]`.
 
@@ -169,24 +227,43 @@ Build strings by pushing into one `String` (`s.push(c)`, `s.push_str(t)`, or `s 
 
 `format!("{a}-{b}")` works like an f-string and returns a `String`. `{:?}` prints debug output such as vectors and tuples, and `{:.2}` prints two decimal places.
 
-### Check yourself
-
-1. What is `"héllo".len()`? What is `"héllo".chars().count()`?
-2. Why doesn't `let first = s[0];` compile for a `String`, and what do you write instead for ASCII input?
-3. Predict: `((b'z' - b'a' + 1) % 26 + b'a') as char`
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. What is <code>"héllo".len()</code>? What is <code>"héllo".chars().count()</code>?</summary>
 
-1. `6` and `5`. `é` takes two bytes in UTF-8.
-2. `String` doesn't implement integer indexing, because a byte position might land in the middle of a character. Use `s.as_bytes()[0]` (a `u8`), or `s.chars().next()` for an `Option<char>`.
-3. `'a'`. `'z'` shifted by one wraps back to the start of the alphabet.
+`6` and `5`. `é` takes two bytes in UTF-8.
 
 </details>
 
----
+<details>
+<summary>2. Why doesn't <code>let first = s[0];</code> compile for a <code>String</code>, and what do you write instead for ASCII input?</summary>
+
+`String` doesn't implement integer indexing, because a byte position might land in the middle of a character. Use `s.as_bytes()[0]` (a `u8`), or `s.chars().next()` for an `Option<char>`.
+
+</details>
+
+<details>
+<summary>3. Predict: <code>((b'z' - b'a' + 1) % 26 + b'a') as char</code></summary>
+
+`'a'`. `'z'` shifted by one wraps back to the start of the alphabet.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="hashmap-and-hashset"
+  tab="core"
+  num="3 / 4"
+  title="HashMap and HashSet"
+  complexity="O(1) expected · entry() · Arbitrary order"
+  minutes="3m"
+>
 
 ## HashMap and HashSet
+
+> **Rule:** `HashMap::insert` returns the displaced `Option<V>`, `HashSet::insert` returns `bool`, `entry()` updates in one lookup, and iteration order is randomized per run (`f64` cannot be a key).
 
 `HashMap<K, V>` is Python's `dict` and `HashSet<T>` is `set`. Keys need `Hash + Eq`. Integers, `char`, `String`, `&str`, tuples, `Vec` and arrays all qualify; `f64` doesn't.
 
@@ -229,9 +306,36 @@ let either: HashSet<i32> = s.union(&t).copied().collect();      // s | t
 let only_s: HashSet<i32> = s.difference(&t).copied().collect(); // s - t
 ```
 
----
+#### Check Yourself
+
+<details>
+<summary>1. Predict: <code>m.insert("k", 1); let r = m.insert("k", 2);</code> What is <code>r</code>, and what does <code>m["k"]</code> hold now?</summary>
+
+`r` is `Some(1)`, the old value, and `m["k"]` is `2`.
+
+</details>
+
+<details>
+<summary>2. You <code>println!</code> the contents of a <code>HashMap</code> and a test fails because the order differs from the expected output. What are two fixes?</summary>
+
+Collect the entries into a `Vec` and sort it before printing, or use a `BTreeMap`, which iterates in key order.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="vecdeque-and-binaryheap"
+  tab="core"
+  num="4 / 4"
+  title="VecDeque and BinaryHeap"
+  complexity="Ring buffer O(1) · Max-heap / Reverse"
+  minutes="3m"
+>
 
 ## VecDeque and BinaryHeap
+
+> **Rule:** `VecDeque` is a ring buffer with $O(1)$ access at both ends **and** by index (`dq.get(i)`), while `BinaryHeap` is a max-heap (`BinaryHeap::from(vec)` heapifies in $O(n)$, `Reverse` gives a min-heap).
 
 `VecDeque<T>` is `collections.deque`: a ring buffer with fast operations at both ends.
 
@@ -266,9 +370,33 @@ let Some(Reverse((pri, name))) = h.pop() else { panic!("empty") };
 // pri == 1, name == "a"
 ```
 
----
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core Containers Done — Add BTree, Iterators & Option/Result!"
+  body="Now cover Rust's sorted maps (BTreeMap/BTreeSet), sorting tie-breakers, lazy iterator pipelines, integer overflow rules, and fast stdin."
+  problems={[
+    { label: "BTreeMap and BTreeSet", href: "#btreemap-and-btreeset" },
+    { label: "Sorting and Searching", href: "#sorting-and-searching" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="BTree, Iterators & Math" badge="5 sprints">
+
+<PatternSprint
+  id="btreemap-btreeset"
+  tab="extensions"
+  num="1 / 5"
+  title="BTreeMap and BTreeSet"
+  complexity="O(log n) · Floor / Ceiling · Sorted order"
+  minutes="3m"
+>
 
 ## BTreeMap and BTreeSet
+
+> **Rule:** Use `BTreeSet` / `BTreeMap` whenever you need sorted iteration, `first()`/`last()`, or `range()` floor/ceiling queries—and use `BTreeMap<T, usize>` counts to model a sorted multiset.
 
 These are sorted versions of `HashMap` and `HashSet`. Use them when you need ordered iteration, the smallest or largest key, or a floor or ceiling query. Python has no equivalent in its standard library; `sortedcontainers` is the usual stand-in.
 
@@ -292,24 +420,29 @@ let in_range: Vec<_> = map.range(2..=5).collect(); // [(&3, &"c")]
 
 `BTreeSet` keeps one copy of each value. To keep a sorted multiset, use a `BTreeMap<i32, usize>` of counts and remove a key when its count reaches zero.
 
-### Check yourself
-
-1. Predict: `m.insert("k", 1); let r = m.insert("k", 2);` What is `r`, and what does `m["k"]` hold now?
-2. A `BTreeSet<i32>` holds `{2, 5, 9}`. Write the expression for the smallest value that is at least `6`, and give its result.
-3. You `println!` the contents of a `HashMap` and a test fails because the order differs from the expected output. What are two fixes?
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. A <code>BTreeSet&lt;i32&gt;</code> holds <code>&#123;2, 5, 9&#125;</code>. Write the expression for the smallest value that is at least <code>6</code>, and give its result.</summary>
 
-1. `r` is `Some(1)`, the old value, and `m["k"]` is `2`.
-2. `set.range(6..).next()` gives `Some(&9)`.
-3. Collect the entries into a `Vec` and sort it before printing, or use a `BTreeMap`, which iterates in key order.
+`set.range(6..).next()` gives `Some(&9)`.
 
 </details>
 
----
+</PatternSprint>
+
+<PatternSprint
+  id="sorting-and-searching"
+  tab="extensions"
+  num="2 / 5"
+  title="Sorting and Searching"
+  complexity="sort returns () · Ordering::then · partition_point"
+  minutes="3m"
+>
 
 ## Sorting and Searching
+
+> **Rule:** `sort` mutates in place and returns `()`, chain multi-key comparators with `Ordering::then`, use `sort_by_cached_key` when keys allocate, and use `partition_point` instead of `binary_search` for first/last bounds.
 
 Sorting methods sort in place and return `()`, so `let v2 = v.sort();` gives you `()`, not a vector.
 
@@ -345,9 +478,29 @@ v.partition_point(|&x| x <= 3);   // 3: bisect_right
 
 To insert while keeping the order, use `let i = v.partition_point(|&x| x < val); v.insert(i, val);`. That's the same as Python's `insort`.
 
----
+#### Check Yourself
+
+<details>
+<summary>1. What is <code>v.partition_point(|&amp;x| x &lt; 4)</code> for <code>v = [1, 3, 3, 5]</code>?</summary>
+
+`3`. Three values are less than `4`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="iterators-pipeline"
+  tab="extensions"
+  num="3 / 5"
+  title="Iterators & Pipelines"
+  complexity="iter vs iter_mut vs into_iter · Lazy"
+  minutes="4m"
+>
 
 ## Iterators
+
+> **Rule:** `.iter()` borrows (`&T`), `.into_iter()` consumes (`T`), widen `.sum::<i64>()` with `.map(|&x| x as i64)` so large sums never overflow `i32`, and remember `max_by_key` breaks ties in favor of the **last** max while `min_by_key` picks the **first**.
 
 Three ways to iterate a collection:
 
@@ -393,24 +546,36 @@ let running = nums.iter().fold(0, |acc, &x| acc + x); // reduce()
 
 `max_by_key` returns the **last** of several equal maxima, and `min_by_key` returns the **first** of several equal minima.
 
-### Check yourself
-
-1. Predict: `vec![2, 9, 9, 1].iter().enumerate().max_by_key(|&(_, &x)| x).unwrap().0`
-2. What is `v.partition_point(|&x| x < 4)` for `v = [1, 3, 3, 5]`?
-3. `let total: i32 = nums.iter().sum();` panics on a large input. Rewrite it so it doesn't.
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Predict: <code>vec![2, 9, 9, 1].iter().enumerate().max_by_key(|&amp;(_, &amp;x)| x).unwrap().0</code></summary>
 
-1. `2`. The two 9s tie, and `max_by_key` returns the later one, at index 2.
-2. `3`. Three values are less than 4.
-3. `let total: i64 = nums.iter().map(|&x| x as i64).sum();`
+`2`. The two 9s tie, and `max_by_key` returns the later one, at index `2`.
 
 </details>
 
----
+<details>
+<summary>2. <code>let total: i32 = nums.iter().sum();</code> panics on a large input. Rewrite it so it doesn't.</summary>
+
+`let total: i64 = nums.iter().map(|&x| x as i64).sum();`
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="integers-math-option-result"
+  tab="extensions"
+  num="4 / 5"
+  title="Integers, Math, Option & Result"
+  complexity="Overflow · Bitwise ! · Option/Result"
+  minutes="5m"
+>
 
 ## Integers and Math
+
+> **Rule:** Widen to `i64` *before* multiplying or summing, remember `as` silently wraps/truncates, use `!` (not `~`) for bitwise NOT, and reach for `checked_*`/`unwrap_or`/`copied()`/`take()` to handle `Option` and `Result` cleanly.
 
 | Type | Range | Typical use |
 |---|---|---|
@@ -449,9 +614,7 @@ fn gcd(a: u64, b: u64) -> u64 {
 
 Bit tricks work on every integer type: `& | ^ ! << >>`. Note that bitwise NOT is `!`, not `~`. Useful helpers include `x.count_ones()`, `x.trailing_zeros()`, `x.leading_zeros()` and `x.is_power_of_two()` (the last one is for unsigned types).
 
----
-
-## Option and Result
+### Option and Result
 
 Every "maybe missing" value is an `Option<T>`, and every "might fail" value is a `Result<T, E>`.
 
@@ -480,24 +643,43 @@ let maybe = "x".parse::<i32>().ok();            // None
 | `take()` | Moves the value out and leaves `None` (linked lists) |
 | `?` | In a function returning `Option`/`Result`, returns early on `None`/`Err` |
 
-### Check yourself
-
-1. Predict: `300i32 as u8`, `(-7i32).rem_euclid(3)`, `5u32.checked_sub(7)`
-2. What does `3i32.abs_diff(-4)` return, and what type is it?
-3. Rewrite `let x = v.get(i).unwrap();` so an out-of-range `i` gives `0` instead of a panic, assuming `v: Vec<i32>`.
+#### Check Yourself
 
 <details>
-<summary>Answer</summary>
+<summary>1. Predict: <code>300i32 as u8</code>, <code>(-7i32).rem_euclid(3)</code>, <code>5u32.checked_sub(7)</code></summary>
 
-1. `44`, `2`, `None`
-2. `7`, as a `u32`. The unsigned result can hold any difference without overflowing.
-3. `let x = v.get(i).copied().unwrap_or(0);`
+`44`, `2`, `None`
 
 </details>
 
----
+<details>
+<summary>2. What does <code>3i32.abs_diff(-4)</code> return, and what type is it?</summary>
+
+`7`, as a `u32`. The unsigned result can hold any difference without overflowing.
+
+</details>
+
+<details>
+<summary>3. Rewrite <code>let x = v.get(i).unwrap();</code> so an out-of-range <code>i</code> gives <code>0</code> instead of a panic, assuming <code>v: Vec&lt;i32&gt;</code>.</summary>
+
+`let x = v.get(i).copied().unwrap_or(0);`
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="reading-input-running"
+  tab="extensions"
+  num="5 / 5"
+  title="Reading Input & Running Locally"
+  complexity="read_to_string · BufWriter · Debug overflow"
+  minutes="3m"
+>
 
 ## Reading Input and Running a File
+
+> **Rule:** Read stdin once with `read_to_string` + `split_ascii_whitespace`, buffer output in `BufWriter`, and compile local practice files without `-O` so integer overflow panics loudly during testing.
 
 LeetCode calls your method directly. For Kattis, Codeforces and other judges that use stdin, read everything at once and split it:
 
@@ -547,6 +729,47 @@ rustc --edition 2021 two_sum.rs -o /tmp/two_sum && /tmp/two_sum
 
 Debug builds (the default for `rustc` without `-O`) panic on integer overflow, which is what you want while practising.
 
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Return-Type & Panic Traps
+
+| Expression | What actually happens | Safe pattern |
+|---|---|---|
+| `let sorted = v.sort();` | `v.sort()` mutates in place and returns `()` | Call `v.sort()` as a statement |
+| `m.insert(k, v)` | Overwrites and returns the **old** `Option<V>` | Read the returned `Option` if needed |
+| `s.len()` on `"héllo"` | Returns **6 bytes** (`é` = 2 bytes), not 5 chars | `s.chars().count()` for Unicode char count |
+| `s[0]` on a `String` | Does not compile (UTF-8 boundary safety) | `s.as_bytes()[0]` for ASCII, `s.chars().next()` for Unicode |
+| `v.dedup()` on `[3, 3, 1, 3]` | Leaves `[3, 1, 3]` (only consecutive runs) | `v.sort_unstable(); v.dedup();` |
+| `max_by_key` vs `min_by_key` | `max_by_key` picks the **last** equal max; `min_by_key` picks the **first** equal min | Invert key or compare explicitly if tie-break differs |
+| `300i32 as u8` / `-1i32 as usize` | `as` **never panics**: wraps/truncates (`44` / `usize::MAX`) | Check bounds or use `try_from` / `checked_*` |
+| `nums.iter().sum::<i32>()` | Panics in debug (wraps in release) on `> 2.1B` | `nums.iter().map(\|&x\| x as i64).sum::<i64>()` |
+
+---
+
+## Collection Quick Reference
+
+| Structure | Ordering | Key capabilities |
+|---|---|---|
+| `Vec<T>` / `&[T]` | Indexed | `push`, `pop`, `swap_remove`, `partition_point`, `windows`, `chunks` |
+| `String` / `&str` | UTF-8 | `as_bytes()`, `chars()`, `bytes()`, `push_str`, `split_whitespace` |
+| `HashMap<K, V>` / `HashSet<T>` | Unordered (random) | `entry()`, `or_insert(0)`, `or_default()`, `intersection`/`union`/`difference` |
+| `BTreeMap<K, V>` / `BTreeSet<T>` | Sorted by key | `first()`, `last()`, `pop_first()`, `range(a..b)` for floor/ceiling |
+| `VecDeque<T>` | Ring buffer | $O(1)$ `push_front`/`pop_front`/`push_back`/`pop_back`/`get(i)` |
+| `BinaryHeap<T>` | Max-heap | `BinaryHeap::from(vec)` ($O(n)$), wrap in `Reverse(x)` for min-heap |
+
+---
+
+## Final Recall
+
+1. What is the difference between `s.len()`, `s.as_bytes()[i]`, and `s.chars().count()`?
+2. Why does `v.sort()` fail if assigned to a variable, and which `BinaryHeap` method builds a heap in $O(n)$?
+3. How do you get ceiling (`>= x`) and floor (`<= x`) queries on a `BTreeSet<i32>`?
+4. Why does `v.get(i).copied().unwrap_or(0)` avoid both panics and reference-type mismatches?
+
 ---
 
 ## See Also
@@ -555,3 +778,5 @@ Debug builds (the default for `rustc` without `-O`) panic on integer overflow, w
 - [Rust Big O Cheatsheet](../rust-big-o-cheatsheet/): what each operation costs
 - [Python Standard Library for DSA](../python_builtins_for_leetcode/): the same reference for Python
 - [TypeScript Standard Library for DSA](../typescript-standard-library/): the same reference for TypeScript
+
+</StudySection>
