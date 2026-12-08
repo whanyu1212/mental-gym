@@ -1,0 +1,302 @@
+---
+title: Python — Start Here
+slug: python-start-here
+description: Run a first Python program and pytest test with Mental Gym's uv environment.
+category: Languages
+order: -8
+status: stable
+kind: concept
+tags:
+  - python
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Python — Start Here
+
+> **Core rule:** Keep your terminal at the repository root and run commands through `uv run ...` so `pyproject.toml`, `uv.lock`, and `build/scratch/` imports stay predictable.
+
+<NoteLaunchpad
+  coreCount={4}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Setup"
+  corePrompt="First time?"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Need quick commands?"
+  refSub="Commands & fixes →"
+  prerequisites={[
+    { label: "Terminal basics (changing directories and running commands)" },
+    { label: "Python 3.10+ compatibility (as declared in pyproject.toml)" },
+    { label: "Mental Gym Python track overview", linkText: "Python Track", href: "../../learn/python/" },
+  ]}
+  readyIf="you have a terminal open at your Mental Gym clone root and want one working program plus a passing pytest test."
+/>
+
+<StudySection tab="core" label="Core Setup" badge="4 sprints">
+
+## Setup & First Run
+
+Work through these **4 short sprints** from the repository root so your Python environment matches the repository lockfile.
+
+<PatternSprint
+  id="install-python-uv"
+  tab="core"
+  num="1 / 4"
+  title="Install Python & uv"
+  complexity="Toolchain · 3.10+"
+  minutes="3m"
+>
+
+### 1. Install the Tools
+
+> **Rule:** Install Python 3.10+ and let **`uv`** manage isolated virtual environments and locked dependencies automatically.
+
+- **Supported Python versions:** Install a supported Python 3 release from the [official Python downloads page](https://www.python.org/downloads/). This repository currently accepts **Python 3.10** and newer compatible 3.x releases, as declared in `pyproject.toml`.
+- **Use `uv` for environments:** The repository uses [uv](https://docs.astral.sh/uv/) to install Python when needed, create an isolated environment, and install locked dependencies.
+- **Verify the installation:** Follow uv's [official installation guide](https://docs.astral.sh/uv/getting-started/installation/), reopen your terminal if needed, and verify `uv --version`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does this repository rely on <code>{"uv"}</code> instead of global <code>{"pip"}</code>?</summary>
+
+`uv` creates an isolated environment tied to `pyproject.toml` and `uv.lock` (and can install the right Python version if missing), keeping every developer and CI run on identical locked versions.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="repo-uv-sync"
+  tab="core"
+  num="2 / 4"
+  title="Sync From the Repo Root"
+  complexity="uv sync --locked"
+  minutes="3m"
+>
+
+### 2. Set Up From the Repository Root
+
+> **Rule:** Confirm you are at the Git root first, then run `uv sync --locked` and prefix all tool invocations with `uv run ...`.
+
+- **Confirm your working directory:** Open a terminal, change into your clone, and verify `git rev-parse --show-toplevel` prints the directory you just entered:
+
+```bash
+cd /path/to/mental-gym
+git rev-parse --show-toplevel
+```
+
+- **Sync locked dependencies and check versions:** From the repository root, install the locked dependencies and verify the interpreter `uv` selected:
+
+```bash
+uv sync --locked
+uv run python --version
+uv run pytest --version
+```
+
+- **Why `uv run ...`?** It checks the lockfile and runs the command inside the repository's environment even when that virtual environment is not manually activated in your shell.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>{"uv run python"}</code> safer than bare <code>{"python"}</code> in this repo?</summary>
+
+Bare `python` resolves to whatever global or system interpreter happens to be on `PATH`. `uv run python` always executes inside the repository's synced environment without needing manual `source .venv/bin/activate`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Environment Synced — Write & Test Code Next"
+  body="Your uv environment is verified at the repository root. Next, create a disposable script in build/scratch/ and test it with pytest."
+  problems={[
+    { label: "Continue to Scratch Program", href: "#3-keep-experiments-in-an-ignored-scratch-directory" },
+    { label: "Python Learning Track", href: "../../learn/python/" },
+  ]}
+/>
+
+<PatternSprint
+  id="scratch-python-program"
+  tab="core"
+  num="3 / 4"
+  title="Write & Run a Scratch Program"
+  complexity="build/scratch/"
+  minutes="4m"
+>
+
+### 3. Keep Experiments in an Ignored Scratch Directory
+
+> **Rule:** Place disposable practice files under gitignored `build/scratch/` and guard entry-point execution with `if __name__ == "__main__":`.
+
+- **Create the scratch folder** (assuming you are still at the repository root; the repository ignores `build/`):
+
+```bash
+mkdir -p build/scratch
+```
+
+- **Create `build/scratch/python_first.py`:**
+
+```python
+def normalize_scores(scores: list[int]) -> list[float]:
+    """Scale non-empty scores by their positive maximum."""
+    if not scores:
+        raise ValueError("scores must not be empty")
+
+    maximum = max(scores)
+    if maximum <= 0:
+        raise ValueError("maximum score must be positive")
+
+    return [round(score / maximum, 2) for score in scores]
+
+
+def main() -> None:
+    print(normalize_scores([2, 3, 4]))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+- **Run it from the repository root:**
+
+```bash
+uv run python build/scratch/python_first.py
+```
+
+- **Expected output:**
+
+```text
+[0.5, 0.75, 1.0]
+```
+
+- **Why guard `main()`?** The `if __name__ == "__main__":` guard runs `main()` when the file is executed directly, but does **not** run it when a test imports `normalize_scores`.
+
+#### Check Yourself
+
+<details>
+<summary>1. What happens during <code>{"pytest"}</code> import if you omit <code>{"if __name__ == \"__main__\":"}</code> and call <code>{"main()"}</code> at top level?</summary>
+
+Importing `normalize_scores` from `python_first` would immediately execute `main()` and print to stdout as a side effect of importing the module.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="add-first-pytest"
+  tab="core"
+  num="4 / 4"
+  title="Add & Run a Pytest Test"
+  complexity="pytest -q"
+  minutes="3m"
+>
+
+### 4. Add One Test
+
+> **Rule:** Keep scratch tests alongside your scratch module in `build/scratch/` and verify both happy-path values and raised exceptions.
+
+- **Create `build/scratch/test_python_first.py`:**
+
+```python
+import pytest
+
+from python_first import normalize_scores
+
+
+def test_normalize_scores() -> None:
+    assert normalize_scores([2, 3, 4]) == [0.5, 0.75, 1.0]
+
+    with pytest.raises(ValueError, match="must not be empty"):
+        normalize_scores([])
+```
+
+- **Run just that test from the repository root:**
+
+```bash
+uv run pytest build/scratch/test_python_first.py -q
+```
+
+- **Expected result:** Pytest should report `1 passed`. A passing test exits with status code `0`, which is what local scripts and CI use to recognize success.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"with pytest.raises(ValueError, match=\"must not be empty\"):"}</code> fail if the function returns <code>{"[]"}</code> instead of raising?</summary>
+
+`pytest.raises` expects the wrapped block to raise the specified exception type matching the regex pattern; if the call returns normally, the context manager marks the test as failed.
+
+</details>
+
+<details>
+<summary>2. Why does <code>{"from python_first import normalize_scores"}</code> work inside <code>{"build/scratch/test_python_first.py"}</code>?</summary>
+
+Pytest adds the test file's directory (`build/scratch/`) to `sys.path`, so keeping both `python_first.py` and `test_python_first.py` in `build/scratch/` lets the import resolve directly.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Command Cheat Sheet
+
+Run every command from the Mental Gym repository root:
+
+| Task | Command | What it verifies |
+|---|---|---|
+| Confirm repo root | `git rev-parse --show-toplevel` | Ensures `pyproject.toml` and `uv.lock` are in scope |
+| Sync environment | `uv sync --locked` | Installs locked Python dependencies cleanly |
+| Check tool versions | `uv run python --version && uv run pytest --version` | Confirms repo-managed interpreter & test runner |
+| Run scratch script | `uv run python build/scratch/python_first.py` | Executes `main()` inside the repo venv |
+| Run focused test | `uv run pytest build/scratch/test_python_first.py -q` | Exits `0` with `1 passed` |
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `uv: command not found` | `uv` installer isn't on `PATH` yet | Finish the uv installation, reopen your terminal, and check `uv --version`. |
+| uv cannot find `pyproject.toml` | Running from outside the repo root | Run `git rev-parse --show-toplevel`, then `cd` to the printed directory. |
+| uv rejects the Python version | Required Python 3.10+ missing locally | Run `uv python install 3.11`, then repeat `uv sync --locked`. |
+| An import fails during the scratch test | Program and test aren't paired or named right | Keep the program and test together in `build/scratch/`, use the filenames shown above, and run pytest from the repository root. |
+| `python` and `uv run python` report different versions | Global interpreter vs. uv-owned venv | That is normal when uv owns a virtual environment. Use the `uv run` version for this repo. |
+
+---
+
+## Common Pitfalls
+
+1. **Running `pytest` or `python` bare** — Always prefix with `uv run` so imports and dependency versions match `uv.lock`.
+2. **Putting scratch files in `src/` or `web/`** — Keep disposable experiments in gitignored `build/scratch/`.
+3. **Top-level side effects without `__name__ == "__main__"`** — Guard script output so tests can import helper functions cleanly.
+
+---
+
+## Final Recall
+
+Before moving on to core Python language idioms, make sure you can answer:
+
+1. Which directory must your terminal stay in for `uv sync --locked` and `uv run`?
+2. Why does `python_first.py` wrap `main()` inside `if __name__ == "__main__":`?
+3. What exit status code indicates a passing `pytest` run?
+
+---
+
+## Next & Official References
+
+Next, learn the core language model in [Python Essentials](../python-essentials/), then return to the [Python learning track](../../learn/python/).
+
+- [Python downloads](https://www.python.org/downloads/)
+- [The Python Tutorial](https://docs.python.org/3/tutorial/)
+- [Installing packages in a virtual environment](https://packaging.python.org/en/latest/guides/installing-using-pip-and-virtual-environments/)
+- [uv installation](https://docs.astral.sh/uv/getting-started/installation/)
+- [uv projects and environments](https://docs.astral.sh/uv/guides/projects/)
+
+</StudySection>

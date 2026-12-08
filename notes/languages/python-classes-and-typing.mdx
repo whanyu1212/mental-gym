@@ -1,0 +1,615 @@
+---
+title: Python Classes, Decorators, and Typing
+slug: python-classes-and-typing
+description: Properties, common decorators, and generic typing tools (TypeVar, Generic, cast) for reusable Python code.
+category: Languages
+order: 11
+status: stable
+kind: concept
+tags:
+  - python
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Python Classes, Decorators, and Typing
+
+> **Core idea:** Expose clean class interfaces with `@property` and decorators, and preserve static type relationships with `TypeVar` and `Generic`—remembering that Python type annotations guide checkers, not runtime enforcement.
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={4}
+  sprintTime="~4–5 min each"
+  coreLabel="Classes & Decorators"
+  corePrompt="Building classes?"
+  extLabel="Caching, Wraps & Generics"
+  extPrompt="Typing reusable code?"
+  extSub="Wrappers + TypeVar, Generic & cast →"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick comparison?"
+  refSub="Decision tables & recall →"
+  prerequisites={[
+    { label: "Python functions, classes & @dataclass basics", linkText: "Python Essentials", href: "../python-essentials/" },
+    { label: "Running scratch .py files via uv run python <file>", linkText: "Python — Start Here", href: "../python-start-here/" },
+  ]}
+  readyIf="you know how __init__, self, and @dataclass work in basic Python classes."
+/>
+
+<StudySection tab="core" label="Classes & Decorators" badge="4 sprints">
+
+## Part 1: Properties, Methods & Caching
+
+This note builds on [Python Essentials](../python-essentials/) with the class interfaces, decorators, and generic typing tools you run into when reading or writing reusable Python code. Each example is standalone on **Python 3.10 or newer**—save one in a scratch `.py` file and run it with `uv run python <file>` from the repository root.
+
+<PatternSprint
+  id="properties-getters-setters"
+  tab="core"
+  num="1 / 4"
+  title="Properties: Read & Validate"
+  complexity="@property · setter"
+  minutes="5m"
+>
+
+### 1. Properties: Expose State Without Exposing Its Calculation
+
+> **Rule:** Use `@property` for cheap derived state or invariant-checked assignment (`self._field` backing store), never for expensive I/O or surprising mutations.
+
+- **Encapsulation, not secrecy:** `@property` lets callers read a method's result using attribute syntax (`array.capacity`). The source is still visible and `_data` remains accessible, but callers do not depend on whether the value is stored or derived—avoiding two values that disagree after a resize.
+
+```python
+class CapacityExample:
+    def __init__(self, capacity: int) -> None:
+        self._data: list[object] = [None] * capacity
+
+    @property
+    def capacity(self) -> int:
+        return len(self._data)
+
+array = CapacityExample(5)
+assert array.capacity == 5  # Attribute access calls the getter.
+
+try:
+    array.capacity = 100  # No setter: assignment raises AttributeError.
+except AttributeError:
+    pass
+else:
+    raise AssertionError("capacity should be read-only")
+```
+
+- **Validating assignment with a setter:** Use `@<name>.setter` when attribute assignment is natural but must preserve an invariant. Store into a separate backing attribute (`self._celsius`) to avoid infinite setter recursion:
+
+```python
+class Temperature:
+    def __init__(self, celsius: float) -> None:
+        self.celsius = celsius  # Uses the setter, including its validation.
+
+    @property
+    def celsius(self) -> float:
+        return self._celsius
+
+    @celsius.setter
+    def celsius(self, value: float) -> None:
+        if value < -273.15:
+            raise ValueError("Below absolute zero")
+        self._celsius = value  # Separate backing attribute avoids recursion.
+
+temperature = Temperature(20)
+temperature.celsius = 25
+assert temperature.celsius == 25
+
+try:
+    temperature.celsius = -300
+except ValueError:
+    pass
+else:
+    raise AssertionError("Invalid temperature should be rejected")
+assert temperature.celsius == 25
+```
+
+- **When to use which interface:**
+
+| Interface | Use it for | Example |
+| --- | --- | --- |
+| Ordinary attribute | Plain data with no special behavior | `user.name` |
+| Property | Cheap derived state or controlled access | `array.capacity` |
+| Method | Actions, expensive work, I/O, or operations needing arguments | `array.append(value)`, `account.fetch_transactions()` |
+
+- **Two key boundaries:** Do not wrap every attribute in getters/setters without reason, and never hide network/DB queries behind property reads. Remember **a property does not cache its result** (its getter runs on every access). For container size, prefer Python's existing `len(array)` protocol via `__len__`; capacity is a separate concept that fits a property.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"Temperature.celsius"}</code> store into <code>{"self._celsius"}</code> inside the setter instead of <code>{"self.celsius"}</code>?</summary>
+
+Assigning `self.celsius = value` inside the setter calls the `celsius` setter again recursively until Python raises `RecursionError`. Using `self._celsius` writes directly to the instance dictionary.
+
+</details>
+
+<details>
+<summary>2. Why should container length implement <code>{"__len__"}</code> instead of a <code>{"@property"}</code>?</summary>
+
+`len(container)` is Python's standard protocol (`__len__`), which built-ins and callers expect; `@property` fits separate derived properties like `capacity`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="classmethod-staticmethod"
+  tab="core"
+  num="2 / 4"
+  title="@classmethod & @staticmethod"
+  complexity="cls vs. utility"
+  minutes="3m"
+>
+
+### 2. Class Methods and Static Methods
+
+> **Rule:** Use `@classmethod` (`cls`) for alternative constructors that stay subclass-friendly; use `@staticmethod` (or a module function) for utilities needing no `self` or `cls`.
+
+- **How decorators work:** A decorator wraps, modifies, or registers a function or class. For a single function decorator, `@decorate` above `def function(...)` roughly means `function = decorate(function)` after the definition; some decorators take configuration first (such as `@lru_cache(maxsize=128)`).
+- **Instance vs. class vs. static:** An ordinary method receives `self`; `@classmethod` receives the class as `cls`; `@staticmethod` receives neither automatically.
+
+```python
+class User:
+    def __init__(self, name: str) -> None:
+        self.name = name
+
+    @classmethod
+    def from_dict(cls, data: dict[str, str]) -> "User":
+        return cls(data["name"])
+
+    @staticmethod
+    def normalize_name(name: str) -> str:
+        return name.strip()
+
+user = User.from_dict({"name": "Alice"})
+assert user.name == "Alice"
+assert User.normalize_name(" Alice ") == "Alice"
+```
+
+- **Class method benefit:** Useful for alternative constructors (`from_dict`, `from_config`). Calling `cls(...)` rather than hard-coding `User(...)` lets a subclass with a compatible constructor inherit `from_dict` and return its own subclass instance.
+- **Static method vs. module function:** Useful for a related utility needing no instance or class state; a module-level function is often equally good—do not create a class just to hold static methods.
+
+#### Check Yourself
+
+<details>
+<summary>1. What breaks for subclasses if <code>{"User.from_dict"}</code> returns <code>{"User(data[\"name\"])"}</code> instead of <code>{"cls(data[\"name\"])"}</code>?</summary>
+
+Calling `AdminUser.from_dict(...)` would return a plain `User` instead of an `AdminUser` instance.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Interfaces Ready — Data Records & Caching Next"
+  body="Properties and alternative constructors keep class boundaries clean. Next: reduce boilerplate with @dataclass and memoize safely with @cache / @lru_cache."
+  problems={[
+    { label: "Jump to @dataclass", href: "#3-dataclass-structured-data-without-boilerplate" },
+    { label: "Jump to Caching", href: "#4-cache-and-lru_cache-reuse-function-results" },
+  ]}
+/>
+
+<PatternSprint
+  id="dataclass-boilerplate"
+  tab="core"
+  num="3 / 4"
+  title="@dataclass Records"
+  complexity="__init__ · frozen"
+  minutes="3m"
+>
+
+### 3. `@dataclass`: Structured Data Without Boilerplate
+
+> **Rule:** Use `@dataclass` for configuration objects, structured results, and domain records—and always use `field(default_factory=list)` for mutable defaults.
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Point:
+    x: float
+    y: float
+
+point = Point(2.0, 3.0)
+assert point == Point(2.0, 3.0)
+assert repr(point) == "Point(x=2.0, y=3.0)"
+```
+
+- **What dataclasses generate:** `__init__`, `__repr__`, and `__eq__`.
+- **Two important caveats:**
+  - **No runtime type validation:** Annotations are still checked statically, not enforced at runtime.
+  - **Freezing & mutable fields:** `@dataclass(frozen=True)` blocks ordinary field reassignment, but does **not** freeze nested mutable objects. For per-instance mutable defaults, use `field(default_factory=list)` rather than sharing a single list across instances.
+
+#### Check Yourself
+
+<details>
+<summary>1. Does <code>{"@dataclass(frozen=True)"}</code> stop a caller from appending to a <code>{"list"}</code> field on the instance?</summary>
+
+No—`frozen=True` blocks reassigning `obj.items = ...`, not mutating an existing mutable container inside `obj.items.append(...)`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="function-caching"
+  tab="core"
+  num="4 / 4"
+  title="@cache & @lru_cache"
+  complexity="Memoization · Hashable"
+  minutes="4m"
+>
+
+### 4. `@cache` and `@lru_cache`: Reuse Function Results
+
+> **Rule:** Use `@cache` or bounded `@lru_cache` only for pure, deterministic functions with **hashable** arguments—and clear explicitly with `.cache_clear()` when needed.
+
+```python
+from functools import cache, lru_cache
+
+@cache
+def fibonacci(n: int) -> int:
+    # Assumes n is a nonnegative integer.
+    if n < 2:
+        return n
+    return fibonacci(n - 1) + fibonacci(n - 2)
+
+@lru_cache(maxsize=128)
+def parse_fields(header: str) -> tuple[str, ...]:
+    return tuple(field.strip() for field in header.split(","))
+
+assert fibonacci(10) == 55
+assert parse_fields("name, age") == ("name", "age")
+assert parse_fields("name, age") == ("name", "age")  # Cached result.
+assert parse_fields.cache_info().hits == 1
+```
+
+- **Bounded vs. unbounded:** `@cache` is unbounded; `@lru_cache` limits stored entries and evicts the least recently used.
+- **Constraints & hazards:**
+  - **Hashable arguments required:** Lists and dictionaries cannot be passed directly as cache keys.
+  - **Retention & purity:** Caches retain arguments and results indefinitely (no automatic time-based expiry). Avoid caching functions with side effects, results depending on changing external state, or callers needing a fresh mutable return value. Call `.cache_clear()` to invalidate manually.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does passing a <code>{"list"}</code> argument to a <code>{"@cache"}</code>-decorated function fail?</summary>
+
+Cache lookups key by argument tuple, which requires every argument to be hashable; a mutable `list` raises `TypeError: unhashable type: 'list'`.
+
+</details>
+
+<details>
+<summary>2. What goes wrong if a <code>{"@cache"}</code> function returns a newly created mutable <code>{"list"}</code> and a caller mutates it?</summary>
+
+The cache returns the exact same cached list object to subsequent callers, so one caller's mutation silently corrupts later cached reads.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Caching, Wraps & Generics" badge="4 sprints">
+
+## Part 2: Instance Caching, Decorators & Generic Typing
+
+Go deeper with `@cached_property`, metadata-preserving `@wraps`, common ecosystem decorators, and `TypeVar` / `Generic` / `cast`.
+
+<PatternSprint
+  id="cached-property-wraps"
+  tab="extensions"
+  num="1 / 4"
+  title="@cached_property & @wraps"
+  complexity="Instance Cache · Metadata"
+  minutes="4m"
+>
+
+### 5. `@cached_property`, `@wraps`, and Ecosystem Decorators
+
+> **Rule:** Use `@cached_property` only for expensive derived state on mostly immutable `__dict__` objects, and always apply `@wraps(fn)` in custom wrapper decorators.
+
+- **`@cached_property` (compute once per instance):** Unlike `@property`, it caches the result on the instance, normally allows assignment to that attribute, and requires a writable `__dict__` (so it does not work with ordinary slots-only classes). Changing underlying inputs does **not** auto-invalidate it—delete the attribute (`del dataset.mean`) to recompute:
+
+```python
+from functools import cached_property
+
+class Dataset:
+    def __init__(self, values: tuple[float, ...]) -> None:
+        self.values = values
+
+    @cached_property
+    def mean(self) -> float:
+        # Assumes a non-empty dataset.
+        return sum(self.values) / len(self.values)
+
+dataset = Dataset((1.0, 2.0, 3.0))
+assert dataset.mean == 2.0  # Calculates and stores the result.
+assert dataset.mean == 2.0  # Reads the stored result.
+dataset.values = (10.0, 20.0)
+assert dataset.mean == 2.0  # Changing inputs does not invalidate it.
+del dataset.mean
+assert dataset.mean == 15.0  # Recomputes after explicit invalidation.
+```
+
+- **Dynamic array check:** A dynamic array's capacity should use **`@property`**, not `@cached_property`: capacity changes during growth, and calculating it (`len(self._data)`) is cheap.
+- **`@wraps` (preserve metadata in custom decorators):** Use `@wraps` when building logging, timing, retry, or authorization decorators. It preserves metadata such as `__name__` and `__doc__` and exposes the original function via `__wrapped__` (note: `@wraps` does not itself implement logging or preserve static wrapper typing; this example omits wrapper annotations for clarity):
+
+```python
+from functools import wraps
+
+def log_call(function):
+    @wraps(function)
+    def wrapper(*args, **kwargs):
+        print(f"Calling {function.__name__}")
+        return function(*args, **kwargs)
+    return wrapper
+
+@log_call
+def greet(name: str) -> str:
+    """Return a greeting."""
+    return f"Hello, {name}"
+
+assert greet("Alice") == "Hello, Alice"
+assert greet.__name__ == "greet"
+assert greet.__doc__ == "Return a greeting."
+```
+
+- **Other decorators you will encounter:** For this repository, prioritize class methods, static methods, dataclasses, and caching (the array tests already demonstrate `pytest.mark.parametrize`):
+
+| Decorator | Engineering use case | Important detail |
+| --- | --- | --- |
+| `@contextlib.contextmanager` | Implement resource setup and cleanup for a `with` block | Yield once; put cleanup in `finally` so exceptions also trigger it |
+| `@abc.abstractmethod` | Require subclasses to implement an interface | Use with `ABC` or `ABCMeta`; incomplete concrete subclasses cannot be instantiated |
+| `@pytest.fixture` | Reuse test dependencies, setup, and cleanup | Tests request fixtures by parameter name; yield fixtures support teardown |
+| `@pytest.mark.parametrize` | Run a test against several input cases | Each parameter set becomes a separate test case |
+| `@app.get("/users")` | Register an HTTP GET handler in frameworks such as FastAPI | Framework-specific registration, not a Python built-in |
+
+#### Check Yourself
+
+<details>
+<summary>1. Why would <code>{"@cached_property"}</code> be the wrong choice for a dynamic array's <code>{"capacity"}</code>?</summary>
+
+Capacity changes whenever the array resizes, and computing `len(self._data)` is already $O(1)$. `@cached_property` would return stale values after a resize unless manually deleted every time.
+
+</details>
+
+<details>
+<summary>2. What breaks in debugging/docs if a custom decorator forgets <code>{"@wraps(function)"}</code>?</summary>
+
+The decorated function's `__name__` becomes `"wrapper"`, its `__doc__` is lost (`None`), and `__wrapped__` is missing.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="typevar-relationships"
+  tab="extensions"
+  num="2 / 4"
+  title="TypeVar: Type Relationships"
+  complexity="TypeVar · Inference"
+  minutes="4m"
+>
+
+### 6. `TypeVar`: Preserve a Type Relationship
+
+> **Rule:** Typing tools (`TypeVar`, `Generic`, `cast`) guide static checkers like mypy and Pyright without enforcing types at runtime—use `TypeVar` when output types depend on input types instead of opting out with `Any`.
+
+| Tool | Mental model | Engineering use cases |
+| --- | --- | --- |
+| `TypeVar` | Connect input and output types | Collection helpers, retry wrappers, factories |
+| `Generic` | Give a class a type parameter | Caches, repositories, queues, paginated responses |
+| `cast` | Ask the checker to trust a type claim | Dynamic registries, gaps in third-party typing |
+
+- **Preserve element types across calls:** A type variable is a placeholder for a type, not an ordinary runtime value:
+
+```python
+from typing import TypeVar
+
+T = TypeVar("T")
+
+def first(items: list[T]) -> T:
+    return items[0]
+
+name = first(["Alice", "Bob"])  # checker infers str
+count = first([10, 20])        # checker infers int
+assert name.upper() == "ALICE"
+assert count + 1 == 11
+# count.upper() would be a type-checking error (and fail at runtime).
+```
+
+- **Why `TypeVar` beats `Any`:** This helper requires a non-empty list. With `list[Any] -> Any`, the checker loses the input/output relationship and would allow `count.upper()`. `Any` effectively opts out of checking; `TypeVar` preserves information.
+- **Real-world engineering example:** A retry helper can accept `Callable[[], T]` and return `T`—retrying a function that returns `User` still produces `User` without writing separate helpers per type.
+
+#### Check Yourself
+
+<details>
+<summary>1. What error does <code>{"TypeVar"}</code> catch on <code>{"first([10, 20]).upper()"}</code> that <code>{"list[Any] -> Any"}</code> misses?</summary>
+
+With `TypeVar`, the checker infers `count: int` and flags `.upper()` statically before running; with `Any`, the checker permits `.upper()` and the bug crashes at runtime.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Halfway Through Extensions — Generic Classes & cast Next"
+  body="You know how TypeVar links function inputs and outputs. Next: parameterize stateful classes with Generic[T] and learn why cast never validates runtime data."
+  problems={[
+    { label: "Jump to Generic[T]", href: "#7-generic-choose-the-type-a-container-holds" },
+    { label: "Python DSA Quick Reference", href: "../python-dsa-toolkit/" },
+  ]}
+/>
+
+<PatternSprint
+  id="generic-containers"
+  tab="extensions"
+  num="3 / 4"
+  title="Generic[T] Containers"
+  complexity="Generic[T] · 3.12+"
+  minutes="4m"
+>
+
+### 7. `Generic`: Choose the Type a Container Holds
+
+> **Rule:** Inherit from `Generic[T]` to connect a reusable class's stored state and method signatures under one caller-chosen type parameter.
+
+```python
+from typing import Generic, TypeVar
+
+T = TypeVar("T")
+
+class Cache(Generic[T]):
+    def __init__(self) -> None:
+        self._data: dict[str, T] = {}
+
+    def put(self, key: str, value: T) -> None:
+        self._data[key] = value
+
+    def get(self, key: str) -> T | None:
+        return self._data.get(key)
+
+counts = Cache[int]()
+counts.put("active_users", 42)
+count = counts.get("active_users")  # int | None
+assert count == 42
+assert counts.get("missing") is None
+# counts.put("active_users", "forty-two") would be a checker error.
+```
+
+- **Common domain containers:** `Cache[User]`, `Repository[Order]`, `Queue[EmailJob]`, and `Page[Product]`. The type parameter connects methods and stored values across the class, though it still does not block mismatched values at runtime if you ignore the type checker.
+- **Python 3.12+ syntax note:** Python 3.12+ also supports inline type-parameter syntax: `def first[T](...)` and `class Cache[T]:`. The concepts are identical; the examples here keep the `TypeVar` / `Generic` syntax to remain compatible with Python 3.10+.
+
+#### Check Yourself
+
+<details>
+<summary>1. Does instantiating <code>{"Cache[int]()"}</code> raise a runtime error if someone ignores the type checker and calls <code>{"counts.put(\"k\", \"text\")"}</code>?</summary>
+
+No. `Generic[T]` is purely for static type checkers and editors; Python's runtime stores `"text"` in `_data` normally.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="cast-vs-validation"
+  tab="extensions"
+  num="4 / 4"
+  title="cast vs. Runtime Validation"
+  complexity="Static Claim · isinstance"
+  minutes="4m"
+>
+
+### 8. `cast`: A Claim, Not a Conversion or Validation
+
+> **Rule:** `cast(TargetType, value)` returns `value` unchanged—use `isinstance` or schema validation (such as Pydantic) whenever runtime types are uncertain.
+
+```python
+from typing import cast
+
+class Mailer:
+    def send(self, message: str) -> str:
+        return f"Sent: {message}"
+
+services: dict[str, object] = {"mailer": Mailer()}
+
+# Application setup establishes that this key contains a Mailer.
+mailer = cast(Mailer, services["mailer"])
+assert mailer.send("Hello") == "Sent: Hello"
+assert mailer is services["mailer"]
+
+value = cast(int, "123")  # checker sees int; runtime value is still str
+assert isinstance(value, str)
+assert int("123") == 123  # int(), unlike cast(), actually converts
+```
+
+- **When to narrow instead of `cast`:** If a registry can contain an unexpected value, check `isinstance(value, Mailer)` so Python validates at runtime and the checker narrows the branch automatically.
+- **Never `cast` untrusted JSON:** `cast(UserPayload, response.json())` does **not** check JSON fields—validate external data with explicit checks or a schema library such as Pydantic. Never use `cast` merely to silence an error you haven't understood.
+- **When to reach for these tools:**
+  - Start with concrete types (`str`, `User`, `list[int]`).
+  - Use `TypeVar` when reusable code must preserve a type relationship.
+  - Use `Generic` when that relationship spans a class's state and methods.
+  - Use `cast` sparingly, only when you can explain why the type claim is already safe.
+
+#### Check Yourself
+
+<details>
+<summary>1. What does <code>{"type(cast(int, \"123\"))"}</code> evaluate to at runtime?</summary>
+
+`str`. `cast` is a no-op identity return at runtime; only `int("123")` converts the string to an `int`.
+
+</details>
+
+<details>
+<summary>2. Why is <code>{"cast(UserPayload, response.json())"}</code> risky on an API response?</summary>
+
+`cast` performs zero field or type validation at runtime, so missing or malformed JSON fields pass silently until a later `KeyError` or type crash.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Class Interfaces & Decorators Quick Map
+
+| Tool | Role | Key rule / caveat |
+| --- | --- | --- |
+| Ordinary attribute (`obj.x`) | Plain stored data | No wrapper overhead; start here |
+| `@property` / `@x.setter` | Derived reads or validated writes | Runs every read (no caching); store in `self._x` |
+| `@cached_property` | Compute once per instance | Needs writable `__dict__`; stale unless `del`eted |
+| `@classmethod` | Alternative constructors (`cls`) | Call `cls(...)` so subclasses inherit cleanly |
+| `@staticmethod` | Related utility without `self`/`cls` | Prefer module-level function if no class tie needed |
+| `@dataclass` | Value records (`__init__`, `__repr__`, `__eq__`) | Use `field(default_factory=list)`; `frozen=True` is shallow |
+| `@cache` / `@lru_cache` | Memoize pure functions | Hashable args only; `.cache_clear()` for manual invalidation |
+| `@wraps(fn)` | Preserve decorator metadata | Keeps `__name__`, `__doc__`, `__wrapped__` |
+
+---
+
+## Typing Quick Decision Table
+
+| Tool | Use when... | Runtime effect |
+| --- | --- | --- |
+| Concrete types (`list[int]`, `User`) | Types are fixed and known | None (hints only) |
+| `TypeVar` (`def first(xs: list[T]) -> T`) | Output type depends on input type | None |
+| `Generic[T]` (`class Cache(Generic[T])`) | Class state & methods share a type parameter | None |
+| `cast(Target, value)` | Static checker needs an already-proven invariant | Returns `value` unchanged (no conversion/validation) |
+| `isinstance` / Pydantic | Input comes from registries or external JSON | Enforces & validates at runtime + narrows statically |
+
+---
+
+## Common Pitfalls
+
+1. **Setter self-recursion (`self.x = value` inside `@x.setter`)** — Always write to backing `self._x`.
+2. **Caching dynamic or side-effecting logic** — Avoid `@cache` / `@cached_property` when inputs mutate or callers need fresh mutable collections.
+3. **Using `cast` as validation or conversion** — `cast(int, "123")` leaves `"123"` as a `str`; use `int(...)`, `isinstance`, or Pydantic.
+4. **Reaching for `Any` instead of `TypeVar`** — `Any` turns off type checking for callers downstream.
+
+---
+
+## Final Recall
+
+1. How do `@property` and `@cached_property` differ when underlying attributes change?
+2. Why does `cls(data["name"])` beat hard-coding `User(data["name"])` inside `@classmethod`?
+3. What does `TypeVar` preserve that `Any` throws away?
+4. Why does `cast(UserPayload, response.json())` fail to protect against malformed payloads?
+
+---
+
+## See Also
+
+- [Python Essentials](../python-essentials/) — core control flow, collections, mutability, strings, and simple classes
+- [Python DSA Quick Reference](../python-dsa-toolkit/) — task-to-tool lookup while solving problems
+- [Python `dataclasses` documentation](https://docs.python.org/3/library/dataclasses.html)
+- [Python `functools` documentation](https://docs.python.org/3/library/functools.html)
+- [Python `typing` documentation](https://docs.python.org/3/library/typing.html)
+
+</StudySection>

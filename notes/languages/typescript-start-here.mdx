@@ -1,0 +1,299 @@
+---
+title: TypeScript — Start Here
+slug: typescript-start-here
+description: Install Bun, use Mental Gym's root TypeScript project, and run and strictly type-check a small tested program.
+category: Languages
+order: -4
+status: stable
+kind: concept
+tags:
+  - typescript
+  - foundations
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# TypeScript — Start Here
+
+> **Core rule:** TypeScript checks types *before* running while JavaScript decides runtime behavior—and because Bun transpiles without blocking on type errors, run **`bun run`**, **`bun test`**, and **`bun run typecheck:file`** together.
+
+<NoteLaunchpad
+  coreCount={4}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Setup"
+  corePrompt="First time?"
+  refLabel="Cheat Sheet & Recall"
+  refPrompt="Quick commands?"
+  refSub="CLI & fixes →"
+  prerequisites={[
+    { label: "Terminal open at the Mental Gym repo root (containing package.json and tsconfig.json)" },
+    { label: "Basic JavaScript syntax (functions, arrays, const)" },
+    { label: "Mental Gym TypeScript track overview", linkText: "TypeScript Track", href: "../../learn/typescript/" },
+  ]}
+  readyIf="you want a scratch .ts program running under Bun, passing bun:test checks, and verified with strict tsc."
+/>
+
+<StudySection tab="core" label="Core Setup" badge="4 sprints">
+
+## Setup, Tests & Strict Type-Checking
+
+This repository already has a Bun package at its root. Use that package for the compiler and Bun types, and keep your first exercise in gitignored `build/scratch/` so it does not become site or solution code.
+
+<PatternSprint
+  id="install-bun-tsc"
+  tab="core"
+  num="1 / 4"
+  title="Install Bun & Verify Local tsc"
+  complexity="Bun · DevDeps"
+  minutes="3m"
+>
+
+### 1. Install the Tools
+
+> **Rule:** Install Bun once globally, then let the repository's root `package.json` provide the project-local `tsc` compiler and `@types/bun`.
+
+- **Install Bun:** Follow the [official Bun installation guide](https://bun.sh/docs/installation).
+- **Project-local TypeScript:** The repository declares TypeScript as a development dependency, so you do not need a separate global TypeScript install (see the [TypeScript download page](https://www.typescriptlang.org/download/) for the project-local model).
+- **Install and verify from the repo root** (the directory containing `package.json` and `tsconfig.json`; checked with Bun 1.3.11 and local TypeScript 7.0.2, though your installed Bun version may differ):
+
+```sh
+cd /path/to/mental-gym
+bun install
+bun --version
+./node_modules/.bin/tsc --version
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does this repository invoke <code>{"./node_modules/.bin/tsc"}</code> instead of assuming a global <code>{"tsc"}</code>?</summary>
+
+Declaring TypeScript in `devDependencies` guarantees every contributor runs the exact compiler version specified in `package.json` and `bun.lock`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="scratch-ts-program"
+  tab="core"
+  num="2 / 4"
+  title="Write & Run a Scratch Program"
+  complexity="build/scratch/"
+  minutes="4m"
+>
+
+### 2. Create a Scratch Program
+
+> **Rule:** Put disposable experiments under `build/scratch/`, guard empty arrays before `Math.max(...scores)`, and gate CLI execution with `import.meta.main`.
+
+- **Create `build/scratch/`** from the repository root (the repository ignores `build/`):
+
+```sh
+mkdir -p build/scratch
+```
+
+- **Create `build/scratch/ts_first.ts`:**
+
+```ts
+export function normalizeScores(scores: readonly number[]): number[] {
+  if (scores.length === 0) {
+    throw new Error("scores must not be empty");
+  }
+
+  const maximum = Math.max(...scores);
+  if (!Number.isFinite(maximum) || maximum <= 0) {
+    throw new Error("maximum score must be positive");
+  }
+
+  return scores.map((score) => Math.round((score / maximum) * 100) / 100);
+}
+
+if (import.meta.main) {
+  console.log(normalizeScores([2, 3, 4]));
+}
+```
+
+- **Run it from the repository root:**
+
+```sh
+bun run build/scratch/ts_first.ts
+```
+
+- **Expected program output:**
+
+```text
+[ 0.5, 0.75, 1 ]
+```
+
+- **What the program already teaches:**
+  - `readonly number[]` documents that the function reads the array without mutating it.
+  - `Math.max(...scores)` spreads array elements as arguments; for empty arrays `Math.max()` returns `-Infinity`, so guarding `scores.length === 0` first is essential.
+  - `throw new Error(...)` rejects invalid inputs instead of returning misleading results.
+  - `export` and `import` let the test call the same function as the program.
+  - `import.meta.main` is true only when Bun runs this file as the entry point, not when the test imports it.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must <code>{"if (scores.length === 0)"}</code> run before <code>{"Math.max(...scores)"}</code>?</summary>
+
+Calling `Math.max()` with zero arguments returns `-Infinity` in JavaScript rather than throwing, so an explicit length check gives a clear error message.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Script Running — Add Tests & Strict Type-Check Next"
+  body="Your scratch TypeScript program runs under Bun. Next, verify behavior with bun:test and confirm types with strict tsc."
+  problems={[
+    { label: "Continue to Tests", href: "#3-add-and-run-a-bun-test-file" },
+    { label: "TypeScript Learning Track", href: "../../learn/typescript/" },
+  ]}
+/>
+
+<PatternSprint
+  id="add-bun-test"
+  tab="core"
+  num="3 / 4"
+  title="Add & Run a bun:test File"
+  complexity="bun test"
+  minutes="3m"
+>
+
+### 3. Add and Run a Bun Test File
+
+> **Rule:** Import exported functions into a `.test.ts` file alongside the source and assert both happy paths and thrown errors with `bun:test`.
+
+- **Create `build/scratch/ts_first.test.ts`:**
+
+```ts
+import { expect, test } from "bun:test";
+
+import { normalizeScores } from "./ts_first.ts";
+
+test("normalizes positive scores against the maximum", () => {
+  expect(normalizeScores([2, 3, 4])).toEqual([0.5, 0.75, 1]);
+});
+
+test("rejects an empty score list", () => {
+  expect(() => normalizeScores([])).toThrow("must not be empty");
+});
+```
+
+- **Run the focused test from the repository root:**
+
+```sh
+bun test build/scratch/ts_first.test.ts
+```
+
+- **Expected result:** The test command should report `2 pass` and `0 fail`. Bun's [test runner documentation](https://bun.sh/docs/test) describes the `bun:test` API and filename discovery rules.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why pass a thunk <code>{"() => normalizeScores([])"}</code> to <code>{"expect(...).toThrow(...)"}</code>?</summary>
+
+If you passed `normalizeScores([])` directly, it would throw before `expect(...)` is even called. Wrapping it in a function lets `expect` catch and assert on the error.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="strict-typecheck-scratch"
+  tab="core"
+  num="4 / 4"
+  title="Strictly Type-Check Scratch Files"
+  complexity="typecheck:file"
+  minutes="3m"
+>
+
+### 4. Type-Check the Scratch Files
+
+> **Rule:** Always run `bun run typecheck:file <files...>` on scratch files—a passing `bun run` or `bun test` does **not** verify TypeScript types.
+
+- **Run the file-level check script from the repository root:**
+
+```sh
+bun run typecheck:file build/scratch/ts_first.ts build/scratch/ts_first.test.ts
+```
+
+- **What `typecheck:file` does:** No output and exit status `0` means both scratch files passed strict checking. `typecheck:file` invokes `./node_modules/.bin/tsc` with `--ignoreConfig --strict --noEmit` and the Bun type definitions so you can check arbitrary scratch files directly.
+- **Why not `bun run typecheck` for scratch files?** `bun run typecheck` uses the root `tsconfig.json`, whose `include` covers only `src/leetcode/**/*.ts`.
+- **Reference guides:** The [TypeScript compiler options reference](https://www.typescriptlang.org/docs/handbook/compiler-options.html) documents `strict`, `noEmit`, and module settings; Bun's [TypeScript guide](https://bun.sh/docs/typescript) explains Bun type definitions and recommended compiler configuration.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why can a file pass <code>{"bun run"}</code> and <code>{"bun test"}</code> while still failing <code>{"bun run typecheck:file"}</code>?</summary>
+
+Bun transpiles `.ts` files by stripping type annotations before execution without running full TypeScript type checking, so `tsc` must be invoked separately.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Recall" badge="Ref">
+
+## Command Cheat Sheet
+
+Run every command from the repository root (the directory containing `package.json` and `tsconfig.json`):
+
+| Task | Command | Scope |
+|---|---|---|
+| Install dependencies | `bun install` | Installs local `tsc` and `@types/bun` |
+| Verify tools | `bun --version && ./node_modules/.bin/tsc --version` | Checks Bun & repo-local TypeScript |
+| Run scratch file | `bun run build/scratch/ts_first.ts` | Transpiles & executes `import.meta.main` |
+| Run focused test | `bun test build/scratch/ts_first.test.ts` | Runs `bun:test` assertions |
+| Strict type-check scratch | `bun run typecheck:file build/scratch/ts_first.ts build/scratch/ts_first.test.ts` | `--ignoreConfig --strict --noEmit` with Bun types |
+| Type-check LeetCode tree | `bun run typecheck` | Uses root `tsconfig.json` (`src/leetcode/**/*.ts` only) |
+
+---
+
+## Troubleshooting
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `bun: command not found` | Bun's binary directory isn't on `PATH` yet | Finish the official install, open a new terminal, and run `bun --version`. |
+| `./node_modules/.bin/tsc: no such file or directory` | Wrong working directory or dependencies not installed | Check that `package.json` is in the current directory and run `bun install` there. |
+| `Cannot find type definition file for 'bun'` | `@types/bun` not installed at root | Run `bun install` at the root (`typecheck:file` points at root `node_modules/@types` explicitly). |
+| `No inputs were found` after `bun run typecheck` | Root `tsconfig.json` includes only `src/leetcode/**/*.ts` | Use `bun run typecheck:file <files...>` for scratch files. |
+| Program runs despite a type error | Bun strips types rather than checking them | Expected runtime behavior per Bun's [runtime documentation](https://bun.sh/docs/runtime); keep `bun run typecheck:file` as a separate check. |
+
+---
+
+## Common Pitfalls
+
+1. **Assuming `bun test` checked your types** — Always pair test runs with `bun run typecheck:file`.
+2. **Running `bun run typecheck` on `build/scratch/`** — It ignores `build/` by design; use `typecheck:file`.
+3. **Mutating input arrays unintentionally** — Mark read-only array inputs as `readonly number[]`.
+
+---
+
+## Final Recall
+
+1. Why do `bun run` and `bun test` succeed even when a file contains a TypeScript type error?
+2. What is the difference between `bun run typecheck` and `bun run typecheck:file`?
+3. What does `if (import.meta.main)` guard against?
+
+---
+
+## Continue & Official References
+
+Next, read [TypeScript Essentials](../typescript-essentials/) for the type and JavaScript runtime rules behind everyday code. Return to the [TypeScript learning track](../../learn/typescript/) at any time, or keep the [TypeScript DSA toolkit](../typescript-dsa-toolkit/) nearby once you begin problems.
+
+- [Bun installation guide](https://bun.sh/docs/installation)
+- [Bun test runner documentation](https://bun.sh/docs/test)
+- [Bun TypeScript guide](https://bun.sh/docs/typescript)
+- [Bun runtime documentation](https://bun.sh/docs/runtime)
+- [TypeScript download page](https://www.typescriptlang.org/download/)
+- [TypeScript compiler options reference](https://www.typescriptlang.org/docs/handbook/compiler-options.html)
+
+</StudySection>

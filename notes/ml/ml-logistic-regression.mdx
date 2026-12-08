@@ -1,0 +1,300 @@
+---
+title: Logistic Regression from Scratch
+slug: ml-logistic-regression
+description: Build a binary classifier with a vectorized forward pass, binary cross-entropy, and gradient descent.
+category: Machine Learning
+order: 10
+status: stable
+tags:
+  - machine-learning
+  - classification
+  - optimization
+  - numpy
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Logistic Regression from Scratch
+
+> **Core loop:** Compute linear logits `z = X @ w + b`, squash to probabilities via $\sigma(z)$, measure binary cross-entropy, and step `(w, b)` down the residual gradient `X.T @ (y_hat - y) / n`.
+
+<NoteLaunchpad
+  coreCount={2}
+  extCount={2}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Model & Math"
+  corePrompt="First time?"
+  extLabel="Stability & Engineering"
+  extPrompt="Production checks?"
+  extSub="Clipping, shapes, pitfalls →"
+  refLabel="Cheat Sheet & Pitfalls"
+  refPrompt="Quick review?"
+  refSub="Formulas + edge cases →"
+  prerequisites={[
+    { label: "Matrix multiplication shapes (n, d) @ (d,) → (n,)" },
+    { label: "Gradient descent step rule (θ ← θ − α ∇L)" },
+  ]}
+  readyIf="you know why a linear score (-∞, +∞) needs a sigmoid to become a probability in (0, 1)."
+/>
+
+<StudySection tab="core" label="Core Model & Math" badge="2 sprints">
+
+## Part 1: Model, Objective & Gradients
+
+Logistic regression turns a linear score into a positive-class probability — a compact model containing the entire machine-learning loop: objective, forward pass, gradients, parameter update, and validation.
+
+<PatternSprint
+  id="logreg-forward"
+  tab="core"
+  num="1 / 2"
+  title="Intuition & Vectorized Forward Pass"
+  complexity="z = Xw + b → σ(z)"
+  minutes="3m"
+>
+
+### 1. Intuition & Vectorized Forward Pass
+
+> **Rule:** Express the forward pass as one matrix-vector operation `z = X @ self.weights + self.bias` instead of looping per example, then squash logits through $\sigma(z)$.
+
+#### Linear Score & Sigmoid
+
+For each example, start with a weighted sum of features:
+
+$$
+z = Xw + b
+$$
+
+where $X$ has examples by rows, $w$ is one weight per feature, and $b$ is a scalar bias. The sigmoid maps each score to $(0, 1)$:
+
+$$
+\sigma(z) = \frac{1}{1 + e^{-z}}
+$$
+
+- **Positive score ($z > 0$):** $\sigma(z) > 0.5$.
+- **Negative score ($z < 0$):** $\sigma(z) < 0.5$.
+- **Classification rule:** Compare $\sigma(z)$ against a configurable threshold (default `0.5`).
+
+#### Baseline vs. Vectorized Shapes
+
+Rather than looping over individual examples in Python, NumPy computes the entire batch of $n$ examples and $d$ features at once:
+
+- **`X`:** shape `(n, d)`
+- **`weights`:** shape `(d,)`
+- **`X @ weights`:** shape `(n,)`
+- **`bias`:** scalar broadcast over all $n$ scores
+- **`y_hat`:** shape `(n,)`
+
+```python
+z = X @ self.weights + self.bias
+y_hat = self._sigmoid(z)
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. What shape does <code>{"X @ self.weights + self.bias"}</code> have for 100 examples and 8 features?</summary>
+
+`(100,)` — `(100, 8) @ (8,)` produces a 1D vector of 100 scores, and scalar `self.bias` broadcasts across all 100 entries.
+
+</details>
+
+<details>
+<summary>2. Why prefer vectorized NumPy operations over a Python loop across examples?</summary>
+
+Matrix-vector multiplication executes inside compiled C/BLAS loops and keeps the implementation aligned with the mathematical notation $Xw + b$ without Python interpreter loop overhead.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="logreg-gradients"
+  tab="core"
+  num="2 / 2"
+  title="Loss, Gradients & Update Loop"
+  complexity="O(nd) per step"
+  minutes="4m"
+>
+
+### 2. Objective, Gradients & Correctness Invariant
+
+> **Rule:** Binary cross-entropy yields a clean residual gradient — multiply `X.T` by `(y_hat - y)` and average over `n` so each gradient step moves `(w, b)` down the loss surface.
+
+#### Binary Cross-Entropy & Gradients
+
+For binary labels $y \in \{0, 1\}$ and predicted probabilities $\hat{y}$:
+
+$$
+L = -\frac{1}{n} \sum_{i=1}^{n}
+\left(y_i \log(\hat{y}_i) + (1-y_i)\log(1-\hat{y}_i)\right)
+$$
+
+Differentiating with respect to $w$ and $b$:
+
+$$
+dw = \frac{1}{n} X^T(\hat{y} - y)
+\qquad\qquad
+db = \frac{1}{n} \sum_{i=1}^{n}(\hat{y}_i - y_i)
+$$
+
+Update parameters down the gradient:
+
+```python
+self.weights -= self.learning_rate * dw
+self.bias -= self.learning_rate * db
+```
+
+#### Invariant & Correctness
+
+- **Shape consistency:** Every iteration keeps `weights` at `(d,)`, `bias` scalar, `y_hat` at `(n,)`, and residual `y_hat - y` at `(n,)`.
+- **Direction guarantee:** Multiplying `X.T` by the residual sums each feature's contribution to current error; subtracting `learning_rate * gradient` reduces loss locally for a small enough learning rate.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"dw = (1 / n) * X.T @ (y_hat - y)"}</code> match the shape of <code>{"weights"}</code>?</summary>
+
+`X.T` has shape `(d, n)` and `(y_hat - y)` has shape `(n,)`, so `(d, n) @ (n,)` returns `(d,)` — one gradient entry per feature weight.
+
+</details>
+
+<details>
+<summary>2. What happens intuitively if a feature $x_{ij} \gt 0$ and the model over-predicts ($\hat{y}_i \gt y_i$)?</summary>
+
+The residual $\hat{y}_i - y_i > 0$, making $dw_j > 0$. Subtracting `learning_rate * dw` lowers $w_j$, pulling future logits $z_i$ and probabilities $\hat{y}_i$ down toward $y_i$.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Core Loop Complete"
+  body="Try implementing Logistic Regression from scratch or inspect Numerical Stability & Edge Cases in Extensions."
+  problems={[
+    { label: "Logistic Regression Prompt", href: "../../machine-learning/logistic-regression-from-scratch/" },
+    { label: "Numerical Stability & Complexity", href: "#3-numerical-stability--complexity" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Stability & Engineering" badge="2 sprints">
+
+## Part 2: Stability, Complexity & Implementation
+
+<PatternSprint
+  id="logreg-stability"
+  tab="extensions"
+  num="1 / 2"
+  title="Numerical Stability & Complexity"
+  complexity="O(iters · nd) · O(n)"
+  minutes="3m"
+>
+
+### 3. Numerical Stability & Complexity
+
+> **Rule:** Clip logits before `np.exp(-z)` to prevent overflow, clip probabilities away from `0`/`1` inside `log`, and track per-iteration time $O(nd)$ and space $O(n)$.
+
+#### Numerical Stability
+
+Directly evaluating `np.exp(-z)` overflows when $|z|$ is large. The implementation clips logits before applying sigmoid:
+
+```python
+z = np.clip(z, -250, 250)
+return 1 / (1 + np.exp(-z))
+```
+
+- **Log safety:** If computing binary cross-entropy explicitly, clip probabilities away from exact `0` and `1` before calling `np.log`.
+- **Advanced models:** Prefer stable log-sum-exp formulations (e.g., `log1p(exp(...))`) rather than relying on clipping alone.
+
+#### Complexity
+
+- **Time per iteration:** $O(nd)$ for matrix-vector products over $n$ examples and $d$ features.
+- **Total training time:** $O(\text{num\_iterations} \cdot nd)$.
+- **Extra working space:** $O(n)$ for scores, probabilities, and residuals (excluding input `X`).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why can <code>{"np.exp(-z)"}</code> overflow for negative <code>{"z"}</code>?</summary>
+
+If `z = -1000`, `-z = +1000` and $e^{1000}$ exceeds 64-bit IEEE-754 float range ($\approx 1.8 \times 10^{308}$), producing `inf` and `NaN` gradients. Clipping `z` to `[-250, 250]` keeps $e^{-z}$ finite.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="logreg-implementation"
+  tab="extensions"
+  num="2 / 2"
+  title="Estimator API & Smoke Testing"
+  complexity="fit · predict_proba · predict"
+  minutes="3m"
+>
+
+### 4. Implementation Notes & Validation
+
+> **Rule:** Keep the sklearn-style estimator contract (`fit`, `predict_proba`, `predict`), and remember a passing synthetic accuracy check never replaces loss curves, leakage checks, or calibration.
+
+The local [`LogisticRegression`](https://github.com/whanyu1212/mental-gym/blob/main/src/ml/logistic_regression.py) class follows a standard estimator interface:
+
+- **`fit(X, y)`:** Initializes parameters and runs gradient descent.
+- **`predict_proba(X)`:** Returns one predicted probability per example.
+- **`predict(X, threshold=0.5)`:** Applies threshold to return hard binary labels.
+
+**Validation caveat:** Its smoke test generates a synthetic classification dataset with a deterministic train/test split and reports test accuracy — useful as a first check, but real tasks require monitoring loss curves, checking for data leakage, checking class balance, verifying calibration, and using task-appropriate metrics.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is raw accuracy insufficient on imbalanced classification datasets?</summary>
+
+If 99% of labels are `0`, predicting `0` everywhere scores 99% accuracy while completely failing on the minority class. Track precision, recall, F1, PR-AUC, and calibration instead.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Pitfalls" badge="Ref">
+
+## Formula Cheat Sheet
+
+| Step | Formula / Code | Shape |
+|---|---|---|
+| Logits | `z = X @ w + b` | `(n,)` |
+| Probability | $\hat{y} = \sigma(z) = \frac{1}{1 + e^{-\text{clip}(z, -250, 250)}}$ | `(n,)` |
+| Loss (BCE) | $-\frac{1}{n}\sum [y_i \log\hat{y}_i + (1 - y_i)\log(1 - \hat{y}_i)]$ | scalar |
+| Weight gradient | `dw = (1 / n) * X.T @ (y_hat - y)` | `(d,)` |
+| Bias gradient | `db = np.mean(y_hat - y)` | scalar |
+| Cost | $O(\text{iters} \cdot nd)$ time, $O(n)$ extra space | — |
+
+---
+
+## Edge Cases & Pitfalls
+
+- **Label encoding:** Ensure labels are encoded as `0` and `1` before evaluating the binary objective.
+- **Input dimensions:** Verify `X` is 2D `(n, d)` and its column count matches `weights` `(d,)`.
+- **Broadcasting bugs:** Keep `y` aligned as 1D `(n,)` (not `(n, 1)`) so `y_hat - y` does not accidentally broadcast into an `(n, n)` matrix!
+- **Feature scaling:** Standardizing/normalizing features helps gradient descent converge reliably with a shared learning rate.
+- **Imbalanced classes & threshold:** Accuracy hides minority failures; treat `0.5` as a tunable business threshold, not a universal optimum.
+
+---
+
+## Final Recall & Related Practice
+
+1. What are the shapes of `X`, `weights`, `z`, and `dw`?
+2. Why clip `z` before `np.exp(-z)` and probabilities before `log`?
+3. What subtle bug happens if `y` has shape `(n, 1)` while `y_hat` has shape `(n,)`?
+
+**Related Practice:**
+- [Logistic Regression from Scratch prompt](../../machine-learning/logistic-regression-from-scratch/)
+- [Repository implementation](https://github.com/whanyu1212/mental-gym/blob/main/src/ml/logistic_regression.py)
+- [ML engineering hub](../../machine-learning/)
+
+</StudySection>

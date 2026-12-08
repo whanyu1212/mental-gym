@@ -1,0 +1,355 @@
+---
+title: Real-Time ML Inference Platform
+slug: sd-real-time-ml-inference
+description: Design a low-latency prediction service with versioned models, online features, safe rollouts, and observable feedback loops.
+category: System Design
+order: 1
+status: stable
+tags:
+  - ml-systems
+  - inference
+  - model-serving
+  - latency
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Real-Time ML Inference Platform
+
+> **Core architectural rule:** Keep **only** the minimal synchronous work needed to return a prediction under the p99 latency budget — push logging, analytics, label joins, and heavy monitoring to **asynchronous** paths.
+
+<NoteLaunchpad
+  coreCount={3}
+  extCount={3}
+  sprintTime="~3–4 min each"
+  coreLabel="Core Architecture"
+  corePrompt="First read?"
+  extLabel="Scaling, Safety & Ops"
+  extPrompt="Production hardening?"
+  extSub="Batching, fallbacks, drift →"
+  refLabel="Follow-Ups & Checklist"
+  refPrompt="Interview drill?"
+  refSub="6 follow-up Qs →"
+  prerequisites={[
+    { label: "Model artifacts, probabilities & thresholds", linkText: "Logistic Regression", href: "../ml-logistic-regression/" },
+    { label: "A/B rollout guardrails & traffic splitting", linkText: "A/B Testing", href: "../recommendation-system/ab-testing/" },
+  ]}
+  readyIf="you know why p99 tail latency matters more than average latency for interactive requests."
+/>
+
+<StudySection tab="core" label="Core Architecture" badge="3 sprints">
+
+## Part 1: Goals, Architecture & Rollout Safety
+
+A real-time inference platform receives a request, enriches it with online features, executes the model within a strict latency budget, and records context for evaluation while versions, traffic, and data shift.
+
+<PatternSprint
+  id="sd-goals-arch"
+  tab="core"
+  num="1 / 3"
+  title="Contract, Metrics & High-Level Architecture"
+  complexity="p99 < 100ms · Sync vs Async"
+  minutes="4m"
+>
+
+### 1. Product Goal, Requirements & High-Level Architecture
+
+> **Rule:** Define the p99 latency SLO and safe fallback contract upfront, then isolate synchronous prediction steps from asynchronous logging and feedback joins.
+
+#### Contract & Success Metrics
+
+For an interactive prediction (ranking, fraud detection, recommendations):
+- **Availability & latency:** Return a prediction for every valid request; keep **p99 end-to-end latency** below budget (e.g. `100 ms`), with safe fallbacks if the model path fails.
+- **Safe change:** Support versioned model rollouts, fast routing-based rollback, and non-blocking prediction + feedback logging.
+- **Operational metrics:** Request volume, error rate, p50/p95/p99 latency split by stage (feature fetch, preprocessing, model execution), batch size, accelerator utilization, and cost/prediction.
+- **Model outcomes:** Prediction distribution, confidence, fallback rate, and delayed quality metrics (conversion, precision, recall, calibration).
+
+#### Functional vs. Non-Functional Requirements
+
+- **Functional:** Submit request with entity/context $\to$ resolve routed model version $\to$ fetch/compute features $\to$ return prediction $\to$ support small-slice rollout/rollback $\to$ log context for monitoring and feedback joins.
+- **Non-Functional:** Low **tail latency** matters more than average latency; feature-store/serving blips must degrade gracefully; training & serving feature definitions must match; sensitive inputs/artifacts must be protected; scale cost-effectively on CPU/GPU.
+
+#### High-Level Architecture
+
+```text
+Client
+  │
+  ▼
+Inference API ──► Request validation and authentication
+  │
+  ├──► Model router ──► Model registry and rollout policy
+  ├──► Feature resolver ──► Online feature store / cache
+  ├──► Preprocessing ──► Model server pool
+  │                              │
+  └──► Prediction response ◄─────┘
+  │
+  └──► Asynchronous event log ──► Monitoring, evaluation, and feedback joins
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must prediction logging and feedback joins stay off the synchronous request path?</summary>
+
+Writing to analytics pipelines or waiting to join delayed labels adds unbounded tail latency and failure coupling. Asynchronous event logs keep the critical path fast and resilient.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sd-flow-features"
+  tab="core"
+  num="2 / 3"
+  title="Request Flow & Feature Consistency"
+  complexity="7-Step Path · Skew Prevention"
+  minutes="4m"
+>
+
+### 2. Request Flow & Training-Serving Feature Consistency
+
+> **Rule:** Treat feature definitions as **versioned contracts** shared across offline training and online serving — never duplicate ad-hoc feature transforms across two codebases without schema checks.
+
+#### 7-Step Request Flow
+
+1. **Validate:** Check caller auth, request schema, and required entity IDs.
+2. **Route:** Pick model version via a stable routing key, rollout policy, and metadata.
+3. **Resolve features:** Fetch precomputed online features and derive request-time features.
+4. **Preprocess:** Apply exact transforms expected by the selected model version.
+5. **Execute:** Run inference and collect score/ranking.
+6. **Apply business policy:** Thresholding, filtering, or fallback selection.
+7. **Respond + async log:** Return prediction immediately while logging model version, feature version, stage latencies, and join keys asynchronously.
+
+#### Preventing Training-Serving Skew
+
+- **Single source / validated transforms:** Reuse transformation code across offline & online paths, or verify parity automatically.
+- **Freshness & defaults:** Record feature timestamps and freshness SLOs; make missing-value defaults explicit and unit-tested.
+- **Lineage & drift checks:** Log feature schema + model version on every prediction, and compare offline training vs. online serving distributions.
+- **Online feature store vs. request-time:** Precompute expensive/shared entity aggregates offline into an online store/cache; compute lightweight request-only context inline.
+
+#### Check Yourself
+
+<details>
+<summary>1. What causes silent training-serving skew even when the exact same model artifact is deployed?</summary>
+
+Subtle differences in null handling, timezone/window boundaries, bucketing logic, or stale online feature stores shift the feature distribution at serving time without raising runtime errors.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sd-registry-rollouts"
+  tab="core"
+  num="3 / 3"
+  title="Model Registry & Safe Rollouts"
+  complexity="Immutable · Shadow · Canary"
+  minutes="3m"
+>
+
+### 3. Model Registry & Safe Rollouts
+
+> **Rule:** Store immutable versioned artifacts in the registry and **never overwrite live models in place** — progress through offline/staging validation, shadow traffic, and gradual canary routing so rollback is an instant routing switch.
+
+#### Registry Metadata
+
+Each immutable entry stores:
+- **Identity & schema:** Model ID/version, training-data & feature-schema version.
+- **Verification & runtime:** Offline evaluation results, approval state, runtime/accelerator requirements.
+- **Operations:** Owner, creation timestamp, designated rollback target.
+
+#### Safe 6-Step Rollout Sequence
+
+1. **Offline & staging:** Validate accuracy, latency, and schema contracts before production traffic.
+2. **Shadow traffic:** Mirror live production requests without affecting user responses when feasible.
+3. **Canary slice:** Route a small, stable traffic percentage to the candidate.
+4. **Compare signals:** Monitor latency, error rate, prediction distribution, and delayed quality metrics against control.
+5. **Gradual ramp:** Expand traffic only while guardrail metrics stay healthy.
+6. **Instant rollback:** Revert by flipping routing rules — never by overwriting artifacts.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why use a stable routing key during canary rollouts instead of per-request coin flips?</summary>
+
+Per-request randomness exposes the same user/session to inconsistent predictions across page loads and invalidates user-level downstream quality comparisons (see [A/B Testing](../recommendation-system/ab-testing/)).
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Core Architecture Complete"
+  body="Move on to Production Hardening (batching, autoscaling, fallbacks, monitoring, security) or jump to Follow-Up Interview Questions."
+  problems={[
+    { label: "Latency, Batching & Scaling", href: "#4-latency-throughput-and-cost" },
+    { label: "Follow-Up Interview Questions", href: "#follow-up-questions" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Scaling, Safety & Ops" badge="3 sprints">
+
+## Part 2: Latency, Reliability, Observability & Security
+
+<PatternSprint
+  id="sd-latency-scaling"
+  tab="extensions"
+  num="1 / 3"
+  title="Latency, Batching & Autoscaling"
+  complexity="Dynamic Batching · GPU/CPU"
+  minutes="3m"
+>
+
+### 4. Latency, Throughput, and Cost
+
+> **Rule:** Measure where the latency budget actually goes first, then tune **bounded dynamic batching** and autoscale on **queue depth & tail latency** (not raw QPS alone).
+
+A latency budget splits across validation, feature fetch, preprocessing, model execution, and serialization — optimize the largest stage first.
+
+- **Static batching:** Predictable, but underutilizes capacity when traffic fluctuates.
+- **Dynamic batching:** Accumulates requests up to a batch-size cap *or* a strict **max wait timeout** so low traffic never blows the p99 budget; isolate models with incompatible shapes/runtimes.
+- **CPU vs. GPU:** CPUs often suffice for small or low-throughput models; GPUs boost throughput on larger neural nets at the cost of memory, scheduling, and cold starts.
+- **Autoscaling:** Scale on queue depth, concurrency, latency, and accelerator utilization — and keep a small warm pool when cold starts threaten strict p99 SLOs.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is setting a max wait time mandatory for dynamic batching in real-time serving?</summary>
+
+During off-peak traffic, waiting indefinitely to fill a large batch size causes low-traffic requests to time out or blow past the p99 latency SLA.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sd-reliability-fallbacks"
+  tab="extensions"
+  num="2 / 3"
+  title="Reliability & Safe Fallbacks"
+  complexity="Timeouts · Isolation · Fallbacks"
+  minutes="3m"
+>
+
+### 5. Reliability and Fallbacks
+
+> **Rule:** Bound every dependency call with timeouts, isolate multi-tenant models, and design explicit fallback policies whose activation rate is actively monitored.
+
+- **Bounded calls:** Apply strict timeouts and bounded retries on feature-store and model-server RPCs.
+- **Deliberate degradation:** Serve a cached score, lightweight heuristic, default ranking, or rules-based decision when the ML path is unavailable.
+- **Freshness guardrails:** Never silently serve stale features when freshness is critical to correctness or safety (e.g., fraud blocking).
+- **Blast-radius isolation:** Isolate models so one overloaded or malformed model cannot starve shared workers.
+- **Correlation IDs:** Propagate request correlation IDs across retries and logs for end-to-end debugging.
+
+Track the **fallback rate and fallback outcomes** continuously so degraded paths never quietly become permanent defaults.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is silently substituting stale features dangerous even if it keeps availability at 100%?</summary>
+
+In latency- and risk-sensitive domains like fraud or live inventory, stale features cause silent wrong decisions; failing closed or falling back explicitly with a tracked metric is safer.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sd-observability-security"
+  tab="extensions"
+  num="3 / 3"
+  title="Observability, Monitoring & Security"
+  complexity="Ops + Model Signals · Auth"
+  minutes="3m"
+>
+
+### 6. Observability, Monitoring & Security
+
+> **Rule:** Monitor **operational health** and **model quality** on separate dashboards, log structured prediction events with privacy-safe join keys, and lock down inputs, tenants, and artifacts.
+
+- **Operational signals:** API error rate, per-stage latency, model-server saturation/queue depth/memory/GPU utilization, feature-store cache hit rate & freshness, load failures, cold starts, and fallback rate.
+- **Model signals:** Prediction score/class distributions per version, feature drift and missing-feature rates, delayed quality metrics after labels arrive, calibration/fairness/slices, and candidate vs. control diffs.
+- **Prediction event schema:** Request ID, timestamps, routing decision, model & feature versions, latency breakdown, result metadata, and privacy-safe join keys.
+- **Security & safety:** Caller auth + tenant authorization, minimized/redacted raw logs with retention limits, input range & payload-size validation, artifact scanning/approval, and output policy checks for high-impact or generative responses.
+
+#### Check Yourself
+
+<details>
+<summary>1. How can you spot model trouble before delayed ground-truth labels arrive?</summary>
+
+Monitor **input feature drift**, **missing-feature rates**, **fallback spikes**, and shifts in the **predicted score/class distribution** between candidate and control models.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Follow-Ups & Checklist" badge="Ref">
+
+## Follow-Up Questions
+
+Practice answering each architectural follow-up before revealing key talking points:
+
+<details>
+<summary>1. How would the design change for asynchronous batch inference?</summary>
+
+Latency constraints relax in favor of throughput and cost: swap online feature stores and dynamic micro-batching for scheduled offline joins, bulk vectorized jobs over partitioned storage, checkpointing/retries, and writing outputs directly to downstream stores.
+
+</details>
+
+<details>
+<summary>2. Which features belong in an online feature store vs. request-time computation?</summary>
+
+Precompute historical/shared aggregates (user 30-day click rate, item embeddings) into the online store; compute ephemeral context (current query tokens, time-of-day deltas, device metadata, cross-features combining request + entity) at request time.
+
+</details>
+
+<details>
+<summary>3. How would you detect and respond to model drift before labels arrive?</summary>
+
+Track missing-feature rates, input distribution drift (PSI/KL against training baselines), and prediction distribution shifts; alert on thresholds, pause rollouts, or trigger fallback/retraining pipelines.
+
+</details>
+
+<details>
+<summary>4. How do you balance stronger models against a fixed p99 latency budget?</summary>
+
+Use two-stage retrieval + ranking cascades, distillation/quantization, early-exit/caching for common inputs, dynamic batch timeouts, and hardware acceleration (GPU/ONNX/TensorRT).
+
+</details>
+
+<details>
+<summary>5. What experiment design prevents a model rollout from misleading product conclusions?</summary>
+
+Deterministic entity hashing with experiment salts, orthogonal layers, A/A calibration + SRM checks, guardrail metrics (latency/errors/fallbacks), and holdouts for long-term/novelty effects (see [A/B Testing](../recommendation-system/ab-testing/)).
+
+</details>
+
+<details>
+<summary>6. How would you serve an LLM or retrieval-augmented system using the same platform principles?</summary>
+
+Add token-streaming / continuous batching (KV-cache management), retrieval latency budgets + vector cache, semantic/output guardrails, prompt/index versioning alongside model weights, and cost-per-token observability.
+
+</details>
+
+---
+
+## Final Recall & Related Practice
+
+1. Which parts of the platform stay on the **synchronous path**, and which move **asynchronously**?
+2. How do you prevent **training-serving skew** across offline and online pipelines?
+3. What prevents **dynamic batching** from breaking p99 latency during low traffic?
+4. What **operational** vs. **model** signals should fire an alert during a canary rollout?
+
+**Related Practice:**
+- [ML engineering hub](../../machine-learning/)
+- [Logistic Regression from Scratch](../ml-logistic-regression/)
+- [System-design hub](../../system-design/)
+
+</StudySection>

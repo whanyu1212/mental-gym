@@ -1,0 +1,400 @@
+---
+title: Space Complexity Questions for DSA Assessments
+slug: space-complexity-questions
+description: Graded space complexity drills with hidden answers — covering auxiliary vs. total space, recursion stacks, traversals, hidden allocations, and code trade-offs.
+category: Complexity
+order: 5
+status: stable
+tags:
+  - complexity
+  - interview-prep
+  - memory
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Space Complexity Questions for DSA Assessments
+
+> **The 90% mental checklist:** Before answering any space question, ask three things: **(1)** Am I allocating a growing collection? **(2)** Am I recursing ($O(\text{max depth})$)? **(3)** Am I only keeping fixed variables ($O(1)$)?
+
+<NoteLaunchpad
+  coreCount={2}
+  extCount={1}
+  sprintTime="~4–5 min each"
+  coreLabel="Core & Stack (Q1–Q8)"
+  corePrompt="Start drills?"
+  extLabel="Hidden Allocations (Q9–Q12)"
+  extPrompt="Code trade-offs?"
+  extSub="Slices, DP, reverse →"
+  refLabel="90% Mental Checklist"
+  refPrompt="Quick review?"
+  refSub="60-sec scan →"
+  prerequisites={[
+    { label: "Live call-stack traces & language memory semantics", linkText: "Space Complexity", href: "../space-complexity/" },
+    { label: "Time-complexity interview drills", linkText: "Time Complexity Questions", href: "../time_complexity_interview_questions/" },
+  ]}
+  readyIf="you know why 'in-place' means O(1) auxiliary space and why stack depth differs from total calls."
+/>
+
+<StudySection tab="core" label="Core & Stack (Q1–Q8)" badge="2 sprints">
+
+## Part 1: Concept & Recursion Drills (Q1–Q8)
+
+Try answering every prompt before opening the reveal. For the full mental model, stack traces, and language memory guides, see [Space Complexity](../space-complexity/).
+
+<PatternSprint
+  id="space-q1-q4"
+  tab="core"
+  num="1 / 2"
+  title="Core Concept Drills (Q1–Q4)"
+  complexity="Aux · In-Place · Output"
+  minutes="4m"
+>
+
+### 1. Core Concept Drills (Q1–Q4)
+
+> **Rule:** Separate **input**, **auxiliary workspace**, and **required output** explicitly — loop variables reuse the same slot and stay $O(1)$.
+
+#### Q1. What is the difference between auxiliary space and total space?
+
+<details>
+<summary>1. Show answer for Q1</summary>
+
+- **Auxiliary space:** Extra memory allocated by the algorithm beyond the input (helper data structures, variables, call stack).
+- **Total space:** Input space + auxiliary space.
+
+In interviews, "space complexity" usually means **auxiliary space** — always clarify if unsure.
+
+</details>
+
+#### Q2. What does "in-place" mean? Give examples and counter-examples.
+
+<details>
+<summary>2. Show answer for Q2</summary>
+
+**In-place** means $O(1)$ **auxiliary** space (not zero total space — the input still takes $O(n)$).
+
+- **In-place ($O(1)$ auxiliary):** bubble sort, insertion sort, heap sort, reversing an array with two pointers.
+- **Not strictly $O(1)$:** merge sort ($O(n)$ merge buffer), standard recursive quicksort ($O(\log n)$ average / $O(n)$ worst call stack).
+
+</details>
+
+#### Q3. What is the space complexity of declaring a scalar variable inside a `for` loop that runs $n$ times?
+
+<details>
+<summary>3. Show answer for Q3</summary>
+
+**$O(1)$.** The variable is overwritten/reused on each iteration — it does not accumulate $n$ simultaneous copies in memory.
+
+</details>
+
+#### Q4. When should the return value (output) count toward space complexity?
+
+<details>
+<summary>4. Show answer for Q4</summary>
+
+If the problem requires returning a collection of size $k$ (e.g., all $n$ results or all $2^n$ subsets), interviewers often exclude the output from **auxiliary** space because any valid solution must allocate it. State both clearly: *"O(1) auxiliary space excluding the $O(n)$ output."*
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="space-q5-q8"
+  tab="core"
+  num="2 / 2"
+  title="Recursion & Traversal Drills (Q5–Q8)"
+  complexity="Stack · Trees · BFS/DFS"
+  minutes="5m"
+>
+
+### 2. Recursion & Traversal Drills (Q5–Q8)
+
+> **Rule:** Count the deepest **simultaneously live** stack frames ($O(h)$ on trees, $O(V)$ worst-case on graphs) plus any explicit frontier queue or visited set.
+
+#### Q5. Compare the space complexity of recursive factorial vs. recursive binary search.
+
+<details>
+<summary>5. Show answer for Q5</summary>
+
+- **Recursive factorial:** $O(n)$ — each call reduces $n$ by 1, so $n$ frames sit on the call stack simultaneously.
+- **Recursive binary search:** $O(\log n)$ — each call halves the search range, so at most $\lfloor \log_2 n \rfloor + 1$ frames are live at once.
+
+</details>
+
+#### Q6. Binary tree DFS space complexity
+
+What is the auxiliary space complexity of `max_depth` on a binary tree of $n$ nodes?
+
+```python
+def max_depth(root):
+    if not root:
+        return 0
+    return 1 + max(max_depth(root.left), max_depth(root.right))
+```
+```julia
+function max_depth(root)
+    root === nothing && return 0
+    return 1 + max(max_depth(root.left), max_depth(root.right))
+end
+```
+```ts
+interface TreeNode {
+  val: number;
+  left: TreeNode | null;
+  right: TreeNode | null;
+}
+
+function maxDepth(root: TreeNode | null): number {
+  if (root === null) return 0;
+  return 1 + Math.max(maxDepth(root.left), maxDepth(root.right));
+}
+```
+```rust
+struct TreeNode {
+    val: i32,
+    left: Option<Box<TreeNode>>,
+    right: Option<Box<TreeNode>>,
+}
+
+fn max_depth(root: Option<&TreeNode>) -> usize {
+    match root {
+        None => 0,
+        Some(node) => 1 + max_depth(node.left.as_deref()).max(max_depth(node.right.as_deref())),
+    }
+}
+```
+
+<details>
+<summary>6. Show answer for Q6</summary>
+
+**$O(h)$** where $h$ is the tree height (call stack holds one root-to-leaf path at a time):
+- **Balanced tree:** $h = O(\log n) \implies O(\log n)$ space.
+- **Skewed tree (degenerate linked list):** $h = n \implies O(n)$ space.
+
+</details>
+
+#### Q7. Compare BFS vs. DFS space complexity on trees and on general graphs.
+
+<details>
+<summary>7. Show answer for Q7</summary>
+
+- **Trees:** BFS uses $O(w)$ where $w$ is the maximum width ($O(n)$ on a balanced binary tree, $O(1)$ on a chain). DFS uses $O(h)$ where $h$ is the height ($O(\log n)$ on a balanced tree, $O(n)$ on a chain).
+- **Graphs:** Both use **$O(V)$** worst-case space (BFS for its queue + visited set; DFS for its recursion/explicit stack + visited set).
+
+</details>
+
+#### Q8. What is the space complexity of generating and storing all subsets of an $n$-element set?
+
+<details>
+<summary>8. Show answer for Q8</summary>
+
+- **Output storage:** $O(n \cdot 2^n)$ — there are $2^n$ subsets with an average size of $n/2$.
+- **Auxiliary space (excluding output):** $O(n)$ for the backtracking call stack and current working subset.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Q1–Q8 Complete"
+  body="Continue to Hidden Allocations & Code Trade-Offs (Q9–Q12), or review live stack traces in Space Complexity."
+  problems={[
+    { label: "Hidden Allocations Q9–Q12", href: "#3-hidden-allocations--code-trade-off-drills-q9q12" },
+    { label: "Space Complexity", href: "../space-complexity/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Hidden Allocations (Q9–Q12)" badge="1 sprint">
+
+## Part 2: Hidden Allocations & Code Trade-Off Drills (Q9–Q12)
+
+<PatternSprint
+  id="space-q9-q12"
+  tab="extensions"
+  num="1 / 1"
+  title="Hidden Allocations & Code Trade-Offs (Q9–Q12)"
+  complexity="Slices · DP · Reverse"
+  minutes="5m"
+>
+
+### 3. Hidden Allocations & Code Trade-Off Drills (Q9–Q12)
+
+> **Rule:** Watch out for slice copies across languages (`arr[a:b]` vs. `@view` / `&arr[a..b]`) and trade-offs between $O(n)$ hash-map speedups vs. $O(1)$ two-pointer memory.
+
+#### Q9. What is the space complexity of creating a substring or array slice?
+
+<details>
+<summary>9. Show answer for Q9</summary>
+
+**Language-dependent:**
+- **Python, Julia (`arr[a:b]`), TypeScript (`slice`):** $O(k)$ where $k$ is the slice length — they allocate and copy.
+- **Rust (`&arr[a..b]`, `&s[a..b]`), Julia (`@view arr[a:b]`):** $O(1)$ — they borrow a view into the existing memory without copying.
+
+Passing copies into recursive calls (e.g. `f(arr[1:])`) silently creates $O(n^2)$ total allocation overhead.
+
+</details>
+
+#### Q10. What is the space complexity of DP memoisation, and when can you compress it?
+
+<details>
+<summary>10. Show answer for Q10</summary>
+
+Typically $O(\text{number of states})$: $O(n)$ for 1D DP, $O(n \cdot m)$ for 2D DP. When each state only depends on the previous row (or previous 1–2 states, as in Fibonacci or 0/1 Knapsack), you can drop a dimension — turning $O(nm) \to O(m)$ or $O(n) \to O(1)$ with rolling arrays/variables.
+
+</details>
+
+#### Q11. Code drill — Two Sum
+
+What is the auxiliary space complexity of this solution, and what is the trade-off if you want $O(1)$ auxiliary space?
+
+```python
+def two_sum(nums, target):
+    seen = {}
+    for i, num in enumerate(nums):
+        if target - num in seen:
+            return [seen[target - num], i]
+        seen[num] = i
+```
+```julia
+function two_sum(nums, target)
+    seen = Dict{Int, Int}()
+    for (i, num) in enumerate(nums)
+        if haskey(seen, target - num)
+            return [seen[target - num], i]
+        end
+        seen[num] = i
+    end
+    return nothing
+end
+```
+```ts
+function twoSum(nums: number[], target: number): number[] | undefined {
+  const seen = new Map<number, number>();
+  for (let i = 0; i < nums.length; i++) {
+    const j = seen.get(target - nums[i]);
+    if (j !== undefined) return [j, i];
+    seen.set(nums[i], i);
+  }
+  return undefined;
+}
+```
+```rust
+use std::collections::HashMap;
+
+fn two_sum(nums: &[i32], target: i32) -> Option<(usize, usize)> {
+    let mut seen = HashMap::new();
+    for (i, &num) in nums.iter().enumerate() {
+        if let Some(&j) = seen.get(&(target - num)) {
+            return Some((j, i));
+        }
+        seen.insert(num, i);
+    }
+    None
+}
+```
+
+<details>
+<summary>11. Show answer for Q11</summary>
+
+- **Hash map approach:** $O(n)$ auxiliary space for `seen`, buying $O(n)$ time.
+- **$O(1)$ auxiliary space alternative:** Either brute-force pairs ($O(n^2)$ time), or—if returning values rather than original indices—sort in-place ($O(n \log n)$ time) and use two pointers.
+
+</details>
+
+#### Q12. Code drill — Reverse list in-place vs. recursively
+
+```python
+def reverse_list(arr):
+    left, right = 0, len(arr) - 1
+    while left < right:
+        arr[left], arr[right] = arr[right], arr[left]
+        left += 1
+        right -= 1
+```
+```julia
+function reverse_list!(arr)
+    left, right = 1, length(arr)
+    while left < right
+        arr[left], arr[right] = arr[right], arr[left]
+        left += 1
+        right -= 1
+    end
+end
+```
+```ts
+function reverseList(arr: number[]): void {
+  let left = 0;
+  let right = arr.length - 1;
+  while (left < right) {
+    const tmp = arr[left];
+    arr[left] = arr[right];
+    arr[right] = tmp;
+    left += 1;
+    right -= 1;
+  }
+}
+```
+```rust
+fn reverse_list(arr: &mut [i32]) {
+    if arr.is_empty() { return; }
+    let (mut left, mut right) = (0, arr.len() - 1);
+    while left < right {
+        arr.swap(left, right);
+        left += 1;
+        right -= 1;
+    }
+}
+```
+
+What is the auxiliary space here, and how does reversing a **linked list** iteratively vs. recursively compare?
+
+<details>
+<summary>12. Show answer for Q12</summary>
+
+- **Array two-pointer swap:** $O(1)$ auxiliary space (only `left`, `right`, and a swap temp).
+- **Linked list reversal:** Iterative pointer rewiring is $O(1)$ auxiliary space; recursive reversal uses $O(n)$ call-stack space.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="90% Mental Checklist" badge="Ref">
+
+## The 90% Space Checklist
+
+Before answering any space complexity question, ask three things:
+
+1. **Allocated collections:** *Am I creating a list, hash map, set, or DP table that grows with $n$?* $\implies$ usually $O(n)$ or $O(n \cdot m)$.
+2. **Recursion depth:** *Am I recursing?* $\implies$ add $O(\text{max call-stack depth})$.
+3. **Fixed pointers/locals only:** *Am I keeping only fixed scalars/indices?* $\implies O(1)$ auxiliary.
+
+---
+
+## Quick Comparison Table
+
+| Pattern | Auxiliary space | Common trap |
+|---|---|---|
+| Loop scalar / two pointers | $O(1)$ | Reusing variables inside a loop stays $O(1)$, not $O(n)$ |
+| Slice in Python / JS / Julia | $O(k)$ copy | `f(arr[1:])` inside recursion degrades to $O(n^2)$ |
+| Zero-copy view (`@view` / `&slice`) | $O(1)$ | Rust slices and Julia views borrow without copying |
+| Recursive DFS on tree | $O(h)$ | Balanced $O(\log n)$ vs. skewed $O(n)$ |
+| BFS on tree | $O(w)$ | Bottom level of balanced tree holds $n/2 \implies O(n)$ |
+| Graph BFS / DFS | $O(V)$ | Queue/stack + visited set both bound by $V$ |
+
+---
+
+## Final Recall
+
+1. Did I clarify **auxiliary** vs. **total** space and whether the **output** is excluded?
+2. Did I count the **maximum simultaneous stack frames**, not total calls?
+3. Did I catch hidden allocations from **slicing**, **string copies**, or **sorting buffers**?
+
+</StudySection>

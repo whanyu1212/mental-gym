@@ -1,0 +1,440 @@
+---
+title: Recursion and Iteration Drills
+slug: recursion-and-iteration-drills
+description: A leveled practice set for recursion and iteration — tracing questions, linear and branching recursion, linked lists, trees, intro backtracking, and loop-invariant drills.
+category: Complexity
+order: 7
+status: stable
+tags:
+  - recursion
+  - iteration
+  - interview-prep
+  - practice
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Recursion and Iteration Drills
+
+> **Core habit:** For every drill, write down **(1) base case, (2) recursive step, (3) progress + max stack depth**, then convert recursive solutions into loops (and vice versa).
+
+<NoteLaunchpad
+  coreCount={4}
+  extCount={3}
+  sprintTime="~4–5 min each"
+  coreLabel="Levels 0–3"
+  corePrompt="Start here?"
+  extLabel="Trees, Backtracking & Iteration"
+  extPrompt="Levels 4–5 + Loops?"
+  extSub="14 drills →"
+  refLabel="Protocol & Fast Track"
+  refPrompt="Short on time?"
+  refSub="10-problem fast path →"
+  prerequisites={[
+    { label: "Base case, call stack & explicit-stack conversions", linkText: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
+    { label: "Peak stack frames vs. total calls", linkText: "Space Complexity", href: "../space-complexity/#the-call-stack-in-depth" },
+  ]}
+  readyIf="you know why code after a recursive call runs in reverse order as frames pop."
+/>
+
+<StudySection tab="core" label="Levels 0–3" badge="4 sprints">
+
+## Part 1: Tracing, Linear, Branching & Linked Lists
+
+Work from easiest to hardest — each level builds a skill the next one depends on. For concepts behind these, read [Recursion vs Iteration](../recursion-and-iteration/) first.
+
+<PatternSprint
+  id="drills-level-0"
+  tab="core"
+  num="1 / 4"
+  title="Level 0: Trace Before You Write (Q1–Q4)"
+  complexity="4 Trace Qs"
+  minutes="5m"
+>
+
+### 1. Level 0: Trace Before You Write
+
+> **Rule:** Predict every print statement, call count, and crash condition on paper **before** running code — guessing makes writing recursion feel random.
+
+#### Q1. What does `f(3)` print?
+
+```python
+def f(n):
+    if n == 0:
+        return
+    print("before", n)
+    f(n - 1)
+    print("after", n)
+```
+```julia
+function f(n)
+    if n == 0
+        return
+    end
+    println("before ", n)
+    f(n - 1)
+    println("after ", n)
+end
+```
+```ts
+function f(n: number): void {
+  if (n === 0) {
+    return;
+  }
+  console.log("before", n);
+  f(n - 1);
+  console.log("after", n);
+}
+```
+```rust
+fn f(n: u32) {
+    if n == 0 {
+        return;
+    }
+    println!("before {n}");
+    f(n - 1);
+    println!("after {n}");
+}
+```
+
+<details>
+<summary>1. Show answer for Q1</summary>
+
+`before 3`, `before 2`, `before 1`, `after 1`, `after 2`, `after 3`. The "after" lines run as the stack unwinds, so they come out in reverse order.
+
+</details>
+
+#### Q2. What does `g(4)` return, and how many times is `g` called in total?
+
+```python
+def g(n):
+    if n <= 1:
+        return n
+    return g(n - 1) + g(n - 2)
+```
+```julia
+function g(n)
+    if n <= 1
+        return n
+    end
+    return g(n - 1) + g(n - 2)
+end
+```
+```ts
+function g(n: number): number {
+  if (n <= 1) {
+    return n;
+  }
+  return g(n - 1) + g(n - 2);
+}
+```
+```rust
+fn g(n: u64) -> u64 {
+    if n <= 1 {
+        return n;
+    }
+    g(n - 1) + g(n - 2)
+}
+```
+
+<details>
+<summary>2. Show answer for Q2</summary>
+
+It returns `3`. `g` is called **9** times in total: `g(4)` calls `g(3)` and `g(2)`, and `g(2)` is computed twice. Repeated work like this is why memoization exists.
+
+</details>
+
+#### Q3. What goes wrong when you call `h(5)`?
+
+```python
+def h(n):
+    if n == 0:
+        return 0
+    return n + h(n - 2)
+```
+```julia
+function h(n)
+    if n == 0
+        return 0
+    end
+    return n + h(n - 2)
+end
+```
+```ts
+function h(n: number): number {
+  if (n === 0) {
+    return 0;
+  }
+  return n + h(n - 2);
+}
+```
+```rust
+fn h(n: i64) -> i64 {   // signed, so n can go below 0
+    if n == 0 {
+        return 0;
+    }
+    n + h(n - 2)
+}
+```
+
+<details>
+<summary>3. Show answer for Q3</summary>
+
+`5 → 3 → 1 → -1 → -3 → …` skips over `0`, so the base case is never reached. Python raises `RecursionError` after about 1000 frames. Julia throws a `StackOverflowError`, TypeScript a `RangeError: Maximum call stack size exceeded`, and Rust aborts the program with a stack overflow. Fix it with `n <= 0`.
+
+</details>
+
+#### Q4. Balanced vs. skewed BST stack space
+
+A recursive inorder traversal visits a balanced BST and a completely skewed BST, each with $n$ nodes. What is the stack space for each, and which one would make you switch to an iterative version in Python?
+
+<details>
+<summary>4. Show answer for Q4</summary>
+
+Balanced: $O(\log n)$. Skewed: $O(n)$. The skewed tree is effectively a linked list, so a large one will overflow the stack, and Python's 1000-frame limit hits first. That is the one to convert to an explicit stack.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="drills-level-1"
+  tab="core"
+  num="2 / 4"
+  title="Level 1: Linear Recursion (#1–#8)"
+  complexity="8 Drills"
+  minutes="5m"
+>
+
+### 2. Level 1: Linear recursion on numbers and strings
+
+> **Rule:** Make one recursive call per step, write the recursive version first, then rewrite it as a loop (watch for slice copies turning $O(n)$ into $O(n^2)$).
+
+| # | Problem | What it teaches |
+|---|---|---|
+| 1 | Sum of `1..n` | The simplest base case and recursive step |
+| 2 | Factorial | The same pattern with multiplication |
+| 3 | Count the digits of an integer | Shrinking the input with integer division by 10 instead of `- 1` |
+| 4 | [Reverse String](../../algorithms/344-reverse-string) | Recursing on two indices |
+| 5 | Check whether a string is a palindrome | Two-index recursion with an early exit |
+| 6 | Sum and max of a list | Recursing on an index vs slicing: why is `lst[1:]` on every call $O(n^2)$ overall? |
+| 7 | [Pow(x, n)](https://leetcode.com/problems/powx-n/) in $O(n)$, then in $O(\log n)$ | Halving the problem instead of shrinking it by 1 |
+| 8 | GCD with Euclid's algorithm | Tail recursion, which turns into a loop almost mechanically |
+
+<details>
+<summary>Checkpoint: In #7, why does the $O(\log n)$ version only need $\approx \log_2 n$ stack frames?</summary>
+
+Each call recurses on `n // 2` exactly once (compute `half = power(x, n // 2)` once and square it). You can halve $n \ge 1$ exactly $\lfloor \log_2 n \rfloor + 1$ times before it reaches 0. Counting the base-case call at `n == 0` as a frame too, the peak depth is $\lfloor \log_2 n \rfloor + 2$. For example, `power(x, 1)` has frames for `n = 1` and `n = 0`. Either way it is $O(\log n)$. If you write `power(x, n // 2) * power(x, n // 2)` instead, the depth is the same but the total work goes back to $O(n)$.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="drills-level-2"
+  tab="core"
+  num="3 / 4"
+  title="Level 2: Branching & Memoization (#9–#12)"
+  complexity="4 Drills"
+  minutes="4m"
+>
+
+### 3. Level 2: Branching recursion and memoization
+
+> **Rule:** When recursive subtrees compute the exact same inputs repeatedly, trace the call tree first — then cache with a memo dict or compress into rolling variables.
+
+| # | Problem | What it teaches |
+|---|---|---|
+| 9 | [Fibonacci Number](https://leetcode.com/problems/fibonacci-number/): naive, then memoized, then bottom-up with two variables | The full path from recursion to memoization to iteration |
+| 10 | [Climbing Stairs](https://leetcode.com/problems/climbing-stairs/) | Recognizing Fibonacci in disguise |
+| 11 | [N-th Tribonacci Number](https://leetcode.com/problems/n-th-tribonacci-number/) | Generalizing the rolling-variable trick |
+| 12 | Print every binary string of length `n` | Your first tree of choices, which leads into backtracking |
+
+<details>
+<summary>Checkpoint: Draw the call tree for naive <code>{"fib(5)"}</code> — how many calls and which repeat?</summary>
+
+There are **15** calls in total. `fib(4)` is computed once, `fib(3)` twice, `fib(2)` three times, `fib(1)` five times, and `fib(0)` three times. Memoization reduces this to one computation per distinct `n`, so $O(n)$ time. The maximum stack depth is $O(n)$ either way.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="drills-level-3"
+  tab="core"
+  num="4 / 4"
+  title="Level 3: Linked Lists (#13–#16)"
+  complexity="4 Drills"
+  minutes="4m"
+>
+
+### 4. Level 3: Recursion on linked lists
+
+> **Rule:** Linked lists are chains of depth $n$ — great for practicing returning wired nodes or post-order reversal, but remember iterative pointers drop space from $O(n)$ to $O(1)$.
+
+| # | Problem | What it teaches |
+|---|---|---|
+| 13 | Print a linked list forward, then **backward** | Doing the work after the recursive call, on the way back up |
+| 14 | [Reverse Linked List](https://leetcode.com/problems/reverse-linked-list/), both ways | The classic comparison: $O(n)$ stack vs $O(1)$ space |
+| 15 | [Merge Two Sorted Lists](../../algorithms/21-merge-two-sorted-lists) | Returning a node from each call and rewiring pointers |
+| 16 | [Swap Nodes in Pairs](https://leetcode.com/problems/swap-nodes-in-pairs/) | Recursing two steps at a time |
+
+<details>
+<summary>Check Yourself: Why does reversing a linked list recursively risk crashing on long lists?</summary>
+
+A list of $10^5$ nodes creates $10^5$ live stack frames ($O(n)$ space), blowing past Python's $\approx 1{,}000$ recursion limit, whereas iterative pointer rewiring runs in $O(1)$ space.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Levels 0–3 Complete"
+  body="Code Reverse String and Merge Two Sorted Lists in the problem bank, then advance to Trees, Backtracking & Loop Invariants."
+  problems={[
+    { label: "344 Reverse String", href: "../../algorithms/344-reverse-string" },
+    { label: "21 Merge Two Sorted Lists", href: "../../algorithms/21-merge-two-sorted-lists" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Trees, Backtracking & Iteration" badge="3 sprints">
+
+## Part 2: Trees, Backtracking & Loop Invariants
+
+<PatternSprint
+  id="drills-level-4"
+  tab="extensions"
+  num="1 / 3"
+  title="Level 4: Trees — Most Important (#17–#22)"
+  complexity="6 Drills"
+  minutes="6m"
+>
+
+### 5. Level 4: Recursion on trees (the most important level)
+
+> **Rule:** Distinguish problems where answers **flow up** from children (postorder return values) vs. state **flowing down** through parameters (preorder state).
+
+| # | Problem | What it teaches |
+|---|---|---|
+| 17 | [Maximum Depth of Binary Tree](https://leetcode.com/problems/maximum-depth-of-binary-tree/): recursive, then BFS | Combining child results vs going level by level |
+| 18 | [Same Tree](https://leetcode.com/problems/same-tree/) | Recursing on two structures at once |
+| 19 | [Invert Binary Tree](https://leetcode.com/problems/invert-binary-tree/) | Changing the structure in place |
+| 20 | [Path Sum](https://leetcode.com/problems/path-sum/) | Passing state *down* through parameters |
+| 21 | [Search in a Binary Search Tree](https://leetcode.com/problems/search-in-a-binary-search-tree/) | One-branch recursion, which becomes a simple loop |
+| 22 | [Inorder](https://leetcode.com/problems/binary-tree-inorder-traversal/), [Preorder](https://leetcode.com/problems/binary-tree-preorder-traversal/), [Postorder](https://leetcode.com/problems/binary-tree-postorder-traversal/): recursive, **then with an explicit stack** | Simulating the call stack yourself |
+
+<details>
+<summary>Checkpoint: In #17–#21, which direction does information flow (up vs. down)?</summary>
+
+- **#17 Maximum Depth:** **up.** Each node returns `1 + max(left, right)`.
+- **#18 Same Tree:** **up.** Each pair returns whether its subtrees match.
+- **#19 Invert Binary Tree:** **up.** Each call returns its inverted subtree (a preorder swap also works).
+- **#20 Path Sum:** **down.** The remaining target is passed to the children, and a boolean comes back.
+- **#21 Search in a BST:** **down.** Only one path is followed, which is why it turns into a `while` loop so easily.
+
+If you get stuck on the explicit-stack versions in #22, see [Converting recursion to iteration](../recursion-and-iteration/#converting-recursion-to-iteration).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="drills-level-5"
+  tab="extensions"
+  num="2 / 3"
+  title="Level 5: Intro to Backtracking (#23–#26)"
+  complexity="4 Drills"
+  minutes="5m"
+>
+
+### 6. Level 5: Intro to backtracking
+
+> **Rule:** Every backtracking branch follows **choose → recurse → un-choose**, plus pruning invalid prefixes early before descending.
+
+| # | Problem | What it teaches |
+|---|---|---|
+| 23 | [Subsets](https://leetcode.com/problems/subsets/) | Include-or-exclude decisions |
+| 24 | [Permutations](https://leetcode.com/problems/permutations/) | Choose, recurse, un-choose |
+| 25 | [Generate Parentheses](../../algorithms/22-generate-parentheses) | Pruning branches that can't lead to a valid answer |
+| 26 | [Flood Fill](https://leetcode.com/problems/flood-fill/): recursive DFS, then iterative BFS | Grid recursion, and when the depth becomes risky |
+
+<details>
+<summary>Check Yourself: Why can recursive DFS in #26 Flood Fill overflow on a 1000×1000 grid?</summary>
+
+A snake-like region of $10^6$ same-colored cells can recurse up to $10^6$ frames deep, exhausting the call stack — iterative BFS or explicit-stack DFS avoids stack overflow.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="drills-iteration"
+  tab="extensions"
+  num="3 / 3"
+  title="Iteration Drills & Loop Invariants (#27–#30)"
+  complexity="4 Drills"
+  minutes="4m"
+>
+
+### 7. Iteration drills (don't skip these)
+
+> **Rule:** Iteration has its own fundamentals — **loop invariants** and **termination**. Always finish: *"At the top of each iteration, it is always true that ___."*
+
+| # | Problem | What it teaches |
+|---|---|---|
+| 27 | [Binary Search](https://leetcode.com/problems/binary-search/) | Boundaries: `lo <= hi` vs `lo < hi`, and `mid ± 1` |
+| 28 | [Power of Two](https://leetcode.com/problems/power-of-two/) with a loop, then with a bit trick | Loops that shrink by division |
+| 29 | Reverse an integer digit by digit | Building up a result as the loop runs |
+| 30 | Convert any recursive solution above to iterative | Recursion to explicit stack is a skill of its own |
+
+<details>
+<summary>Example loop invariant for #27 Binary Search</summary>
+
+With `lo, hi = 0, len(nums) - 1` and `while lo <= hi`: *"If the target is in the array, its index is in `[lo, hi]`."* Each step either returns or shrinks the range while keeping that true, and the loop stops when the range is empty. That is why `lo = mid + 1` and `hi = mid - 1` are correct: `mid` has already been checked.
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Protocol & Fast Track" badge="Ref">
+
+## How to Work Each Problem
+
+1. **Before coding:** Write down the **base case**, the **recursive case**, and **how the input gets smaller**.
+2. **State memory:** Name the **maximum stack depth** in terms of $n$ or the tree height $h$.
+3. **Convert:** Solve it, then rewrite it the other way (recursive $\leftrightarrow$ iterative).
+4. **Mastery gate:** Move to the next level once you can solve its drills without hints in **10–15 minutes** each.
+
+---
+
+## Short on Time? (10-Drill Fast Track)
+
+The minimum set covering every core idea:
+
+| Drill | Idea |
+|---|---|
+| Level 0: **Q1–Q3** | Unwinding order, repeated subproblems, unreachable base cases |
+| Level 1: **#7 Pow(x, n)** | Halving to $O(\log n)$ depth and avoiding double recursion |
+| Level 2: **#9 Fibonacci** | Naive $\to$ memoized $\to$ rolling $O(1)$ loop |
+| Level 3: **#14 Reverse Linked List** | $O(n)$ stack vs. $O(1)$ iterative pointers |
+| Level 4: **#17 Max Depth**, **#22 Traversals** | Up-flow vs. explicit stack conversions |
+| Level 5: **#23 Subsets** | Include-or-exclude choice tree |
+| Iteration: **#27 Binary Search** | Loop invariant + boundary termination |
+
+---
+
+## Final Recall
+
+1. Did I check **both** base case reachability and progress on every recursive path?
+2. Can I trace `before` (down) and `after` (up) print order without running code?
+3. For a tree problem, does information flow **up** (return value) or **down** (parameters)?
+4. Can I state the exact **loop invariant** for my iterative binary search or pointer loop?
+
+</StudySection>
