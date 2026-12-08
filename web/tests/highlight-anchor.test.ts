@@ -761,3 +761,24 @@ test("keeps pending range in clean text", () => {
   assert.equal(machine.state.pendingRange, "alpha");
   assert.equal(machine.applyColor(), "alpha");
 });
+
+test("skips hidden study sections and marks inside them", () => {
+  const root = mount(
+    '<h1 id="top">Intro</h1>' +
+      '<section data-study-tab="core" hidden><p>hidden <mark data-highlight-id="h1">core</mark> text</p></section>' +
+      '<section data-study-tab="extensions"><p>visible extension</p></section>',
+  );
+  const intro = root.querySelector("h1")!.firstChild as Text;
+  const ext = root.querySelector('[data-study-tab="extensions"] p')!
+    .firstChild as Text;
+
+  const r = document.createRange();
+  r.setStart(intro, 0);
+  r.setEnd(ext, 7);
+
+  // Hidden section stops serialization before bridging hidden text, and hidden
+  // marks inside it do not cause false overlap rejection.
+  assert.equal(rangeTouchesHighlight(root, r), false);
+  const serialized = serializeRange(root, r);
+  assert.equal(serialized?.textSnippet, "Intro");
+});

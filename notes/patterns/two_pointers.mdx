@@ -11,6 +11,10 @@ tags:
   - arrays
 ---
 
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import PalindromeCheckViz from '../../web/src/components/notes/PalindromeCheckViz.astro';
 import OppositeEndsViz from '../../web/src/components/notes/OppositeEndsViz.astro';
@@ -23,119 +27,46 @@ import MergeTwoViz from '../../web/src/components/notes/MergeTwoViz.astro';
 
 # Two Pointers
 
-Two pointers is not one algorithm. It is a way to organize a scan so that each pointer movement discards work, confirms work, or writes a final result without starting over.
+> **Core rule:** Before moving `left` or `right`, finish this sentence: **"Every candidate I skip can no longer improve or change the answer."**
 
-The variable names are the easy part. The skill is being able to finish this sentence before you code:
+<NoteLaunchpad
+  coreCount={5}
+  extCount={5}
+  sprintTime="~4–6 min each"
+  prerequisites={[
+    { label: "Unsorted pair lookup vs. sorted elimination", linkText: "Arrays & Hashing", href: "../arrays_and_hashing/" },
+    { label: "Sorting cost O(n log n) & in-place bounds", linkText: "Time Complexity", href: "../time-complexity/" },
+    { label: "Auxiliary vs. sort & slice memory", linkText: "Space Complexity", href: "../space-complexity/" },
+  ]}
+  readyIf="you know why sorting an array breaks original indices unless you store (value, index) pairs."
+/>
 
-> **I can move this pointer because every candidate I skip is no longer capable of improving or changing the answer.**
-
-This note is split into two parts: **Part 1** is a complete study path for all **5 problems in the NeetCode 150 Two Pointers list**, and **Part 2** covers **warmups and NeetCode 250 extensions** (in-place reversal and rotation, one-deletion palindromes, greedy pair matching, read/write compaction, two-input traversal, and 4Sum).
-
----
-
-## How To Use This Note
-
-1. **Master Part 1 first** if you are working through NeetCode 150; use Part 2 for warmup reps or NeetCode 250 depth.
-2. Read the **Signals** and **pointer invariant** before looking at the code.
-3. Open each interactive visualization and predict the next pointer move before stepping forward.
-4. Read the movement proof—do not memorize a move without its proof.
-5. Solve the **anchor problem** from scratch, then verify your understanding with the **Check Yourself** questions before expanding the answers.
-
-If you get stuck, return to the invariant rather than reaching for a remembered template.
-
----
-
-## Table of Contents
-
-- [Pattern Map](#pattern-map)
-- [Suggested Study Route (NeetCode 150 Core)](#suggested-study-route-neetcode-150-core)
-- [The Question Behind Every Move](#the-question-behind-every-move)
-- [Part 1: Core Patterns (NeetCode 150)](#part-1-core-patterns-neetcode-150)
-  - [1. Mirror Comparison (Valid Palindrome)](#1-mirror-comparison-valid-palindrome)
-  - [2. Sorted-Pair Elimination (Two Sum II)](#2-sorted-pair-elimination-two-sum-ii)
-  - [3. Converging Pointers With a Greedy Proof (Container With Most Water)](#3-converging-pointers-with-a-greedy-proof-container-with-most-water)
-  - [4. Anchor Plus Pair Search (3Sum)](#4-anchor-plus-pair-search-3sum)
-  - [5. Two-Sided State (Trapping Rain Water)](#5-two-sided-state-trapping-rain-water)
-- [Part 2: Beyond NeetCode 150 (NeetCode 250 Extensions)](#part-2-beyond-neetcode-150-neetcode-250-extensions)
-  - [6. In-Place Reversal, Rotation, and One-Deletion Palindromes](#6-in-place-reversal-rotation-and-one-deletion-palindromes)
-  - [7. Greedy Pair Matching After Sorting (Boats to Save People)](#7-greedy-pair-matching-after-sorting-boats-to-save-people)
-  - [8. Read/Write Compaction](#8-readwrite-compaction)
-  - [9. Two-Input Traversal](#9-two-input-traversal)
-  - [10. Extending Anchor Search: 4Sum](#10-extending-anchor-search-4sum)
-- [Do Not Confuse This With Sliding Window](#do-not-confuse-this-with-sliding-window)
-- [Related But Separate: Fast and Slow Pointers](#related-but-separate-fast-and-slow-pointers)
-- [Debugging Checklist](#debugging-checklist)
-- [Complexity Reference](#complexity-reference)
-- [Final Recall](#final-recall)
-
----
-
-## Pattern Map
-
-Use the problem statement to choose a family. The same pointer shape can have different movement proofs, so the fourth column matters as much as the first.
-
-| If the problem says... | Scope | Reach for... | Why a move is safe | Start with |
-|---|---|---|---|---|
-| Reads the same forward and backward (skip punctuation/case) | NeetCode 150 | [Mirror comparison](#1-mirror-comparison-valid-palindrome) | Mirrored outer characters must match | [Valid Palindrome](../../algorithms/125-valid-palindrome) |
-| Find a target pair in sorted input | NeetCode 150 | [Sorted-pair elimination](#2-sorted-pair-elimination-two-sum-ii) | Sorted order rules out an endpoint | [Two Sum II](../../algorithms/167-two-sum-ii-input-array-is-sorted) |
-| Maximize area formed by two endpoints | NeetCode 150 | [Limiting-endpoint greedy](#3-converging-pointers-with-a-greedy-proof-container-with-most-water) | The shorter wall caps every narrower pair that keeps it | [Container With Most Water](../../algorithms/11-container-with-most-water) |
-| Find unique triplets summing to zero | NeetCode 150 | [Anchor plus pair search](#4-anchor-plus-pair-search-3sum) | Sorting enables pair elimination after fixing an anchor | [3Sum](../../algorithms/15-3sum) |
-| Trapped value depends on boundaries from both sides | NeetCode 150 | [Two-sided state](#5-two-sided-state-trapping-rain-water) | The smaller running maximum fixes that side's answer | [Trapping Rain Water](../../algorithms/42-trapping-rain-water) |
-| Reverse or rotate in place; allow one deletion | NeetCode 250 | [In-place reversal & branching](#6-in-place-reversal-rotation-and-one-deletion-palindromes) | Outer pair swaps forever; first mismatch branches twice | [Reverse String](../../algorithms/344-reverse-string) |
-| Pair lightest and heaviest items under a weight limit | NeetCode 250 | [Greedy pair matching](#7-greedy-pair-matching-after-sorting-boats-to-save-people) | Heaviest item pairs with lightest if any partner fits | [Boats to Save People](../../algorithms/881-boats-to-save-people) |
-| Remove or compact values in place | NeetCode 250 | [Read/write compaction](#8-readwrite-compaction) | `nums[:write]` is already the final output | [Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array) |
-| Consume, interleave, or merge two sequences | NeetCode 250 | [Two-input traversal](#9-two-input-traversal) | Everything before the read pointers is handled | [Merge Sorted Array](../../algorithms/88-merge-sorted-array) |
-| Find unique quadruples summing to target | NeetCode 250 | [Extending anchor search](#10-extending-anchor-search-4sum) | Fix two anchors, then run sorted-pair search | [4Sum](../../algorithms/18-4sum) |
-
----
-
-## Suggested Study Route (NeetCode 150 Core)
-
-Work through the 5 NeetCode 150 Two Pointers problems in this order. Each problem introduces one distinct proof pattern:
-
-| Step | Problem | Difficulty | New idea to own |
-|---|---|---|---|
-| 1 | [Valid Palindrome](../../algorithms/125-valid-palindrome) | Easy | Skip irrelevant characters safely while verifying mirrored pairs in $O(1)$ space |
-| 2 | [Two Sum II - Input Array Is Sorted](../../algorithms/167-two-sum-ii-input-array-is-sorted) | Medium | Use sorted order to eliminate one endpoint per comparison |
-| 3 | [Container With Most Water](../../algorithms/11-container-with-most-water) | Medium | Prove a greedy endpoint move when optimizing a two-endpoint formula |
-| 4 | [3Sum](../../algorithms/15-3sum) | Medium | Reduce $k$-sum to sorted-pair search and skip duplicates at every level |
-| 5 | [Trapping Rain Water](../../algorithms/42-trapping-rain-water) | Hard | Finalize one side at a time using maintained left/right running maxima |
-
-> **Need gentler warmups or NeetCode 250 breadth?** Start with [Reverse String](../../algorithms/344-reverse-string) and [Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array) in Part 2 before tackling 3Sum and Trapping Rain Water, then continue with [Rotate Array](../../algorithms/189-rotate-array), [Valid Palindrome II](../../algorithms/680-valid-palindrome-ii), [Boats to Save People](../../algorithms/881-boats-to-save-people), [Merge Sorted Array](../../algorithms/88-merge-sorted-array), and [4Sum](../../algorithms/18-4sum).
-
----
-
-## The Question Behind Every Move
-
-Before every `left += 1` or `right -= 1`, answer all three questions:
-
-1. **What does this pointer mean?** For example, `write` means "the next output slot," not merely "a slow pointer."
-2. **What is already settled?** This might be an outside region, a completed output prefix, or a final sorted suffix.
-3. **Why can no skipped candidate be the answer?** This is the invariant or elimination argument.
-
-If a problem cannot answer the third question, it may be a sliding window, binary search, dynamic programming, or a different technique entirely.
-
----
+<StudySection tab="core" label="Core 150" badge="5 sprints">
 
 ## Part 1: Core Patterns (NeetCode 150)
 
+Master these **5 core NeetCode 150** patterns first—each introduces a distinct movement proof. *(Need gentler warmups first? Try [Reverse String](#6-in-place-reversal-rotation-and-one-deletion-palindromes) and [Remove Duplicates](#8-readwrite-compaction) in Extensions 250.)*
+
+<PatternSprint
+  id="mirror-palindrome"
+  tab="core"
+  num="1 / 5"
+  title="Mirror Comparison"
+  problem="LC 125 · Easy"
+  difficulty="easy"
+  complexity="O(n) time · O(1) space"
+  minutes="3m"
+>
+
 ### 1. Mirror Comparison (Valid Palindrome)
 
-> **Signals:** "reads the same forward and backward", "ignore punctuation or case", check symmetry in $O(1)$ extra space | **Complexity:** $O(n)$ time, $O(1)$ extra space
+> **Rule:** Advance `left` and `right` inward past ignored characters, repeating `left < right` in every inner skip loop so all-punctuation inputs never crash.
+>
+> **Signals:** "reads the same forward and backward", "ignore punctuation or case", check symmetry in $O(1)$ extra space
 
-<PatternVizModal label="Palindrome Check">
+<PatternVizModal label="Palindrome Check" hint="Step through skipping punctuation and matching mirrored chars (~15s)">
   <PalindromeCheckViz />
 </PatternVizModal>
-
-#### Pointer Jobs and Invariant
-
-```text
-left   next unresolved position from the front
-right  next unresolved position from the back
-
-Invariant: every alphanumeric character outside [left, right]
-has already matched its mirror.
-```
 
 **Worked trace (`"A, b: a"`):**
 
@@ -153,9 +84,9 @@ def is_palindrome(s: str) -> bool:
     left, right = 0, len(s) - 1
 
     while left < right:
-        while left < right and not s[left].isalnum():
+        while left < right and not s[left].isalnum():   # repeat left < right!
             left += 1
-        while left < right and not s[right].isalnum():
+        while left < right and not s[right].isalnum():  # repeat left < right!
             right -= 1
 
         if s[left].lower() != s[right].lower():
@@ -167,37 +98,63 @@ def is_palindrome(s: str) -> bool:
     return True
 ```
 
-**Two subtle details that trip people up:**
-
-1. **Both inner loops must repeat `left < right`:** On an all-punctuation string such as `".,"` or `"   "`, removing the `left < right` guard inside the inner `while` pushes `left` past `len(s) - 1` (or `right` below `0`) and raises `IndexError`.
-2. **Do not build a filtered string when $O(1)$ space is required:** Doing `cleaned = "".join(c.lower() for c in s if c.isalnum())` and checking `cleaned == cleaned[::-1]` works in $O(n)$ time, but it allocates $O(n)$ extra space instead of $O(1)$.
+**Two key traps:**
+- **Repeat `left < right` inside both skip loops:** On `".,"` or `"   "`, dropping the inner guard walks past the string and raises `IndexError`.
+- **Don't build a filtered string when $O(1)$ space is required:** `cleaned = "".join(...)` works in $O(n)$ time, but spends $O(n)$ extra memory.
 
 #### Check Yourself
 
-1. Why is `while left < right` correct here rather than `while left <= right`?
-2. What happens on `s = ".,"` if the inner skip loops only check `not s[left].isalnum()` without `left < right`?
-3. Why does comparing `s[left].lower() != s[right].lower()` settle both endpoints forever?
-
 <details>
-<summary>Show answers</summary>
+<summary>1. Why is <code>while left &lt; right</code> sufficient rather than <code>while left &lt;= right</code>?</summary>
 
-1. When `left == right`, both pointers sit on the single middle character, which is always equal to itself. Checking it adds no information.
-2. `left` increments past the end of `s` until `s[left]` throws `IndexError`. Repeating `left < right` guarantees the pointers stop when they meet.
-3. Every valid mirrored reading pairs position `left` with position `right` (once non-alphanumeric characters outside them are skipped). After a match, neither index participates in any remaining inner comparison, so shrinking to `[left + 1, right - 1]` loses nothing.
+When `left == right`, both pointers sit on the single middle character, which is always equal to itself. Checking it adds no information.
 
 </details>
 
----
+<details>
+<summary>2. What fails on <code>s = ".,"</code> if an inner skip loop drops <code>left &lt; right</code>?</summary>
+
+`left` increments past `len(s) - 1` until `s[left]` throws `IndexError`. Repeating `left < right` guarantees both pointers stop when they meet.
+
+</details>
+
+<details>
+<summary>3. Why does matching <code>s[left]</code> and <code>s[right]</code> settle both endpoints forever?</summary>
+
+Every outer alphanumeric pair must mirror each other; once matched, neither index participates in any remaining inner comparison.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if you may delete at most 1 character?"** See [Valid Palindrome II](#6-in-place-reversal-rotation-and-one-deletion-palindromes) (LC 680)—branch once at the first mismatch.
+- **"What if you may delete up to $k$ characters?"** Small constant $k$: recurse at mismatches with budget `k - 1` in $O(2^k \cdot n)$; general $k$: DP (*Longest Palindromic Subsequence*, LC 516 / LC 1216).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="sorted-pair"
+  tab="core"
+  num="2 / 5"
+  title="Sorted-Pair Elimination"
+  problem="LC 167 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="4m"
+>
 
 ### 2. Sorted-Pair Elimination (Two Sum II)
 
-> **Signals:** "sorted array", "find two numbers that sum to target", $O(1)$ extra space | **Complexity:** $O(n)$ time, $O(1)$ extra space
+> **Rule:** On sorted input, `sum < target` eliminates `left` (`left += 1`) and `sum > target` eliminates `right` (`right -= 1`).
+>
+> **Signals:** "sorted array", "find two numbers summing to target", $O(1)$ extra space
 
-<PatternVizModal label="Sorted-Pair Elimination">
+<PatternVizModal label="Sorted-Pair Elimination" hint="Watch sorted order safely rule out one endpoint per step (~20s)">
   <OppositeEndsViz />
 </PatternVizModal>
-
-Sorting creates monotonic behavior: moving `left` right increases the sum; moving `right` left decreases it.
 
 **Worked trace (`numbers = [1, 3, 4, 6, 8, 11], target = 10`):**
 
@@ -211,7 +168,7 @@ L=2 (4),  R=3 (6)  -> 4 +  6 = 10 == 10 (return 1-indexed [3, 4])
 
 #### Anchor Problem: [Two Sum II - Input Array Is Sorted](../../algorithms/167-two-sum-ii-input-array-is-sorted)
 
-Note the problem's **1-indexed** return contract: `[left + 1, right + 1]`.
+Note the **1-indexed** return contract: `[left + 1, right + 1]`.
 
 ```python
 def two_sum(numbers: list[int], target: int) -> list[int]:
@@ -230,61 +187,79 @@ def two_sum(numbers: list[int], target: int) -> list[int]:
     return []
 ```
 
-#### The Elimination Proof
-
-Assume `numbers` is sorted in non-decreasing order.
-
-| What you see | Safe move | Why it discards no solution |
-|---|---|---|
-| `numbers[left] + numbers[right] < target` | `left += 1` | `numbers[right]` is the largest available partner. Pairing `numbers[left]` with any interior value only makes the sum smaller. |
-| `numbers[left] + numbers[right] > target` | `right -= 1` | `numbers[left]` is the smallest available partner. Pairing `numbers[right]` with any interior value only makes the sum larger. |
-| Sum equals `target` | Return `[left + 1, right + 1]` | The problem guarantees one unique answer. |
-
-The invariant is not merely "the answer is in the current range." It is: **if an answer exists, at least one answer remains inside `[left, right]` because every removed endpoint has been proved impossible.**
-
-#### Important Boundary: Unsorted Two Sum
-
-The same target-pair wording does not automatically mean two pointers. If original indices matter and the input is unsorted, sorting destroys the original positions. [Two Sum](../../algorithms/1-two-sum) belongs to [Arrays & Hashing](../arrays_and_hashing/#3-complement-lookup) because a hash map preserves original indices in $O(n)$ time.
-
-#### Check Yourself
-
-1. Why would moving `right` after a sum that is too small be unjustified?
-2. Why does this scan take $O(n)$ rather than $O(n^2)$?
-3. If you adapted this to an unsorted array by sorting `(value, original_index)` pairs, what extra cost and return step would you pay?
+**Boundary (unsorted input):** If original indices matter and the input is *unsorted*, sorting destroys original positions—use a hash map ([Arrays & Hashing](../arrays_and_hashing/#3-complement-lookup)).
 
 <details>
-<summary>Show answers</summary>
+<summary>Why is every endpoint move safe? (Elimination proof)</summary>
 
-1. Moving `right` inward decreases the sum even further. Worse, `numbers[right]` might still pair successfully with a *larger* element to the right of `left`, so eliminating `right` could discard the real answer.
-2. On every iteration without a match, either `left` increments or `right` decrements, shrinking `right - left` by `1`. Since they start `n - 1` apart, the loop runs at most `n - 1` times.
-3. Sorting pairs takes $O(n \log n)$ time and $O(n)$ space, and on a match you must unpack and return the stored `original_index` values (sorted if the caller requires ascending indices) instead of `left` and `right`.
+| What you see | Safe move | Why no solution is lost |
+|---|---|---|
+| `numbers[left] + numbers[right] < target` | `left += 1` | `numbers[right]` is the largest available partner; pairing `left` with any smaller interior value only decreases the sum. |
+| `numbers[left] + numbers[right] > target` | `right -= 1` | `numbers[left]` is the smallest available partner; pairing `right` with any larger interior value only increases the sum. |
 
 </details>
 
----
+#### Check Yourself
+
+<details>
+<summary>1. Why would moving <code>right</code> after a sum that is too small be wrong?</summary>
+
+Moving `right` inward lowers the sum even further—and worse, `numbers[right]` could still pair with a larger value to the right of `left`, discarding the true answer.
+
+</details>
+
+<details>
+<summary>2. Why does this scan run in $O(n)$ instead of $O(n^2)$?</summary>
+
+Every non-matching iteration shrinks `right - left` by `1`. Starting `n - 1` apart, the loop executes at most `n - 1` times.
+
+</details>
+
+<details>
+<summary>3. If you adapt this to an unsorted array by sorting <code>(val, idx)</code> pairs, what extra cost do you pay?</summary>
+
+Sorting takes $O(n \log n)$ time and $O(n)$ space—worse than the $O(n)$ hash-map solution—and you must unpack the stored `idx` values instead of returning `left` and `right`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Count all pairs with `sum < target`?"** When `nums[left] + nums[right] < target`, every partner in `(left, right]` also works—add `right - left` to `count` and do `left += 1`.
+- **"What if the input is huge and sorted, and you want $O(\log n)$ on sparse targets?"** For a single fixed partner you can binary search, but two pointers is still optimal $O(n)$ worst-case.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="container-water"
+  tab="core"
+  num="3 / 5"
+  title="Greedy Limiting Endpoint"
+  problem="LC 11 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="4m"
+>
 
 ### 3. Converging Pointers With a Greedy Proof (Container With Most Water)
 
-> **Signals:** "maximize area / volume formed by two lines", score combines `min(height[left], height[right])` and width `right - left` | **Complexity:** $O(n)$ time, $O(1)$ extra space
+> **Rule:** Start at maximum width `(0, n - 1)` and always move the **shorter** wall inward—no narrower container keeping that shorter wall can ever beat the area you just recorded.
+>
+> **Signals:** "maximize area / volume formed by two lines", objective combines `min(height[left], height[right]) * (right - left)`
 
-<PatternVizModal label="Container With Most Water">
+<PatternVizModal label="Container With Most Water" hint="See why discarding the shorter wall never misses a larger container (~20s)">
   <ContainerWithMostWaterAnimation />
 </PatternVizModal>
-
-[Container With Most Water](../../algorithms/11-container-with-most-water) also starts at both ends, but it is **not** a target-sum problem. The objective is:
-
-```text
-area = min(height[left], height[right]) * (right - left)
-```
 
 **Worked trace (`height = [1, 8, 6, 2, 5, 4, 8, 3, 7]`):**
 
 ```text
-L=0 (1), R=8 (7): area = min(1, 7) * 8 =  8, best =  8  (1 < 7 -> L=1)
-L=1 (8), R=8 (7): area = min(8, 7) * 7 = 49, best = 49  (7 < 8 -> R=7)
-L=1 (8), R=7 (3): area = min(8, 3) * 6 = 18, best = 49  (3 < 8 -> R=6)
-L=1 (8), R=6 (8): area = min(8, 8) * 5 = 40, best = 49  (equal -> R=5)
-...width keeps shrinking; no narrower pair beats 49
+L=0 (1), R=8 (7): min(1, 7) * 8 =  8, best =  8  (1 < 7 -> L=1)
+L=1 (8), R=8 (7): min(8, 7) * 7 = 49, best = 49  (7 < 8 -> R=7)
+L=1 (8), R=7 (3): min(8, 3) * 6 = 18, best = 49  (3 < 8 -> R=6)
+L=1 (8), R=6 (8): min(8, 8) * 5 = 40, best = 49  (equal -> R=5)
 ```
 
 #### Anchor Problem: [Container With Most Water](../../algorithms/11-container-with-most-water)
@@ -305,70 +280,96 @@ def max_area(height: list[int]) -> int:
     return best
 ```
 
-#### Why Move the Shorter Wall?
-
-Suppose `height[left] <= height[right]`:
-
-- The current container's height is capped by `height[left]`.
-- Every narrower container that keeps `left` (with some `r < right`) has smaller width `r - left < right - left` and height at most `height[left]`.
-- Therefore **no future pair that keeps `left` can beat the area we just recorded**.
-
-By symmetry, when `height[right] < height[left]`, no narrower pair keeping `right` can beat the current area.
-
-**What about equal walls (`height[left] == height[right]`)?** Both `left` and `right` are equally limiting. Neither `left` with any smaller `r`, nor `right` with any larger `l`, can beat the current area—a strictly larger container can only exist strictly inside `(left, right)`. So moving `right -= 1`, `left += 1`, or even both at once is safe.
-
-#### Compare the Two Opposite-Ends Families
+**Same pointer shape, different proof:**
 
 | Problem | What controls the move? | What gets eliminated? |
 |---|---|---|
-| Two Sum II | Sum is too small or too large in sorted input | The endpoint whose every remaining partner misses the target |
-| Container With Most Water | The shorter wall caps the height | The endpoint whose height caps every narrower container |
-
-Same pointer shape, different proof. Keeping this distinction clear prevents the common mistake of blindly applying "move the smaller value" to every two-pointer problem.
-
-#### Check Yourself
-
-1. If the two heights are equal, why can either pointer move without missing the optimal container?
-2. Why does the algorithm begin at maximum width `(0, n - 1)`?
-3. Which factor in `min(height[left], height[right]) * (right - left)` strictly worsens on every iteration, and which one might improve?
+| Two Sum II | Sum too small / too large (sorted) | Endpoint whose remaining partners all miss `target` |
+| Container With Most Water | Shorter wall caps container height | Endpoint that caps every narrower container |
 
 <details>
-<summary>Show answers</summary>
+<summary>Why move the shorter wall—and what if both walls are equal? (30s proof)</summary>
 
-1. When `height[left] == height[right] = h`, any pair `(left, r)` with `r < right` has height `<= h` and smaller width, and any pair `(l, right)` with `l > left` also has height `<= h` and smaller width. Both endpoints are dominated, so discarding either (or both) cannot miss a larger container.
-2. Starting at maximum width means any narrower container using the eliminated shorter wall is strictly smaller, giving us the elimination proof from step 1.
-3. Width `right - left` strictly decreases by `1` on every iteration; only `min(height[left], height[right])` can increase, and only if we replace the shorter limiting wall.
+- Suppose `height[left] <= height[right]`: the current height is capped by `height[left]`.
+- Every narrower pair `(left, r)` with `r < right` has **smaller width** and height **$\le$ `height[left]`**, so none can beat the area just recorded.
+- **Equal walls (`height[left] == height[right]`):** Both endpoints are equally dominated; any strictly larger container must lie strictly inside `(left, right)`, so moving `right -= 1`, `left += 1`, or both is safe.
 
 </details>
 
----
+#### Check Yourself
+
+<details>
+<summary>1. If <code>height[left] == height[right]</code>, why can either pointer move safely?</summary>
+
+Both `left` and `right` cap every narrower pair that keeps them at height `<= h` with strictly less width. A strictly better container cannot use either endpoint.
+
+</details>
+
+<details>
+<summary>2. Why must the scan start at maximum width <code>(0, n - 1)</code>?</summary>
+
+Starting at widest width guarantees every remaining partner for the shorter wall is strictly narrower, making the elimination proof hold from step 1.
+
+</details>
+
+<details>
+<summary>3. Which factor in <code>min(h[l], h[r]) * (r - l)</code> strictly worsens every step, and which can improve?</summary>
+
+Width `r - l` strictly drops by `1` every iteration; only `min(h[l], h[r])` can increase, and only if we replace the shorter limiting wall.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Why doesn't this exact greedy rule solve Trapping Rain Water?"** Container chooses **one** optimal pair of walls (ignoring intermediate bars); Trapping Rain Water sums water trapped above **every** interior column, which depends on running `left_max` and `right_max`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Lock in Opposite-Ends Proofs (Sprints 1–3)"
+  body="Pause here and code these 3 opposite-ends problems before adding anchor loops (3Sum) and two-sided running maxima (Trapping Rain Water)."
+  problems={[
+    { label: "LC 125 Valid Palindrome", href: "../../algorithms/125-valid-palindrome" },
+    { label: "LC 167 Two Sum II", href: "../../algorithms/167-two-sum-ii-input-array-is-sorted" },
+    { label: "LC 11 Container With Most Water", href: "../../algorithms/11-container-with-most-water" },
+  ]}
+/>
+
+<PatternSprint
+  id="three-sum"
+  tab="core"
+  num="4 / 5"
+  title="Anchor + Pair Search (3Sum)"
+  problem="LC 15 · Medium"
+  difficulty="medium"
+  complexity="O(n²) time · O(log n)–O(n) sort"
+  minutes="5m"
+>
 
 ### 4. Anchor Plus Pair Search (3Sum)
 
-> **Signals:** "all unique triplets summing to zero", no duplicate triplets in output | **Complexity:** $O(n^2)$ time, $O(\log n)$–$O(n)$ sort space
+> **Rule:** Sort once, fix anchor `nums[i]`, run sorted-pair search on `nums[i + 1 :]`, and skip duplicates **against the previous value** (`i - 1`, and after recording a match).
+>
+> **Signals:** "all unique triplets summing to zero", no duplicate triplets in output
 
-<PatternVizModal label="3Sum Reduction">
+<PatternVizModal label="3Sum Reduction" hint="Watch anchor fixing, pair search, and duplicate skipping (~25s)">
   <KSumReductionViz />
 </PatternVizModal>
-
-Sorting has two jobs here:
-
-1. It gives the inner pair search the monotonic behavior of [Two Sum II](#2-sorted-pair-elimination-two-sum-ii).
-2. It places equal values adjacent to one another so duplicates can be skipped deliberately without a hash set.
 
 **Worked trace (`nums = [-2, -1, -1, 0, 1, 2, 2]`):**
 
 ```text
-i=0 (-2), need 2: L=1 (-1)..L=3 (0), R=6 (2) -> match [-2, 0, 2]; skip dup R=5 (2) -> done
-i=1 (-1), need 1: L=2 (-1), R=6 (2)          -> match [-1, -1, 2]; skip dup R=5 -> R=4 (1)
-                  L=3 (0),  R=4 (1)          -> match [-1, 0, 1]
-i=2 (-1): nums[2] == nums[1]                 -> skip duplicate anchor
-i=3  (0): 1 + 2 = 3 > 0                      -> no pair; i=4 (1) > 0 -> break
+i=0 (-2), need 2: L=3 (0), R=6 (2) -> match [-2, 0, 2]; skip dup R=5 (2)
+i=1 (-1), need 1: L=2 (-1), R=6 (2) -> match [-1, -1, 2]; skip dup R=5 -> R=4
+                  L=3 (0),  R=4 (1) -> match [-1, 0, 1]
+i=2 (-1): nums[2] == nums[1]        -> skip duplicate anchor
+i=4  (1): nums[4] > 0               -> break (sorted positives can't sum to 0)
 ```
 
 #### Anchor Problem: [3Sum](../../algorithms/15-3sum)
-
-Fix one anchor `nums[i]`, then run converging two pointers on `nums[i + 1 :]`.
 
 ```python
 def three_sum(nums: list[int]) -> list[list[int]]:
@@ -376,16 +377,14 @@ def three_sum(nums: list[int]) -> list[list[int]]:
     result = []
 
     for i in range(len(nums) - 2):
-        if nums[i] > 0:
-            break  # Sorted array: three positive numbers cannot sum to 0
-        if i > 0 and nums[i] == nums[i - 1]:
+        if nums[i] > 0:                     # strict > (never >=, or [0,0,0] breaks!)
+            break
+        if i > 0 and nums[i] == nums[i - 1]:  # compare with i - 1, NEVER i + 1
             continue
 
         left, right = i + 1, len(nums) - 1
-
         while left < right:
             total = nums[i] + nums[left] + nums[right]
-
             if total < 0:
                 left += 1
             elif total > 0:
@@ -394,7 +393,6 @@ def three_sum(nums: list[int]) -> list[list[int]]:
                 result.append([nums[i], nums[left], nums[right]])
                 left += 1
                 right -= 1
-
                 while left < right and nums[left] == nums[left - 1]:
                     left += 1
                 while left < right and nums[right] == nums[right + 1]:
@@ -403,61 +401,74 @@ def three_sum(nums: list[int]) -> list[list[int]]:
     return result
 ```
 
-#### The Three Layers of Correctness
-
-| Layer | Rule | Why it matters |
-|---|---|---|
-| Anchor | `if i > 0 and nums[i] == nums[i - 1]: continue` | Reusing the same first value would regenerate the exact same triplets |
-| Pair search | Move `left` for small sum, `right` for large sum | Sorted order proves each endpoint elimination in $O(n)$ |
-| Match | Advance both, then skip equal `left` and `right` values | Prevents recording the same `[nums[i], nums[left], nums[right]]` again |
-
-#### Key Pitfalls
-
-- **Never skip forward with `nums[i] == nums[i + 1]`:** Checking the *next* anchor instead of the *previous* one skips `i = 1` on `[-1, -1, 2]` and drops the valid triplet `[-1, -1, 2]`. Always compare against `i - 1` so the first occurrence gets to use duplicates to its right.
-- **Skipping one side vs. both sides after a match:** Because `nums[i]` and `nums[left]` uniquely determine `nums[right] = -(nums[i] + nums[left])`, skipping duplicate `left` values alone is already sufficient for uniqueness (you will see that shorter variant in some implementations). Skipping both `left` and `right` is symmetric and avoids extra redundant comparisons.
-- **All-zeros edge case `[0, 0, 0, 0]`:** Ensure `nums[i] > 0` uses strict `>`, not `>=`, or `[0, 0, 0]` gets pruned!
+**Three traps to watch:**
+- **Never skip forward (`nums[i] == nums[i + 1]`):** On `[-1, -1, 2]`, skipping forward drops the valid triplet `[-1, -1, 2]`. Always compare against `i - 1`.
+- **All-zeros `[0, 0, 0, 0]`:** Use strict `nums[i] > 0` (not `>=`).
+- **One-side vs. two-side match skip:** Since `nums[i]` and `nums[left]` fix `nums[right]`, skipping duplicate `left` alone ensures uniqueness; skipping both sides is symmetric and saves extra comparisons.
 
 #### Check Yourself
 
-1. Why does `left` start at `i + 1` instead of `0`?
-2. Why are duplicates skipped *after* recording a match rather than before trying the pair?
-3. Why can sorting change the space complexity even though the two-pointer scan uses $O(1)$ extra variables?
-
 <details>
-<summary>Show answers</summary>
+<summary>1. Why does <code>left</code> start at <code>i + 1</code> instead of <code>0</code>?</summary>
 
-1. Every valid triplet involving indices `< i` has already been found when that earlier index was the anchor. Starting at `i + 1` avoids reusing `i`, avoids re-finding permutations of earlier triples, and keeps work triangular.
-2. If you skipped equal values *before* checking the pair, inputs like `[-1, -1, 2]` or `[0, 0, 0]` would skip over a needed second copy of the same value. Recording first allows `[nums[i], val, ...]` and `[..., val, val]` to match once, then blocks repeats.
-3. Python's Timsort (`list.sort()`) uses up to $O(n)$ auxiliary space in the worst case (and sorting algorithms in other languages typically use $O(\log n)$ stack space), even though the pointer variables themselves take $O(1)$.
+Every triplet using indices `< i` was already found when that earlier index was the anchor. Starting at `i + 1` avoids reusing `i`, avoids duplicate permutations, and keeps work triangular.
 
 </details>
 
----
+<details>
+<summary>2. Why skip duplicates <em>after</em> recording a match instead of before trying the pair?</summary>
+
+Skipping before checking breaks `[-1, -1, 2]` and `[0, 0, 0]`, where the second copy of a repeated value is genuinely needed once.
+
+</details>
+
+<details>
+<summary>3. Why isn't 3Sum $O(1)$ space even though the pointers use $O(1)$ variables?</summary>
+
+Sorting allocates auxiliary space—Python's Timsort uses up to $O(n)$ worst-case space (other runtimes typically use $O(\log n)$ stack space).
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"3Sum Closest (LC 16)?"** Track `min_diff` and update `closest` on every `(i, left, right)` comparison; still $O(n^2)$.
+- **"Count triplets with sum `< target` (LC 259)?"** When `total < target`, add `right - left` at once and advance `left += 1`.
+- **"Generalize to `kSum`?"** Recursively peel off `k - 2` anchors and finish with the $O(n)$ two-pointer base case (see [4Sum](#10-extending-anchor-search-4sum)).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trapping-rain-water"
+  tab="core"
+  num="5 / 5"
+  title="Two-Sided State (Rain Water)"
+  problem="LC 42 · Hard"
+  difficulty="hard"
+  complexity="O(n) time · O(1) space"
+  minutes="6m"
+>
 
 ### 5. Two-Sided State (Trapping Rain Water)
 
-> **Signals:** elevation map / histogram bars, per-index answer depends on both prefix max and suffix max, $O(1)$ extra space | **Complexity:** $O(n)$ time, $O(1)$ extra space
+> **Rule:** Maintain running `left_max` and `right_max`; always settle whichever side has the **smaller known maximum**, because unseen middle walls can only keep the opposite side at least as tall.
+>
+> **Signals:** elevation map / histogram bars, per-index answer needs `min(prefix_max[i], suffix_max[i]) - height[i]`, $O(1)$ extra space
 
-<PatternVizModal label="Trapping Rain Water">
+<PatternVizModal label="Trapping Rain Water" hint="Watch left_max and right_max settle one column per step (~25s)">
   <TrappingWaterViz />
 </PatternVizModal>
-
-[Trapping Rain Water](../../algorithms/42-trapping-rain-water) starts from the per-column water level:
-
-```text
-water at i = min(max height on 0..i, max height on i..n-1) - height[i]
-```
-
-A direct solution precomputes two $O(n)$ arrays (`prefix_max` and `suffix_max`) and sums column by column. The two-pointer version keeps only two running scalar maxima (`left_max` and `right_max`) and settles whichever side has the smaller known boundary.
 
 **Worked trace (`height = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]`):**
 
 ```text
-L=0,  R=11, lmax=0, rmax=0: lmax<=rmax -> settle L=0 (h=0): lmax=0, +0
-L=1,  R=11, lmax=0, rmax=0: lmax<=rmax -> settle L=1 (h=1): lmax=1, +0
-L=2,  R=11, lmax=1, rmax=0: rmax<lmax  -> settle R=11(h=1): rmax=1, +0
-L=2,  R=10, lmax=1, rmax=1: lmax<=rmax -> settle L=2 (h=0): lmax=1, +1 (total 1)
-...after all 12 columns are settled -> total = 6
+L=0, R=11, lmax=0, rmax=0: lmax<=rmax -> settle L=0 (h=0): lmax=0, +0
+L=1, R=11, lmax=0, rmax=0: lmax<=rmax -> settle L=1 (h=1): lmax=1, +0
+L=2, R=11, lmax=1, rmax=0: rmax<lmax  -> settle R=11(h=1): rmax=1, +0
+L=2, R=10, lmax=1, rmax=1: lmax<=rmax -> settle L=2 (h=0): lmax=1, +1 (total 1)
+...after all 12 columns -> total = 6
 ```
 
 #### Anchor Problem: [Trapping Rain Water](../../algorithms/42-trapping-rain-water)
@@ -468,8 +479,8 @@ def trap(height: list[int]) -> int:
     left_max = right_max = 0
     water = 0
 
-    while left <= right:
-        if left_max <= right_max:
+    while left <= right:                     # <= settles the final meeting index
+        if left_max <= right_max:            # left side is the guaranteed bottleneck
             left_max = max(left_max, height[left])
             water += left_max - height[left]
             left += 1
@@ -481,54 +492,95 @@ def trap(height: list[int]) -> int:
     return water
 ```
 
-#### Why Is One Side Safe? (Two-Subcase Proof)
-
-At the start of an iteration, `left_max` is the tallest wall in `height[:left]` and `right_max` is the tallest wall in `height[right + 1 :]`. Suppose `left_max <= right_max`:
-
-- **Case 1 (`height[left] < left_max`):** The true right maximum for index `left` is at least `right_max >= left_max`, and the true left maximum is `left_max`. Therefore `min(true_left_max, true_right_max) = left_max`, so `left_max - height[left]` is exact and final.
-- **Case 2 (`height[left] >= left_max`):** Updating `left_max = height[left]` makes `left_max - height[left] = 0`. Since `height[left]` is at least as tall as every bar in `height[:left]`, `true_left_max == height[left]`, so `min(true_left_max, true_right_max) <= height[left]` and trapped water at `left` is guaranteed to be `0`—even without inspecting the remaining middle bars.
-
-The symmetric argument applies when `right_max < left_max`.
-
-#### Alternative Formulations
-
-- **Comparing `height[left] < height[right]` (with `while left < right`):** Many implementations (including the Python reference solution in this repo) compare `height[left] < height[right]` directly instead of `left_max <= right_max`. This works because whichever endpoint stayed behind is always at least as tall as the running max on the side that just moved—preserving the exact same bounding guarantee, while leaving out the final meeting peak (which traps `0` water anyway).
-- **Monotonic Stack ($O(n)$ time, $O(n)$ space):** Computes trapped water in *horizontal layers* bounded between taller walls as a decreasing stack pops. Prefer the two-pointer scan when $O(1)$ space is required.
-
-#### Check Yourself
-
-1. Why does `left_max <= right_max` make `left_max` sufficient at index `left` without knowing the exact tallest wall in `height[left + 1 :]`?
-2. Why does the `left_max <= right_max` loop use `left <= right`, whereas `height[left] < height[right]` can stop at `left < right`?
-3. What is the time and space complexity of the prefix/suffix-array solution compared to this version?
-
 <details>
-<summary>Show answers</summary>
+<summary>Why is settling the smaller-max side exact? (Two-subcase proof)</summary>
 
-1. Any unseen walls in `height[left + 1 .. right]` can only keep the true right maximum at or above `right_max`. Since `right_max >= left_max`, the right side is already guaranteed not to be the shorter bottleneck when `height[left] < left_max` (and when `height[left] >= left_max`, `left` is a new left peak so its water is `0` regardless).
-2. In the `left_max <= right_max` formulation, `left_max` and `right_max` hold maxima *strictly outside* `[left, right]`, so when `left == right` that middle index has not been settled yet (`<=` settles it). When comparing `height[left] < height[right]`, the unmoved pointer sits on the overall maximum seen so far when `left == right`, which traps `0` water.
-3. Prefix/suffix arrays take $O(n)$ time and $O(n)$ extra space (two auxiliary arrays). The two-pointer scan keeps $O(n)$ time and reduces extra space to $O(1)$.
+At iteration start, `left_max = max(height[:left])` and `right_max = max(height[right + 1 :])`. Suppose `left_max <= right_max`:
+
+1. **Case 1 (`height[left] < left_max`):** The true right max for `left` is $\ge$ `right_max >= left_max`, so `min(true_left_max, true_right_max) == left_max`. Thus `left_max - height[left]` is exact.
+2. **Case 2 (`height[left] >= left_max`):** Updating `left_max = height[left]` yields `0` water. Since `left` is at least as tall as everything to its left, `min(true_left_max, true_right_max) <= height[left]`, so trapped water is guaranteed `0` regardless of unseen bars.
 
 </details>
 
----
+<details>
+<summary>Alternative formulations: <code>height[left] &lt; height[right]</code> &amp; Monotonic Stack</summary>
+
+- **Comparing `height[left] < height[right]` (`while left < right`):** Works because the unmoved pointer always stands on a wall $\ge$ the moved side's running max, and the final meeting peak traps `0` water.
+- **Monotonic Stack ($O(n)$ time, $O(n)$ space):** Computes water in *horizontal layers* as a decreasing stack pops. Prefer two pointers when $O(1)$ space is required.
+
+</details>
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>left_max &lt;= right_max</code> make <code>left_max</code> sufficient without knowing unseen middle walls?</summary>
+
+Unseen walls in `height[left + 1 .. right]` can only raise the true right max above `right_max >= left_max`. So the right side can never be the shorter bottleneck at `left`.
+
+</details>
+
+<details>
+<summary>2. Why does this loop use <code>left &lt;= right</code> while the <code>height[left] &lt; height[right]</code> variant uses <code>left &lt; right</code>?</summary>
+
+Here `left_max`/`right_max` track maxima *outside* `[left, right]`, so when `left == right` that middle bar still needs settling. In the `height[left] < height[right]` variant, the meeting index is the global maximum, which always traps `0` water.
+
+</details>
+
+<details>
+<summary>3. How does two-pointer complexity compare to precomputing <code>prefix_max</code> and <code>suffix_max</code> arrays?</summary>
+
+Both run in $O(n)$ time; two pointers shrinks auxiliary space from $O(n)$ down to $O(1)$.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if it's a 2D elevation grid (Trapping Rain Water II, LC 407)?"** Two pointers don't generalize to 2D boundaries—push all border cells into a **min-heap** and run Dijkstra-style inward flood fill in $O(mn \log(mn))$.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core 150 Complete — Tackle 3Sum & Trapping Rain Water"
+  body="You've finished all 5 NeetCode 150 Two Pointers patterns. Practice these two anchors before jumping into Extensions 250."
+  problems={[
+    { label: "LC 15 3Sum", href: "../../algorithms/15-3sum" },
+    { label: "LC 42 Trapping Rain Water", href: "../../algorithms/42-trapping-rain-water" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Extensions 250" badge="5 sprints">
 
 ## Part 2: Beyond NeetCode 150 (NeetCode 250 Extensions)
 
-Everything below rounds out the topic for beginners and **NeetCode 250**—in-place reversal and rotation, one-deletion palindromes, greedy pair matching, read/write compaction, two-input merging, and 4Sum.
+Gentle warmups and NeetCode 250 breadth: in-place reversal & rotation, one-deletion palindromes, greedy pair matching, read/write compaction, two-input merging, and 4Sum.
 
----
+<PatternSprint
+  id="reverse-rotate-pal2"
+  tab="extensions"
+  num="1 / 5"
+  title="Reverse, Rotate & Palindrome II"
+  problem="LC 344 · 189 · 680"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="5m"
+>
 
 ### 6. In-Place Reversal, Rotation, and One-Deletion Palindromes
 
-> **Signals:** "reverse in place", "rotate right by `k`", "palindrome after deleting at most one character" | **Complexity:** $O(n)$ time, $O(1)$ extra space
+> **Rule:** Mirror swaps reverse any slice in place; three reversals rotate an array; and at most one deletion branches **only once** at the first mismatch.
+>
+> **Signals:** "reverse in place", "rotate right by `k`", "palindrome after deleting at most one character"
 
-<PatternVizModal label="Reverse String">
+<PatternVizModal label="Reverse String" hint="See outer-pair swaps and three-step reversal rotation (~15s)">
   <ReverseRotateViz />
 </PatternVizModal>
 
 #### Warmup: [Reverse String](../../algorithms/344-reverse-string)
-
-Swap the outer pair forever, then shrink inward:
 
 ```python
 def reverse_string(s: list[str]) -> None:
@@ -541,21 +593,20 @@ def reverse_string(s: list[str]) -> None:
 
 #### Deepen 1: [Rotate Array](../../algorithms/189-rotate-array)
 
-Rotating an array right by `k` moves the last `k` elements (`Y`) ahead of the first `n - k` elements (`X`), turning `X Y` into `Y X`. Using the reversal identity $(XY)^R = Y^R X^R$, three in-place two-pointer reversals rotate in $O(1)$ space:
+Using $(XY)^R = Y^R X^R$, three in-place reversals rotate right by `k` in $O(1)$ space:
 
 ```text
-nums = [1, 2, 3, 4, 5, 6, 7], k = 3   (X = [1,2,3,4], Y = [5,6,7])
-
-1. reverse(0, n - 1)  -> [7, 6, 5, 4, 3, 2, 1]   (Y^R X^R)
-2. reverse(0, k - 1)  -> [5, 6, 7, 4, 3, 2, 1]   (Y   X^R)
-3. reverse(k, n - 1)  -> [5, 6, 7, 1, 2, 3, 4]   (Y   X  )
+nums = [1, 2, 3, 4, 5, 6, 7], k = 3
+1. reverse(0, n - 1) -> [7, 6, 5, 4, 3, 2, 1]
+2. reverse(0, k - 1) -> [5, 6, 7, 4, 3, 2, 1]
+3. reverse(k, n - 1) -> [5, 6, 7, 1, 2, 3, 4]
 ```
 
 ```python
 def rotate(nums: list[int], k: int) -> None:
     if not nums:
         return
-    k %= len(nums)
+    k %= len(nums)  # mandatory: prevents IndexError when k > len(nums)
 
     def reverse_range(left: int, right: int) -> None:
         while left < right:
@@ -568,19 +619,9 @@ def rotate(nums: list[int], k: int) -> None:
     reverse_range(k, len(nums) - 1)
 ```
 
-Always reduce `k %= len(nums)` first: rotating by `len(nums)` is a no-op, and unreduced `k > len(nums)` would raise `IndexError` inside `reverse_range(0, k - 1)` when `k - 1 >= len(nums)`.
-
 #### Deepen 2: [Valid Palindrome II](../../algorithms/680-valid-palindrome-ii)
 
-Up to the first mismatch, the normal palindrome invariant holds. At that first mismatch, **at most one deletion** is allowed, so there are exactly two continuations:
-
-```text
-abca
- ^^     left=1 ('b'), right=2 ('c'): b != c
-
-Skip b: check "c" (left + 1, right) -> palindrome
-Skip c: check "b" (left, right - 1) -> palindrome
-```
+At the first mismatch (`s[left] != s[right]`), test skipping `left` OR skipping `right` using index bounds (no string slicing, keeping $O(1)$ space):
 
 ```python
 def valid_palindrome(s: str) -> bool:
@@ -604,32 +645,56 @@ def valid_palindrome(s: str) -> bool:
     return True
 ```
 
-Pass `(left, right)` boundaries instead of slicing strings (`s[left + 1 : right + 1]`) so the check stays $O(1)$ auxiliary space.
-
 #### Check Yourself
 
-1. Why does the first mismatch create the *only* branch point in Valid Palindrome II?
-2. What would change if up to *two* deletions were allowed?
-3. In Rotate Array, what happens when `k = 0` or `k % len(nums) == 0` in `reverse_range(0, k - 1)`?
-
 <details>
-<summary>Show answers</summary>
+<summary>1. Why does the first mismatch create the <em>only</em> branch point in Valid Palindrome II?</summary>
 
-1. Deleting a character *outside* the mismatch cannot fix the mismatch between `s[left]` and `s[right]`, and all outer pairs were already verified equal. One of `s[left]` or `s[right]` *must* be the deleted character.
-2. With budget `d = 2`, a helper `can_form(left, right, deletes_left)` can recurse at each mismatch with `deletes_left - 1` (time becomes $O(2^d \cdot n)$, which is still $O(n)$ for a small constant `d`).
-3. When `k = 0`, `reverse_range(0, -1)` skips the `while left < right` loop (`0 < -1` is false), and steps 1 and 3 reverse the whole array twice, leaving it unchanged.
+Outer characters already matched, and deleting outside `[left, right]` cannot fix `s[left] != s[right]`. One of those two characters *must* be the single allowed deletion.
 
 </details>
 
----
+<details>
+<summary>2. What changes if up to <em>two</em> deletions are allowed?</summary>
+
+Recurse with `can_form(left, right, deletes_left)` branching twice per mismatch ($O(2^d \cdot n)$ time, still linear for a small constant $d$).
+
+</details>
+
+<details>
+<summary>3. In Rotate Array, what happens when <code>k % len(nums) == 0</code>?</summary>
+
+`reverse_range(0, -1)` skips the `while left < right` loop (`0 < -1` is false), and steps 1 and 3 reverse the full array twice, leaving it unchanged.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Rotate *left* by `k` instead of right?"** Reverse `(0, k - 1)`, `(k, n - 1)`, then `(0, n - 1)`—or rotate right by `n - (k % n)`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="boats-greedy"
+  tab="extensions"
+  num="2 / 5"
+  title="Greedy Pair Matching"
+  problem="LC 881 · Medium"
+  difficulty="medium"
+  complexity="O(n log n) time · sort space"
+  minutes="4m"
+>
 
 ### 7. Greedy Pair Matching After Sorting (Boats to Save People)
 
-> **Signals:** "pair at most 2 items per group under a capacity limit", "minimize number of boats/containers" | **Complexity:** $O(n \log n)$ time, $O(\log n)$–$O(n)$ sort space
+> **Rule:** Sort weights; always board the heaviest person (`right`), and pair them with the lightest (`left`) whenever `people[left] + people[right] <= limit`.
+>
+> **Signals:** "pair at most 2 items per group under a capacity limit", "minimize number of boats/containers"
 
-Sort `people` so the lightest candidate sits at `left` and the heaviest remaining candidate sits at `right`.
-
-**Worked trace (`people = [3, 2, 2, 1], limit = 3` -> sorted `[1, 2, 2, 3]`):**
+**Worked trace (`people = [3, 2, 2, 1], limit = 3` → sorted `[1, 2, 2, 3]`):**
 
 ```text
 L=0 (1), R=3 (3): 1 + 3 = 4 > 3  -> 3 goes alone (boats=1, R=2)
@@ -645,7 +710,7 @@ def num_rescue_boats(people: list[int], limit: int) -> int:
     boats = 0
     left, right = 0, len(people) - 1
 
-    while left <= right:
+    while left <= right:                                   # <= boards the last person!
         if left < right and people[left] + people[right] <= limit:
             left += 1
         right -= 1
@@ -654,139 +719,142 @@ def num_rescue_boats(people: list[int], limit: int) -> int:
     return boats
 ```
 
-**Why the greedy move is safe (exchange argument):** The heaviest person (`people[right]`) must board a boat.
-- If `people[left] + people[right] > limit`, nobody remaining can share a boat with `people[right]`, so sending `people[right]` alone is forced.
-- If `people[left] + people[right] <= limit`, pairing `people[right]` with `people[left]` is always safe: if an optimal plan instead paired `people[right]` with some heavier partner `p` (`people[p] + people[right] <= limit`), then because `right` is the heaviest remaining person, `p` can also pair with *any* remaining person `q` (`people[p] + people[q] <= people[p] + people[right] <= limit`). Swapping `left` and `p` between `(p, right)` and `(left, q)` keeps both boats valid.
-
-#### Check Yourself
-
-1. Why must the loop condition be `while left <= right` instead of `while left < right`?
-2. Why does pairing the heaviest person with the *lightest* eligible person never hurt, rather than pairing them with the heaviest eligible partner?
-
 <details>
-<summary>Show answers</summary>
+<summary>Why is pairing heaviest with lightest always optimal? (3-step exchange proof)</summary>
 
-1. When `left == right`, one person remains unboarded and still needs their own boat. With `left < right`, that last person would be skipped.
-2. Because `right` is the heaviest person still waiting, any partner `p` who fits with `right` (`people[p] + people[right] <= limit`) also fits with *any* other remaining person `q <= people[right]`. So if an optimal schedule used `(p, right)` and paired `left` with `q` (or sent `left` alone), swapping `left` and `p` to form `(left, right)` and `(p, q)` keeps every boat valid without increasing the total.
+1. **Forced solo:** If `people[left] + people[right] > limit`, nobody fits with `right`, so `right` must go alone.
+2. **Swap argument:** If `left` fits with `right`, suppose an optimal plan instead paired `right` with a heavier partner `p`, and `left` with `q`.
+3. **Preserve validity:** Because `right` is the heaviest remaining person, `people[p] + people[q] <= people[p] + people[right] <= limit`. Swapping to `(left, right)` and `(p, q)` keeps every boat valid with the same boat count.
 
 </details>
 
----
+#### Check Yourself
+
+<details>
+<summary>1. Why must the loop use <code>while left &lt;= right</code> instead of <code>while left &lt; right</code>?</summary>
+
+When `left == right`, one unboarded person remains and still requires a boat. Using `<` would skip that final person.
+
+</details>
+
+<details>
+<summary>2. Why doesn't pairing <code>right</code> with the <em>heaviest</em> partner that fits beat pairing with <code>left</code>?</summary>
+
+Both choices consume 1 boat for `right`, and leaving a lighter partner behind never helps more than leaving a partner `p` who is already guaranteed to fit with every remaining person.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if a boat can hold *unlimited* people up to weight `limit`?"** Now it's **Bin Packing** (NP-hard)—greedy two pointers no longer works!
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="read-write-compaction"
+  tab="extensions"
+  num="3 / 5"
+  title="Read/Write Compaction"
+  problem="LC 26 · LC 80"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="4m"
+>
 
 ### 8. Read/Write Compaction
 
-> **Signals:** "remove in place", "return the new length", "keep relative order", $O(1)$ extra space | **Complexity:** $O(n)$ time, $O(1)$ extra space
+> **Rule:** `nums[:write]` is the finalized output prefix and `write <= read` always holds—compare against `nums[write - k]` (not `nums[read - k]`) when allowing up to `k` copies.
+>
+> **Signals:** "remove in place", "return the new length", "keep relative order", $O(1)$ extra space
 
-<PatternVizModal label="Read/Write Compaction">
+<PatternVizModal label="Read/Write Compaction" hint="Watch read scan forward while write builds the clean prefix (~20s)">
   <RemoveDupsViz />
 </PatternVizModal>
-
-Reach for read/write pointers when the input array is also the output buffer. One pointer (`read`) scans every value; the other (`write`) marks the next output slot.
 
 **Worked trace (`nums = [1, 1, 2, 3, 3]`):**
 
 ```text
-init:       nums[:1] = [1],           W=1, R=1
-R=1 (1):    1 == nums[W-1]=1 -> skip  W=1
-R=2 (2):    2 != nums[0]=1   -> keep  nums[1]=2, W=2  (nums[:2]=[1,2])
-R=3 (3):    3 != nums[1]=2   -> keep  nums[2]=3, W=3  (nums[:3]=[1,2,3])
-R=4 (3):    3 == nums[2]=3   -> skip  W=3
-return W = 3
+init:    nums[:1] = [1],           W=1, R=1
+R=1 (1): 1 == nums[0]=1 -> skip    W=1
+R=2 (2): 2 != nums[0]=1 -> keep    nums[1]=2, W=2
+R=3 (3): 3 != nums[1]=2 -> keep    nums[2]=3, W=3
+R=4 (3): 3 == nums[2]=3 -> skip    W=3 -> return 3
 ```
 
-#### Anchor Problem: [Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array)
+#### Anchor: [Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array) & [II](../../algorithms/80-remove-duplicates-from-sorted-array-ii)
 
 ```python
-def remove_duplicates(nums: list[int]) -> int:
-    if not nums:
-        return 0
-
-    write = 1
-
-    for read in range(1, len(nums)):
-        if nums[read] != nums[write - 1]:
-            nums[write] = nums[read]
-            write += 1
-
-    return write
-```
-
-#### The Invariant
-
-```text
-nums[:write]          exact unique values seen so far, in final order
-nums[write:read + 1]  stale values (safe to overwrite)
-nums[read + 1:]       unexamined input
-```
-
-Because `write <= read` at every step, `nums[write] = nums[read]` can never overwrite unread input.
-
-#### Deepen: [Remove Duplicates from Sorted Array II](../../algorithms/80-remove-duplicates-from-sorted-array-ii)
-
-Many compaction problems keep the same invariant and only change the keep rule. To allow at most `k` copies of each value:
-
-```python
+# Generalized for at most k copies (k=1 is LC 26, k=2 is LC 80)
 def remove_duplicates_at_most_k(nums: list[int], k: int = 2) -> int:
     write = 0
     for read in range(len(nums)):
-        if write < k or nums[read] != nums[write - k]:
+        if write < k or nums[read] != nums[write - k]:  # guard write < k!
             nums[write] = nums[read]
             write += 1
     return write
 ```
 
-**Why `nums[write - k]` instead of `nums[read - k]`?** For `k = 1`, `nums[read - 1]` happens to work because `nums[read - 1]` has not been overwritten and always equals the most recent distinct value. For **`k = 2`** (LC 80), once a third duplicate is skipped, `write < read`, so `nums[read - 2]` can hold an overwritten or skipped value. Comparing against `nums[write - k]` always reads from the **finalized output prefix** `nums[:write]`. Guard `write < k` before reading `nums[write - k]`—in Python an unguarded negative index would silently read from the back of the list.
+**Two critical traps:**
+- **Compare `nums[write - k]`, not `nums[read - k]`:** Once a 3rd copy is skipped in LC 80 (`k = 2`), `write < read`, so `nums[read - 2]` can point at an overwritten or skipped slot. `nums[write - k]` always reads from the finalized prefix `nums[:write]`.
+- **Guard `write < k` in Python:** Without it, `nums[0 - 2]` silently reads `nums[-2]` from the end of the list instead of raising an error!
 
 #### Check Yourself
 
-1. Why is `nums[read] != nums[write - 1]` safer to generalize to `k` copies than `nums[read] != nums[read - 1]`?
-2. Why are values at indices `>= write` allowed to remain stale in `nums`?
-3. In Python, what bug occurs if you drop `write < 2` in LC 80 (`k = 2`)?
-
 <details>
-<summary>Show answers</summary>
+<summary>1. Why is <code>nums[read] != nums[write - k]</code> safe to generalize while <code>nums[read - k]</code> breaks for <code>k = 2</code>?</summary>
 
-1. `nums[write - k]` checks the finalized output prefix (`nums[:write]`), which never contains skipped third copies or overwritten holes; `nums[read - 2]` breaks as soon as `write` falls behind `read`.
-2. The problem contract specifies that only the first `write` elements of `nums` matter; the caller ignores `nums[write:]`.
-3. On `write = 0` or `write = 1`, `nums[write - 2]` evaluates to `nums[-2]` or `nums[-1]` (the end of the array) instead of raising an out-of-bounds error, silently corrupting the first two writes.
+`nums[:write]` is guaranteed to hold only kept output values in order. Once `write` lags behind `read`, `nums[read - 2]` may read stale or overwritten entries.
 
 </details>
 
----
+<details>
+<summary>2. Why can stale values remain in <code>nums[write:]</code>?</summary>
+
+The contract states only the first `write` slots matter; callers ignore everything from index `write` onward.
+
+</details>
+
+<details>
+<summary>3. In Python, what happens if you omit <code>write &lt; 2</code> in LC 80?</summary>
+
+At `write = 0` and `write = 1`, `nums[write - 2]` wraps around to `nums[-2]` and `nums[-1]`, silently corrupting the first two writes.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the input array is *unsorted* and you must remove duplicates while preserving order?"** Maintain a `seen = set()` alongside the `write` pointer ($O(n)$ time, $O(n)$ space).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="two-input-merge"
+  tab="extensions"
+  num="4 / 5"
+  title="Two-Input Traversal"
+  problem="LC 1768 · LC 88"
+  difficulty="easy"
+  complexity="O(m + n) time · O(1) in-place"
+  minutes="4m"
+>
 
 ### 9. Two-Input Traversal
 
-> **Signals:** "merge two sorted arrays/lists", "interleave two strings", "compare two sequences" | **Complexity:** $O(m + n)$ time, $O(1)$ extra space for in-place merge
+> **Rule:** Keep one read pointer per input—and when merging **in place** into trailing spare slots of `nums1`, fill **backward** from `m + n - 1` so `write >= p1` never overwrites unread values.
+>
+> **Signals:** "merge two sorted arrays/lists", "interleave two strings", "compare two sequences"
 
-Use one pointer per input when consuming, combining, or comparing two sequences. The shared invariant is: **everything before each read pointer has already been handled.**
-
-#### Warmup: [Merge Strings Alternately](../../algorithms/1768-merge-strings-alternately)
-
-```python
-def merge_alternately(word1: str, word2: str) -> str:
-    i = j = 0
-    result = []
-
-    while i < len(word1) and j < len(word2):
-        result.append(word1[i])
-        result.append(word2[j])
-        i += 1
-        j += 1
-
-    result.append(word1[i:])
-    result.append(word2[j:])
-    return "".join(result)
-```
-
-Notice that `merge_alternately` advances `i` and `j` in lockstep (`i == j`). In sorted merges below, the pointers move **independently** based on whichever value is smaller (or larger when merging from the back).
-
-#### Deepen: [Merge Sorted Array](../../algorithms/88-merge-sorted-array)
-
-<PatternVizModal label="Merge Two Sorted Sequences">
+<PatternVizModal label="Merge Two Sorted Sequences" hint="Watch backward writing preserve unread elements of nums1 (~20s)">
   <MergeTwoViz />
 </PatternVizModal>
 
-Merge `nums2` into `nums1` in place, where `nums1` has `m` real values followed by `n` spare slots:
+#### Deepen: [Merge Sorted Array](../../algorithms/88-merge-sorted-array)
 
 **Worked trace (`nums1 = [1, 2, 3, _, _, _], nums2 = [2, 5, 6]`):**
 
@@ -800,9 +868,7 @@ p1=0 (1), p2=0 (2), write=1 -> 2 > 1  => nums1[1]=2, p2=-1 (done!)
 
 ```python
 def merge(nums1: list[int], m: int, nums2: list[int], n: int) -> None:
-    p1 = m - 1
-    p2 = n - 1
-    write = m + n - 1
+    p1, p2, write = m - 1, n - 1, m + n - 1
 
     while p1 >= 0 and p2 >= 0:
         if nums1[p1] >= nums2[p2]:
@@ -813,51 +879,83 @@ def merge(nums1: list[int], m: int, nums2: list[int], n: int) -> None:
             p2 -= 1
         write -= 1
 
-    while p2 >= 0:
+    while p2 >= 0:                # only nums2 needs cleanup!
         nums1[write] = nums2[p2]
         p2 -= 1
         write -= 1
 ```
 
-#### The Invariant and the Leftover Rule
-
-```text
-p1     last unmerged real value in nums1
-p2     last unmerged value in nums2
-write  next final slot, filled from right to left
-
-Invariant: nums1[write + 1:] is in final sorted order, and write >= p1.
-```
-
-Only `nums2` needs a cleanup loop: if `nums2` finishes first, remaining values in `nums1[:p1 + 1]` are already sitting in their final prefix slots.
-
-#### Check Yourself
-
-1. Why would a forward write from index `0` overwrite needed values in `nums1`?
-2. Why is `write >= p1` guaranteed throughout the backward merge?
-3. What happens when `m = 0` (`nums1` holds only `n` placeholder zeros)?
-
 <details>
-<summary>Show answers</summary>
+<summary>Warmup: Merge Strings Alternately (LC 1768)</summary>
 
-1. If `nums2[0] < nums1[0]`, writing `nums2[0]` into `nums1[0]` destroys `nums1[0]` before it has been copied elsewhere.
-2. Initially `write - p1 = (m + n - 1) - (m - 1) = n >= 0`. Every time `p2` steps, `write` decreases while `p1` stays put (shrinking `write - p1` by 1, but `p2` can only step `n` times total); every time `p1` steps, both `p1` and `write` decrease by 1. So `write - p1 = p2 + 1 >= 0` always holds.
-3. `p1 = -1` from the start, so the first loop exits immediately and the `while p2 >= 0` loop copies all `n` elements of `nums2` directly into `nums1`.
+[Merge Strings Alternately](../../algorithms/1768-merge-strings-alternately) advances `i` and `j` in lockstep, then appends remaining tails:
+
+```python
+def merge_alternately(word1: str, word2: str) -> str:
+    i = j = 0
+    result = []
+    while i < len(word1) and j < len(word2):
+        result.append(word1[i])
+        result.append(word2[j])
+        i += 1
+        j += 1
+    result.append(word1[i:])
+    result.append(word2[j:])
+    return "".join(result)
+```
 
 </details>
 
----
+#### Check Yourself
+
+<details>
+<summary>1. Why would merging forward from index <code>0</code> corrupt <code>nums1</code>?</summary>
+
+If `nums2[0] < nums1[0]`, writing `nums2[0]` into `nums1[0]` overwrites `nums1[0]` before it has been moved.
+
+</details>
+
+<details>
+<summary>2. Why is <code>write &gt;= p1</code> guaranteed throughout the backward merge?</summary>
+
+At every step `write - p1 = p2 + 1`. While `p2 >= 0`, `write` stays strictly ahead of `p1`; once `p2 == -1`, `write == p1` and the remaining prefix of `nums1` is already in place.
+
+</details>
+
+<details>
+<summary>3. What happens when <code>m = 0</code> (<code>nums1</code> is all trailing zeros)?</summary>
+
+`p1 = -1` skips the first loop immediately, and `while p2 >= 0` copies all `n` values of `nums2` straight into `nums1`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if you must merge $k$ sorted arrays?"** Use a size-$k$ **min-heap** (`(val, array_idx, elem_idx)`) in $O(N \log k)$ time, or pairwise divide-and-conquer merges.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="four-sum"
+  tab="extensions"
+  num="5 / 5"
+  title="Extending Anchor Search (4Sum)"
+  problem="LC 18 · Medium"
+  difficulty="medium"
+  complexity="O(n³) time · sort space"
+  minutes="4m"
+>
 
 ### 10. Extending Anchor Search: 4Sum
 
-> **Signals:** "all unique quadruplets summing to target" | **Complexity:** $O(n^3)$ time, $O(\log n)$–$O(n)$ sort space
+> **Rule:** Fix two sorted anchors (`i`, then `j` with `j > i + 1`), run sorted-pair search on `[j + 1 .. n - 1]`, and never copy 3Sum's `nums[i] > target` break when `target` can be negative.
+>
+> **Signals:** "all unique quadruplets summing to target"
 
-[4Sum](../../algorithms/18-4sum) adds one more outer anchor before running the exact same sorted-pair search:
-
-```text
-3Sum: fix i              -> search left/right   -> O(n^2)
-4Sum: fix i, then fix j  -> search left/right   -> O(n^3)
-```
+#### Anchor Problem: [4Sum](../../algorithms/18-4sum)
 
 ```python
 def four_sum(nums: list[int], target: int) -> list[list[int]]:
@@ -870,8 +968,7 @@ def four_sum(nums: list[int], target: int) -> list[list[int]]:
             continue
 
         for j in range(i + 1, n - 2):
-            # Guard against i + 1, NOT 0: nums[j] is allowed to equal nums[i].
-            if j > i + 1 and nums[j] == nums[j - 1]:
+            if j > i + 1 and nums[j] == nums[j - 1]:  # j > i + 1, NOT j > 0!
                 continue
 
             left, right = j + 1, n - 1
@@ -894,79 +991,106 @@ def four_sum(nums: list[int], target: int) -> list[list[int]]:
 ```
 
 **Two 4Sum-specific traps:**
-
-1. **`j > i + 1`, not `j > 0`:** Writing `if j > 0 and nums[j] == nums[j - 1]` drops valid quadruplets where the first two elements are equal (for example `[2, 2, 2, 2]` with `target = 8`).
-2. **Do not blindly copy `if nums[i] > target: break` from 3Sum:** In 3Sum, the target is fixed at `0`, so `nums[i] > 0` guarantees later elements are positive too. In 4Sum, if `target = -11` and `nums = [-5, -4, -3, -2, 1]`, `nums[0] = -5 > -11` yet `[-5, -4, -3, 1]` sums to `-11` because remaining numbers are negative! *(In 32-bit languages like Rust `i32` or C++ `int`, also cast the sum to 64-bit `i64`/`long long` before adding four values up to $10^9$.)*
+- **`j > i + 1`, not `j > 0`:** Checking `j > 0` drops valid quadruplets where `nums[j] == nums[i]` (like `[2, 2, 2, 2]`, `target = 8`).
+- **Don't blindly prune `nums[i] > target`:** If `target = -11` and `nums = [-5, -4, -3, -2, 1]`, `-5 > -11` yet negative values still sum to `-11`. *(In 32-bit languages like Rust `i32` / C++ `int`, also cast to 64-bit `i64`/`long long` before summing.)*
 
 #### Check Yourself
 
-1. Why does `if j > 0 and nums[j] == nums[j - 1]: continue` fail on `[2, 2, 2, 2], target = 8`?
-2. Under what condition *can* you safely prune `nums[i]` early in 4Sum?
-
 <details>
-<summary>Show answers</summary>
+<summary>1. Why does <code>if j &gt; 0 and nums[j] == nums[j - 1]</code> fail on <code>[2, 2, 2, 2], target = 8</code>?</summary>
 
-1. At `i = 0, j = 1`, `j > 0` is true and `nums[1] == nums[0] == 2`, so `j = 1` is skipped and `[2, 2, 2, 2]` is never found. Using `j > i + 1` ensures the first `j` for each `i` is always tried.
-2. Only when `nums[i] >= 0` and `nums[i] > target` (or more generally `nums[i] + nums[i+1] + nums[i+2] + nums[i+3] > target`), because non-negative numbers cannot decrease the running sum.
+At `i = 0, j = 1`, `j > 0` is true and `nums[1] == nums[0] == 2`, skipping `j = 1` and missing `[2, 2, 2, 2]`. Using `j > i + 1` ensures the first `j` for each `i` is always tried.
 
 </details>
+
+<details>
+<summary>2. Under what condition <em>can</em> you safely prune <code>nums[i]</code> early in 4Sum?</summary>
+
+When `nums[i] + nums[i+1] + nums[i+2] + nums[i+3] > target` (smallest possible 4-tuple from `i` onward already exceeds `target`), or when `nums[i] >= 0 and nums[i] > target`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"4Sum II (LC 454: four separate arrays, return *count* of index tuples)?"** Split into two pairs: store `a + b` counts in a hash map, then look up `-(c + d)` in $O(n^2)$ instead of $O(n^3)$!
+
+</details>
+
+</PatternSprint>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Pattern Map
+
+The same pointer shape can have completely different proofs, so column 4 matters as much as column 1:
+
+| If the problem says... | Scope | Reach for... | Why a move is safe | Start with |
+|---|---|---|---|---|
+| Reads the same forward & backward (skip punctuation/case) | NeetCode 150 | [Mirror comparison](#1-mirror-comparison-valid-palindrome) | Mirrored outer chars must match | [Valid Palindrome](../../algorithms/125-valid-palindrome) |
+| Find target pair in sorted input | NeetCode 150 | [Sorted-pair elimination](#2-sorted-pair-elimination-two-sum-ii) | Sorted order rules out an endpoint | [Two Sum II](../../algorithms/167-two-sum-ii-input-array-is-sorted) |
+| Maximize area formed by two endpoints | NeetCode 150 | [Limiting-endpoint greedy](#3-converging-pointers-with-a-greedy-proof-container-with-most-water) | Shorter wall caps every narrower pair | [Container With Most Water](../../algorithms/11-container-with-most-water) |
+| Unique triplets summing to zero | NeetCode 150 | [Anchor + pair search](#4-anchor-plus-pair-search-3sum) | Sorting enables pair search & dup skips | [3Sum](../../algorithms/15-3sum) |
+| Trapped value depends on boundaries from both sides | NeetCode 150 | [Two-sided state](#5-two-sided-state-trapping-rain-water) | Smaller running max fixes that side | [Trapping Rain Water](../../algorithms/42-trapping-rain-water) |
+| Reverse or rotate in place; allow one deletion | NeetCode 250 | [Reversal & branching](#6-in-place-reversal-rotation-and-one-deletion-palindromes) | Outer pair swaps; first mismatch branches | [Reverse String](../../algorithms/344-reverse-string) |
+| Pair lightest & heaviest under weight limit | NeetCode 250 | [Greedy pair matching](#7-greedy-pair-matching-after-sorting-boats-to-save-people) | Exchange argument on heaviest item | [Boats to Save People](../../algorithms/881-boats-to-save-people) |
+| Remove or compact values in place | NeetCode 250 | [Read/write compaction](#8-readwrite-compaction) | `nums[:write]` is finalized (`write <= read`) | [Remove Duplicates](../../algorithms/26-remove-duplicates-from-sorted-array) |
+| Consume, interleave, or merge two sequences | NeetCode 250 | [Two-input traversal](#9-two-input-traversal) | Everything before read pointers is handled | [Merge Sorted Array](../../algorithms/88-merge-sorted-array) |
+| Unique quadruplets summing to target | NeetCode 250 | [Extending anchor search](#10-extending-anchor-search-4sum) | Fix two anchors, then sorted-pair search | [4Sum](../../algorithms/18-4sum) |
+
+---
+
+## Suggested Study Route (NeetCode 150 Core)
+
+| Step | Problem | Difficulty | New idea to own |
+|---|---|---|---|
+| 1 | [Valid Palindrome](../../algorithms/125-valid-palindrome) | Easy | Skip irrelevant characters safely while verifying mirrored pairs in $O(1)$ space |
+| 2 | [Two Sum II](../../algorithms/167-two-sum-ii-input-array-is-sorted) | Medium | Use sorted order to eliminate one endpoint per comparison |
+| 3 | [Container With Most Water](../../algorithms/11-container-with-most-water) | Medium | Prove a greedy endpoint move on a two-endpoint formula |
+| 4 | [3Sum](../../algorithms/15-3sum) | Medium | Reduce $k$-sum to sorted-pair search and skip duplicates at every level |
+| 5 | [Trapping Rain Water](../../algorithms/42-trapping-rain-water) | Hard | Finalize one side at a time using maintained `left_max` / `right_max` |
+
+---
+
+## The Question Behind Every Move
+
+Before every `left += 1` or `right -= 1`, answer all three:
+
+1. **What does this pointer mean?** (e.g., `write` = "next output slot", not just "slow pointer").
+2. **What region is already settled?** (outside region, completed output prefix, or sorted suffix).
+3. **Why can no skipped candidate be the answer?** If you cannot answer this, check Sliding Window, Binary Search, or DP.
 
 ---
 
 ## Do Not Confuse This With Sliding Window
 
-[Sliding Window](../sliding_window/) also uses `left` and `right`, but its purpose is different: it maintains a **contiguous** range and the summary state of everything inside that range.
-
 | Two pointers | Sliding window |
 |---|---|
-| Eliminates pairs, settles mirrored positions, merges inputs, or compacts output | Expands and shrinks one contiguous subarray or substring |
-| Pointer movement follows an endpoint proof or output invariant | Pointer movement restores a window validity condition |
+| Eliminates pairs, settles mirrors, merges inputs, or compacts output | Expands and shrinks one **contiguous** subarray or substring |
+| Movement follows an endpoint proof or output invariant | Movement restores a window validity condition |
 | Signals: pair, symmetry, two inputs, in-place | Signals: longest, shortest, at most, substring, subarray |
 
-```python
-left = 0
-
-for right in range(len(items)):
-    add(items[right])
-
-    while window_is_invalid():
-        remove(items[left])
-        left += 1
-
-    update_answer(left, right)
-```
-
-If the task asks for the best valid contiguous range, start with [Sliding Window](../sliding_window/) rather than forcing a two-pointer elimination argument.
+If the task asks for the best valid contiguous range, start with [Sliding Window](../sliding_window/).
 
 ---
 
 ## Related But Separate: Fast and Slow Pointers
 
-Fast/slow pointers use different speeds rather than positions at opposite ends of an array. They are standard for cycle detection and midpoint finding on linked lists or functional graphs (for example, *Linked List Cycle* LC 141, *Middle of the Linked List* LC 876, and *Find the Duplicate Number* LC 287).
-
-```python
-slow = fast = head
-
-while fast is not None and fast.next is not None:
-    slow = slow.next
-    fast = fast.next.next
-```
-
-It belongs to the broader two-pointer family, but its proof is different: a runner advancing two steps per turn must catch a runner advancing one step per turn inside any finite cycle.
+Fast/slow pointers use different speeds (`slow = slow.next`, `fast = fast.next.next`) for cycle detection and midpoint finding on linked lists or functional graphs (LC 141, LC 876, LC 287).
 
 ---
 
 ## Debugging Checklist
 
-When a two-pointer solution fails or hits an edge-case bug, inspect these contracts rather than tweaking loop inequalities at random:
-
 | Symptom | Question to ask |
 |---|---|
 | `IndexError` on all-punctuation string | Do both inner skip loops in Valid Palindrome re-check `left < right`? |
-| Missed pair or wrong elimination | Did I prove the endpoint I removed cannot participate in any valid answer? |
-| Off-by-one at center | Does a single meeting element need processing (`<=`, e.g., Boats / Trapping Water) or require two distinct positions (`<`, e.g., Two Sum II / Reverse)? |
-| Wrong 4Sum / 3Sum duplicates or missing `[a, a, ...]` | Did I compare against `i - 1` / `j > i + 1` rather than `i + 1` or `j > 0`? |
-| Wrong in-place compaction (`k = 2`) | Am I comparing against `nums[write - k]` (with `write < k` guard) rather than `nums[read - k]`? |
+| Missed pair or wrong elimination | Did I prove the removed endpoint cannot belong to any valid answer? |
+| Off-by-one at center | Does a meeting element need processing (`<=`, Boats / Trapping Water) or two distinct positions (`<`, Two Sum II / Reverse)? |
+| Wrong 3Sum/4Sum duplicates or missing `[a, a, ...]` | Did I compare against `i - 1` / `j > i + 1` rather than `i + 1` or `j > 0`? |
+| Wrong in-place compaction (`k = 2`) | Am I comparing against `nums[write - k]` (with `write < k` guard) instead of `nums[read - k]`? |
 | `Rotate Array` out of bounds | Did I normalize `k %= len(nums)` before calling `reverse_range`? |
 | Merge overwrites unread values | Am I writing backward into spare capacity (`write >= p1`)? |
 | Correct time, unexpected memory | Did sorting, string slicing, or building a filtered string allocate $O(n)$ extra space? |
@@ -993,12 +1117,10 @@ When a two-pointer solution fails or hits an edge-case bug, inspect these contra
 | [Rotate Array](../../algorithms/189-rotate-array) | $O(n)$ | $O(1)$ | Three in-place two-pointer reversals |
 | [Valid Palindrome II](../../algorithms/680-valid-palindrome-ii) | $O(n)$ | $O(1)$ | At most one mismatch branch using index bounds |
 | [Boats to Save People](../../algorithms/881-boats-to-save-people) | $O(n \log n)$ | $O(\log n)$–$O(n)$ (sort) | Sort + $O(n)$ greedy lightest/heaviest pairing |
-| [Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array) / [II](../../algorithms/80-remove-duplicates-from-sorted-array-ii) | $O(n)$ | $O(1)$ | `read` scans once; `write <= read` |
+| [Remove Duplicates](../../algorithms/26-remove-duplicates-from-sorted-array) / [II](../../algorithms/80-remove-duplicates-from-sorted-array-ii) | $O(n)$ | $O(1)$ | `read` scans once; `write <= read` |
 | [Merge Strings Alternately](../../algorithms/1768-merge-strings-alternately) | $O(m + n)$ | $O(m + n)$ (output) | Lockstep scan across both inputs |
 | [Merge Sorted Array](../../algorithms/88-merge-sorted-array) | $O(m + n)$ | $O(1)$ | Backward write consumes each input once |
 | [4Sum](../../algorithms/18-4sum) | $O(n^3)$ | $O(\log n)$–$O(n)$ (sort) | $O(n^2)$ anchors times $O(n)$ pair scan |
-
-Sorting auxiliary space is $O(\log n)$ to $O(n)$ depending on the language runtime (Python's Timsort uses up to $O(n)$). Required return buffers are not counted as auxiliary space unless noted.
 
 ---
 
@@ -1012,4 +1134,4 @@ Before coding any two-pointer problem, say these answers out loud:
 4. Does every iteration make progress?
 5. What changes for duplicates, empty input, 1-indexed vs. 0-indexed outputs, or in-place writes?
 
-If you can explain the move, you can rebuild the implementation. If you cannot, solve a smaller problem in the same family before moving on.
+</StudySection>
