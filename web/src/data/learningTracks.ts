@@ -92,5 +92,6 @@ export const sharedFoundations = [
   { noteId: "two_pointers", purpose: "Use relationships between positions to reduce repeated work." },
   { noteId: "sliding_window", purpose: "Maintain just enough state as a window moves." },
   { noteId: "stack", purpose: "Track unfinished work and recognize last-in, first-out patterns." },
+  { noteId: "binary_search", purpose: "Turn sorted order and monotonic predicates into O(log n) search." },
   { noteId: "prefix_sum_pattern", purpose: "Reuse accumulated work to answer range queries." },
 ];

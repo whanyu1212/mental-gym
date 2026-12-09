@@ -151,7 +151,7 @@ test("asymptotic analysis note exposes launchpad, three study tabs, and sprint c
 
 test("polished pattern notes expose launchpad, all three study tabs, and follow-ups", () => {
 	const notesRoot = new URL("../../notes/patterns/", import.meta.url);
-	for (const file of ["arrays_and_hashing.mdx", "two_pointers.mdx", "sliding_window.mdx"]) {
+	for (const file of ["arrays_and_hashing.mdx", "two_pointers.mdx", "sliding_window.mdx", "binary_search.mdx"]) {
 		const raw = readFileSync(new URL(file, notesRoot), "utf8");
 		assert.match(raw, /<NoteLaunchpad/, `${file} missing NoteLaunchpad`);
 		assert.match(raw, /<StudySection\s+tab="core"/, `${file} missing core StudySection`);

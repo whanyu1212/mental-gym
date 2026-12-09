@@ -1,0 +1,1126 @@
+---
+title: Binary Search
+slug: binary_search
+description: A problem-first guide to binary search invariants, monotonic predicates, rotated arrays, binary search on answer, and partition search for NeetCode 150 and 250.
+category: Patterns
+order: 6
+status: stable
+tags:
+  - dsa
+  - binary-search
+  - arrays
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Binary Search
+
+> **Core invariant:** Binary search works whenever a single check at `mid` **proves one entire half cannot hold the answer**—whether on a sorted array, a rotated array, or a monotonic feasibility predicate over the answer space.
+
+<NoteLaunchpad
+  coreCount={7}
+  extCount={4}
+  sprintTime="~4–6 min each"
+  prerequisites={[
+    { label: "Why halving the search space gives O(log n) and when linear scans break it", linkText: "Asymptotic Analysis", href: "../asymptotic-analysis/" },
+    { label: "Python bisect_left / bisect_right helpers", linkText: "Python DSA Toolkit", href: "../python-dsa-toolkit/" },
+    { label: "Loop invariants & boundary termination warmup", linkText: "Recursion & Iteration Drills", href: "../recursion-and-iteration-drills/" },
+  ]}
+  readyIf="you can explain why left <= right needs mid ± 1 while left < right keeps one boundary at mid."
+/>
+
+<StudySection tab="core" label="Core 150" badge="7 sprints">
+
+## Part 1: Core Patterns (NeetCode 150)
+
+Work through these **7 NeetCode 150** sprints in order. Name the **search space**, the **loop invariant** (`[left..right]` vs. `[left..right)`), and the **half-elimination proof** before writing any `while` loop.
+
+<PatternSprint
+  id="binary-search-classic"
+  tab="core"
+  num="1 / 7"
+  title="Classic Exact Search"
+  problem="LC 704 · Easy"
+  difficulty="easy"
+  complexity="O(log n) time · O(1) space"
+  minutes="3m"
+>
+
+### 1. Classic Exact Search (Binary Search)
+
+> **Rule:** Keep a closed interval `[left..right]` of indices that could still hold `target`; check `nums[mid]`, and shrink strictly past `mid` with `mid + 1` or `mid - 1`.
+>
+> **Signals:** "sorted array", "find target index or `-1`", "$O(\log n)$ lookup"
+
+**Worked trace (`nums = [-1, 0, 3, 5, 9, 12], target = 9`):**
+
+```text
+L=0, R=5 -> mid=2 (val 3 < 9)  -> L=3
+L=3, R=5 -> mid=4 (val 9 == 9) -> return 4
+```
+
+#### Anchor: [Binary Search (LC 704)](https://leetcode.com/problems/binary-search/)
+
+*(Also implemented locally in `binary_search.py` under `src/dsa_from_scratch/`.)*
+
+```python
+def search(nums: list[int], target: int) -> int:
+    left, right = 0, len(nums) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+        if nums[mid] == target:
+            return mid
+        if nums[mid] < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return -1
+```
+
+**Invariant:** If `target` exists in `nums`, its index lies inside `[left..right]`. Because `mid` is already tested and rejected, excluding `mid` (`left = mid + 1` or `right = mid - 1`) strictly shrinks `right - left + 1` every step and guarantees termination when `left > right`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must the loop condition be <code>{"left <= right"}</code> instead of <code>{"left < right"}</code> here?</summary>
+
+When `left == right`, the closed interval `[left..right]` still holds **one untested element**. Stopping at `left < right` would skip checking `nums[left]` and falsely return `-1` on single-element hits (such as `nums = [5], target = 5`).
+
+</details>
+
+<details>
+<summary>2. Why write <code>{"left + (right - left) // 2"}</code> instead of <code>{"(left + right) // 2"}</code>?</summary>
+
+Python integers have arbitrary precision, so `(left + right) // 2` cannot overflow in Python—but `left + (right - left) // 2` prevents signed 32-bit integer overflow in Rust, TypeScript bitwise shifts, C++, and Java, and communicates the midpoint offset clearly.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the array contains duplicates and you need the *first* or *last* index?"** Do not scan linearly around `mid` (that degrades to $\Theta(n)$)—switch to a boundary-biased search ([Sprint 8](#8-lower-and-upper-bound-first-and-last-position)).
+- **"What if the array length is unknown (an infinite sorted stream)?"** Double `right` (`1, 2, 4, 8, ...`) while `reader.get(right) < target` to bracket `target` in $O(\log p)$ steps, then run standard binary search on `[left..right]`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-2d-matrix"
+  tab="core"
+  num="2 / 7"
+  title="Virtual 1D Index (2D Matrix)"
+  problem="LC 74 · Medium"
+  difficulty="medium"
+  complexity="O(log(m·n)) time · O(1) space"
+  minutes="4m"
+>
+
+### 2. Virtual 1D Index (Search a 2D Matrix)
+
+> **Rule:** When every row is sorted and each row's first value exceeds the previous row's last value, flatten `[0..rows * cols - 1]` into one virtual sorted array using `r, c = divmod(mid, cols)`.
+>
+> **Signals:** "each row sorted left-to-right", "first element of row > last element of previous row", $O(\log(m \cdot n))$
+
+**Worked trace (`matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 3`):**
+
+```text
+rows=3, cols=4 -> total=12, L=0, R=11
+mid=5  -> divmod(5, 4) = (1, 1) -> val=11 > 3  -> R=4
+mid=2  -> divmod(2, 4) = (0, 2) -> val=5  > 3  -> R=1
+mid=0  -> divmod(0, 4) = (0, 0) -> val=1  < 3  -> L=1
+mid=1  -> divmod(1, 4) = (0, 1) -> val=3  == 3 -> return True
+```
+
+#### Anchor: [Search a 2D Matrix (LC 74)](https://leetcode.com/problems/search-a-2d-matrix/)
+
+```python
+def search_matrix(matrix: list[list[int]], target: int) -> bool:
+    if not matrix or not matrix[0]:
+        return False
+
+    rows, cols = len(matrix), len(matrix[0])
+    left, right = 0, rows * cols - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+        row, col = divmod(mid, cols)  # always divide by cols, never rows
+        value = matrix[row][col]
+
+        if value == target:
+            return True
+        if value < target:
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return False
+```
+
+**Contrast with LC 240 (*Search a 2D Matrix II*):** When rows are sorted left-to-right and columns are sorted top-to-bottom *without* row-to-row global ordering (for example, `row 0` ends with `15` while `row 1` starts with `2`), the flattened 1D array is **not** sorted. Start at the top-right corner `(0, cols - 1)` instead and eliminate one row or column per step in $O(m + n)$.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must <code>{"divmod(mid, cols)"}</code> divide by <code>{"cols"}</code> rather than <code>{"rows"}</code>?</summary>
+
+Each row occupies a contiguous block of `cols` elements in row-major order. Integer division `mid // cols` counts full rows down from the top, and `mid % cols` gives the column offset within that row.
+
+</details>
+
+<details>
+<summary>2. Why not binary search the first column to pick the row, then binary search that row?</summary>
+
+Two consecutive binary searches take $O(\log m + \log n) = O(\log(m \cdot n))$ time as well, which has the same asymptotic complexity—the virtual 1D index simply collapses both loops into one single loop without an extra row-lookup edge case.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if only rows and columns are sorted independently (LC 240)?"** Top-right (or bottom-left) staircase search runs in $O(m + n)$ time and $O(1)$ space because one comparison always rules out an entire row or column.
+- **"Could `rows * cols` overflow in fixed-width integer languages?"** In 32-bit languages, large `rows * cols` only matters if total cells exceed $2^{31} - 1$, in which case the two-pass row-then-column binary search avoids multiplying `rows * cols`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-on-answer"
+  tab="core"
+  num="3 / 7"
+  title="Binary Search on Answer (First True)"
+  problem="LC 875 · Medium"
+  difficulty="medium"
+  complexity="O(n log M) time · O(1) space"
+  minutes="5m"
+>
+
+### 3. Binary Search on Answer (Koko Eating Bananas)
+
+> **Rule:** Whenever the *answer* itself sits in a bounded range `[lo..hi]` and a feasibility check `can_finish(x)` flips monotonically (`FFF...TTT`), binary search the smallest `x` that passes.
+>
+> **Signals:** "minimum speed / capacity / days", "maximize the minimum" or "minimize the maximum", verifying a candidate takes $O(n)$
+
+**Worked trace (`piles = [3, 6, 7, 11], h = 8`):**
+
+```text
+search space: speed in [1..11]
+speed=6 -> ceil(3/6)+ceil(6/6)+ceil(7/6)+ceil(11/6) = 1+1+2+2 = 6 <= 8 (True)  -> R=6
+speed=3 -> 1+2+3+4 = 10 > 8 (False) -> L=4
+speed=5 -> 1+2+2+3 = 8  <= 8 (True) -> R=5
+speed=4 -> 1+2+2+3 = 8  <= 8 (True) -> R=4
+L=4, R=4 -> return 4
+```
+
+#### Anchor: [Koko Eating Bananas (LC 875)](https://leetcode.com/problems/koko-eating-bananas/)
+
+```python
+def min_eating_speed(piles: list[int], h: int) -> int:
+    def can_finish(speed: int) -> bool:
+        hours = sum((pile + speed - 1) // speed for pile in piles)
+        return hours <= h
+
+    left, right = 1, max(piles)
+
+    while left < right:
+        mid = left + (right - left) // 2
+        if can_finish(mid):
+            right = mid      # mid works; keep it as a candidate
+        else:
+            left = mid + 1   # mid is too slow; discard [left..mid]
+
+    return left
+```
+
+**Why `right = mid` works here:** The predicate `can_finish(mid)` is `False, False, ..., True, True`. When `can_finish(mid)` is `True`, `mid` could be the *first* valid speed, so we keep `mid` inside `[left..right]`. Because `mid = left + (right - left) // 2` rounds down, `mid < right` whenever `left < right`, so both branches strictly shrink the interval.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>{"max(piles)"}</code> a guaranteed upper bound for <code>{"right"}</code>?</summary>
+
+With `h >= len(piles)` (guaranteed by the problem), eating at speed `max(piles)` finishes every pile in at most `1` hour, taking `len(piles) <= h` total hours. Going faster than `max(piles)` can never save another hour.
+
+</details>
+
+<details>
+<summary>2. Why use integer ceiling <code>{"(pile + speed - 1) // speed"}</code> instead of <code>{"math.ceil(pile / speed)"}</code>?</summary>
+
+Integer ceiling avoids floating-point conversion and potential precision issues for very large values, and keeps the helper self-contained without extra imports.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Can you tighten the lower bound beyond `1`?"** Yes: `left = max(1, (sum(piles) + h - 1) // h)`, because Koko must eat at least `sum(piles) / h` bananas per hour on average.
+- **"What flips when the problem asks to *maximize* a threshold (`TTT...FFF`)?"** Either track `ans = mid; left = mid + 1` inside `while left <= right`, or use upper-mid `mid = left + (right - left + 1) // 2` with `left = mid` and `right = mid - 1`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — Exact Search, Virtual 1D, and Monotonic Predicates (Sprints 1–3)"
+  body="Pause here and code LC 704, LC 74, and LC 875 from scratch so the closed-loop (left <= right) vs. first-true (left < right) templates are automatic before moving to rotated arrays."
+  problems={[
+    { label: "LC 704 Binary Search", href: "https://leetcode.com/problems/binary-search/" },
+    { label: "LC 74 Search a 2D Matrix", href: "https://leetcode.com/problems/search-a-2d-matrix/" },
+    { label: "LC 875 Koko Eating Bananas", href: "https://leetcode.com/problems/koko-eating-bananas/" },
+  ]}
+/>
+
+<PatternSprint
+  id="binary-search-rotated-min"
+  tab="core"
+  num="4 / 7"
+  title="Rotated Array Minimum (Pivot Boundary)"
+  problem="LC 153 · Medium"
+  difficulty="medium"
+  complexity="O(log n) time · O(1) space"
+  minutes="4m"
+>
+
+### 4. Rotated Array Minimum (Find Minimum in Rotated Sorted Array)
+
+> **Rule:** Compare `nums[mid]` to **`nums[right]`**, not `nums[left]`: the predicate `nums[mid] <= nums[right]` is `FFF...TTT` for *every* rotation—including zero rotations.
+>
+> **Signals:** "distinct sorted array rotated $k$ times", "find minimum or pivot index", $O(\log n)$
+
+**Worked trace (`nums = [4, 5, 6, 7, 0, 1, 2]`):**
+
+```text
+L=0 (4), R=6 (2) -> mid=3 (7) > 2  -> min is strictly right -> L=4
+L=4 (0), R=6 (2) -> mid=5 (1) <= 2 -> mid could be min        -> R=5
+L=4 (0), R=5 (1) -> mid=4 (0) <= 1 -> mid could be min        -> R=4
+L=4 == R=4 -> return nums[4] = 0
+```
+
+#### Anchor: [Find Minimum in Rotated Sorted Array (LC 153)](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/)
+
+```python
+def find_min(nums: list[int]) -> int:
+    left, right = 0, len(nums) - 1
+
+    while left < right:
+        mid = left + (right - left) // 2
+        if nums[mid] > nums[right]:
+            left = mid + 1   # mid sits on the higher left piece; min is to the right
+        else:
+            right = mid      # mid sits on the lower right piece (or unrotated array)
+
+    return nums[left]
+```
+
+**Why `nums[right]` beats `nums[left]`:**
+- On a rotated array `[4, 5, 6, 1, 2, 3]`, the left piece has `nums[mid] > nums[right]` (`F`) and the right piece has `nums[mid] <= nums[right]` (`T`).
+- On an **unrotated** array `[1, 2, 3, 4, 5]`, `nums[mid] <= nums[right]` is `True` everywhere (`TTTTT`), so `right = mid` shrinks cleanly to `left = 0` (`1`). Comparing `nums[mid]` with `nums[left]` fails unless you add an early unrotated check, because `nums[mid] >= nums[left]` is true *both* on the left half of `[4, 5, 6, 1, 2]` and on `[1, 2, 3, 4, 5]`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>{"right = mid"}</code> safe from infinite loops when <code>{"left < right"}</code>?</summary>
+
+Integer floor division guarantees `mid < right` whenever `left < right`, so setting `right = mid` strictly decreases the interval length `right - left + 1` on every iteration.
+
+</details>
+
+<details>
+<summary>2. What breaks if <code>{"nums"}</code> is allowed to contain duplicates?</summary>
+
+When `nums[mid] == nums[right]` (for example `[3, 3, 3, 1, 3]` vs `[3, 1, 3, 3, 3]`, where `mid = 2` has `nums[2] == nums[4] == 3`), you cannot tell which side holds the drop, so you must step `right -= 1`—degrading the worst case to $O(n)$ (LC 154 / [Sprint 11](#11-rotated-search-with-duplicates-search-in-rotated-sorted-array-ii)).
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How do you return how many times the array was rotated?"** Return the index `left` instead of `nums[left]`—the minimum element's index equals the right-rotation count modulo $n$.
+- **"What if duplicates exist (LC 154)?"** Add `elif nums[mid] == nums[right]: right -= 1`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-rotated-target"
+  tab="core"
+  num="5 / 7"
+  title="Sorted-Half Elimination (Rotated Search)"
+  problem="LC 33 · Medium"
+  difficulty="medium"
+  complexity="O(log n) time · O(1) space"
+  minutes="5m"
+>
+
+### 5. Sorted-Half Elimination (Search in Rotated Sorted Array)
+
+> **Rule:** In any rotated sorted slice `[left..right]`, **at least one half** around `mid` is strictly sorted; check which half is sorted (`nums[left] <= nums[mid]`), then test whether `target` falls inside that sorted range.
+>
+> **Signals:** "search target in rotated sorted array", distinct values, $O(\log n)$
+
+**Worked trace (`nums = [4, 5, 6, 7, 0, 1, 2], target = 0`):**
+
+```text
+L=0 (4), R=6 (2), mid=3 (7): left half [4..7] sorted, 0 not in [4..7] -> L=4
+L=4 (0), R=6 (2), mid=5 (1): left half [0..1] sorted, 0 in [0..1)     -> R=4
+L=4 (0), R=4 (0), mid=4 (0): nums[4] == 0 -> return 4
+```
+
+#### Anchor: [Search in Rotated Sorted Array (LC 33)](https://leetcode.com/problems/search-in-rotated-sorted-array/)
+
+```python
+def search_rotated(nums: list[int], target: int) -> int:
+    left, right = 0, len(nums) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+        if nums[mid] == target:
+            return mid
+
+        if nums[left] <= nums[mid]:  # <= handles 2-element slice where mid == left
+            if nums[left] <= target < nums[mid]:
+                right = mid - 1
+            else:
+                left = mid + 1
+        else:                        # right half [mid..right] is sorted
+            if nums[mid] < target <= nums[right]:
+                left = mid + 1
+            else:
+                right = mid - 1
+
+    return -1
+```
+
+**Why `<=` in `nums[left] <= nums[mid]` is mandatory:** On a 2-element slice like `nums = [3, 1], target = 1` with `left = 0, right = 1`, `mid` rounds down to `0 == left`. Using strict `<` (`3 < 3` is `False`) would falsely classify the right half `[3, 1]` as sorted, test `3 < 1 <= 1` (`False`), and move `right = mid - 1 = -1`, missing `1`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why can we only check range bounds on the <em>sorted</em> half?</summary>
+
+A rotated half wraps around the pivot drop, so `nums[lo] <= target <= nums[hi]` can be false even when `target` is inside it (for example, `target = 0` inside `[7, 0, 1]` does not satisfy `7 <= 0 <= 1`). Only an unbroken sorted half guarantees range membership decides presence.
+
+</details>
+
+<details>
+<summary>2. Could you instead find the pivot first (Sprint 4), then run classic binary search?</summary>
+
+Yes—two $O(\log n)$ passes (`find_min` to locate the pivot, then `search` on the chosen piece) is also $O(\log n)$ time and $O(1)$ space and can be easier to reason about under pressure.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if duplicates are allowed (LC 81)?"** When `nums[left] == nums[mid] == nums[right]`, neither half is guaranteed sorted—see [Sprint 11](#11-rotated-search-with-duplicates-search-in-rotated-sorted-array-ii).
+- **"Is the one-pass or two-pass approach preferred?"** Both are $O(\log n)$; single-pass avoids finding the pivot first, while two-pass clearly separates the pivot invariant from target lookup.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-time-map"
+  tab="core"
+  num="6 / 7"
+  title="Floor Search / Rightmost True (Time Map)"
+  problem="LC 981 · Medium"
+  difficulty="medium"
+  complexity="O(1) set · O(log n) get"
+  minutes="5m"
+>
+
+### 6. Floor Search and Rightmost True (Time Based Key-Value Store)
+
+> **Rule:** Because timestamps in `set` arrive in strictly increasing order, each key's history is already sorted—find the **rightmost** entry with `ts <= timestamp` using a `best` tracker inside `left <= right`.
+>
+> **Signals:** "largest timestamp $\le t$", "predecessor / floor query", append-only time-ordered log
+
+**Worked trace (`entries = [(1, "bar"), (4, "bar2")]`):**
+
+```text
+get(timestamp=4):
+  L=0, R=1 -> mid=0 (ts 1 <= 4): ans="bar",  L=1
+  L=1, R=1 -> mid=1 (ts 4 <= 4): ans="bar2", L=2 -> return "bar2"
+
+get(timestamp=3):
+  L=0, R=1 -> mid=0 (ts 1 <= 3): ans="bar", L=1
+  L=1, R=1 -> mid=1 (ts 4 > 3):  R=0 -> loop ends -> return "bar"
+```
+
+#### Anchor: [Time Based Key-Value Store (LC 981)](https://leetcode.com/problems/time-based-key-value-store/)
+
+```python
+from collections import defaultdict
+
+
+class TimeMap:
+    def __init__(self) -> None:
+        self.store: dict[str, list[tuple[int, str]]] = defaultdict(list)
+
+    def set(self, key: str, value: str, timestamp: int) -> None:
+        self.store[key].append((timestamp, value))
+
+    def get(self, key: str, timestamp: int) -> str:
+        entries = self.store.get(key)
+        if not entries:
+            return ""
+
+        left, right = 0, len(entries) - 1
+        best = ""
+
+        while left <= right:
+            mid = left + (right - left) // 2
+            if entries[mid][0] <= timestamp:
+                best = entries[mid][1]  # valid candidate; try pushing right for a newer one
+                left = mid + 1
+            else:
+                right = mid - 1
+
+        return best
+```
+
+**Two equivalent alternatives:**
+- **Upper-mid template (`TTT...FFF`):** `while left < right` with `mid = left + (right - left + 1) // 2`, setting `left = mid` when `ts <= timestamp` else `right = mid - 1` (remember to guard `entries[0][0] > timestamp`).
+- **`bisect_right` minus 1:** `idx = bisect.bisect_right(entries, timestamp, key=lambda pair: pair[0]) - 1`; return `entries[idx][1] if idx >= 0 else ""`.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"set"}</code> take $O(1)$ amortized time without sorting?</summary>
+
+The problem guarantees timestamps for `set` are strictly increasing, so appending to `self.store[key]` keeps every per-key list sorted automatically.
+
+</details>
+
+<details>
+<summary>2. What happens when <code>{"timestamp"}</code> is smaller than every stored entry?</summary>
+
+The `entries[mid][0] <= timestamp` branch never executes, `right` walks down to `-1`, and `best` stays `""`, returning the exact required empty string.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if `set` timestamps can arrive out of order?"** Append-only breaks; maintain a balanced structure (`sortedcontainers.SortedDict` / B-tree) or a log + lazy sort, trading `set` time to $O(\log n)$.
+- **"How does `bisect_right` relate to floor search?"** `bisect_right(ts)` returns the first index strictly greater than `timestamp`, so `idx - 1` is always the rightmost index with `ts <= timestamp` (or `-1` if none exists).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-median-two-arrays"
+  tab="core"
+  num="7 / 7"
+  title="Partition Binary Search (Two Sorted Arrays)"
+  problem="LC 4 · Hard"
+  difficulty="hard"
+  complexity="O(log min(m,n)) time · O(1) space"
+  minutes="6m"
+>
+
+### 7. Partition Binary Search (Median of Two Sorted Arrays)
+
+> **Rule:** Instead of merging, binary search **how many elements `i` to take from the shorter array `A`** so the combined left partition has `half = (m + n + 1) // 2` elements and every left value $\le$ every right value.
+>
+> **Signals:** "median of two sorted arrays", $O(\log(m + n))$ or $O(\log \min(m, n))$ without merging
+
+**Worked trace (`A = [1, 3], B = [2, 4, 5], total = 5, half = 3`):**
+
+```text
+i in [0..2]:
+i=1 -> j = 3 - 1 = 2
+  A: [1 | 3]        a_left=1, a_right=3
+  B: [2, 4 | 5]     b_left=4, b_right=5
+  b_left (4) > a_right (3) -> A's cut is too far left -> L = 2
+
+i=2 -> j = 3 - 2 = 1
+  A: [1, 3 | +inf]  a_left=3, a_right=+inf
+  B: [2 | 4, 5]     b_left=2, b_right=4
+  3 <= 4 and 2 <= +inf -> valid! odd total -> max(3, 2) = 3.0
+```
+
+#### Anchor: [Median of Two Sorted Arrays (LC 4)](https://leetcode.com/problems/median-of-two-sorted-arrays/)
+
+```python
+def find_median_sorted_arrays(nums1: list[int], nums2: list[int]) -> float:
+    a, b = nums1, nums2
+    if len(a) > len(b):
+        a, b = b, a  # binary search the shorter array so j stays in [0..len(b)]
+
+    m, n = len(a), len(b)
+    half = (m + n + 1) // 2
+    left, right = 0, m
+
+    while left <= right:
+        i = left + (right - left) // 2
+        j = half - i
+
+        a_left = a[i - 1] if i > 0 else float("-inf")
+        a_right = a[i] if i < m else float("inf")
+        b_left = b[j - 1] if j > 0 else float("-inf")
+        b_right = b[j] if j < n else float("inf")
+
+        if a_left <= b_right and b_left <= a_right:
+            if (m + n) % 2 == 1:
+                return float(max(a_left, b_left))
+            return (max(a_left, b_left) + min(a_right, b_right)) / 2.0
+
+        if a_left > b_right:
+            right = i - 1  # took too many from A
+        else:
+            left = i + 1   # took too few from A
+
+    raise ValueError("Input arrays must be sorted")
+```
+
+**Why swapping `len(a) <= len(b)` is essential:**
+1. Time complexity drops to $O(\log \min(m, n))$.
+2. Since $0 \le i \le m$ and $m \le n$, `j = (m + n + 1) // 2 - i` is mathematically guaranteed to satisfy $0 \le j \le n$—`b` can never go out of bounds!
+
+#### Check Yourself
+
+<details>
+<summary>1. Why use <code>{"(m + n + 1) // 2"}</code> for <code>{"half"}</code> instead of <code>{"(m + n) // 2"}</code>?</summary>
+
+Adding `+ 1` puts the extra middle element on the **left** side when `m + n` is odd, so the odd median is simply `max(a_left, b_left)` with no `-inf`/`+inf` edge confusion on empty arrays.
+
+</details>
+
+<details>
+<summary>2. Why do we only need to check two cross-inequalities (<code>{"a_left <= b_right"}</code> and <code>{"b_left <= a_right"}</code>)?</summary>
+
+Both `a` and `b` are already sorted, so `a_left <= a_right` and `b_left <= b_right` hold automatically. Checking the two cross-pairs proves every element in the left partition is $\le$ every element in the right partition.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How does this generalize to finding the $k$-th smallest element of two sorted arrays?"** Replace `half` with `k`, clamp `i`'s search range to `[max(0, k - n) .. min(m, k)]`, and return `max(a_left, b_left)`.
+- **"Can you find the median of $k$ sorted arrays?"** Either binary search on value space $[-\infty, +\infty]$ counting elements $\le x$ in $O(k \log m \log V)$, or min-heap merge up to total/2 when $k$ is small.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core 150 Complete — Rotated Arrays, Time Map, and Partition Search (Sprints 4–7)"
+  body="You've finished all 7 NeetCode 150 Binary Search patterns. Code these 4 reps before tackling Extensions 250."
+  problems={[
+    { label: "LC 153 Find Min in Rotated", href: "https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/" },
+    { label: "LC 33 Search in Rotated", href: "https://leetcode.com/problems/search-in-rotated-sorted-array/" },
+    { label: "LC 981 Time Based KV Store", href: "https://leetcode.com/problems/time-based-key-value-store/" },
+    { label: "LC 4 Median of Two Arrays", href: "https://leetcode.com/problems/median-of-two-sorted-arrays/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Extensions 250" badge="4 sprints">
+
+## Part 2: Extensions (NeetCode 250 & Interview Variants)
+
+Use these **4 extension sprints** to master duplicate boundaries, non-sorted unimodal slopes, tighter feasibility bounds, and rotated-array worst-case degradation.
+
+<PatternSprint
+  id="binary-search-bounds"
+  tab="extensions"
+  num="1 / 4"
+  title="Lower & Upper Bound (First & Last Position)"
+  problem="LC 34 · Medium"
+  difficulty="medium"
+  complexity="O(log n) time · O(1) space"
+  minutes="4m"
+>
+
+### 8. Lower and Upper Bound (First and Last Position)
+
+> **Rule:** Use a half-open search range `[0, len(nums))` to find `lower_bound(target)` (first index `>= target`) and `upper_bound(target)` (first index `> target`), then slice `[first, last - 1]`.
+>
+> **Signals:** "first and last occurrence", "search insert position (LC 35)", "count occurrences in sorted array in $O(\log n)$"
+
+**Worked trace (`nums = [5, 7, 7, 8, 8, 10], target = 8`):**
+
+```text
+lower_bound(8): L=0, R=6 -> mid=3 (8>=8 -> R=3) -> mid=1 (7<8 -> L=2) -> mid=2 (7<8 -> L=3) -> 3
+upper_bound(8): L=0, R=6 -> mid=3 (8<=8 -> L=4) -> mid=5 (10>8 -> R=5) -> mid=4 (8<=8 -> L=5) -> 5
+nums[3] == 8 -> return [3, 5 - 1] = [3, 4]
+```
+
+#### Anchor: [Find First and Last Position of Element in Sorted Array (LC 34)](https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/)
+
+```python
+def search_range(nums: list[int], target: int) -> list[int]:
+    def lower_bound(x: int) -> int:
+        left, right = 0, len(nums)  # half-open [0, n) so insertion at n is representable
+        while left < right:
+            mid = left + (right - left) // 2
+            if nums[mid] >= x:
+                right = mid
+            else:
+                left = mid + 1
+        return left
+
+    def upper_bound(x: int) -> int:
+        left, right = 0, len(nums)
+        while left < right:
+            mid = left + (right - left) // 2
+            if nums[mid] > x:
+                right = mid
+            else:
+                left = mid + 1
+        return left
+
+    first = lower_bound(target)
+    if first == len(nums) or nums[first] != target:
+        return [-1, -1]
+    return [first, upper_bound(target) - 1]
+```
+
+- **Never scan linearly across duplicates:** Binary searching once and walking left/right across equals drops worst-case time from $O(\log n)$ to $\Theta(n)$ on arrays of identical values (see [Asymptotic Analysis Example 6](../asymptotic-analysis/#example-6--binary-search--linear-duplicate-scan)).
+- **Search Insert Position (LC 35):** Literally `return lower_bound(target)` without the post-loop equality check.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why initialize <code>{"right = len(nums)"}</code> instead of <code>{"len(nums) - 1"}</code>?</summary>
+
+When `target` is larger than every element in `nums` (or `nums` is empty), the first index satisfying `nums[i] >= target` is the insertion slot `len(nums)`. Using `[0, len(nums))` lets `left` converge cleanly to `len(nums)`.
+
+</details>
+
+<details>
+<summary>2. How can you express <code>{"upper_bound(target)"}</code> using only <code>{"lower_bound"}</code> on integer arrays?</summary>
+
+For integers, the first element strictly greater than `target` is identical to `lower_bound(target + 1)`—so one helper solves both `[first, last]` and count (`lower_bound(target + 1) - lower_bound(target)`).
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How do you check whether `target` appears more than $n/2$ times in a sorted array?"** Check `nums[n // 2] == target` and verify `lower_bound(target) + n // 2 < n and nums[lower_bound(target) + n // 2] == target`, or just `upper_bound - lower_bound > n // 2`.
+- **"What is Python's stdlib equivalent?"** `bisect.bisect_left` (`lower_bound`) and `bisect.bisect_right` (`upper_bound`).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-peak"
+  tab="extensions"
+  num="2 / 4"
+  title="Unimodal / Slope Search (Find Peak Element)"
+  problem="LC 162 · Medium"
+  difficulty="medium"
+  complexity="O(log n) time · O(1) space"
+  minutes="4m"
+>
+
+### 9. Unimodal Slope Search (Find Peak Element)
+
+> **Rule:** Binary search does not require global sortedness—if `nums[mid] < nums[mid + 1]`, the rising slope to the right guarantees at least one peak in `[mid + 1..right]`; otherwise a peak exists in `[left..mid]`.
+>
+> **Signals:** "local peak (`nums[i] > neighbors`)", "bitonic / mountain array", $O(\log n)$ on unsorted neighbors
+
+**Worked trace (`nums = [1, 2, 1, 3, 5, 6, 4]`):**
+
+```text
+L=0, R=6 -> mid=3 (3 < 5): rising right  -> L=4
+L=4, R=6 -> mid=5 (6 > 4): falling right -> R=5
+L=4, R=5 -> mid=4 (5 < 6): rising right  -> L=5
+L=5 == R=5 -> return 5 (value 6)
+```
+
+#### Anchor: [Find Peak Element (LC 162)](https://leetcode.com/problems/find-peak-element/)
+
+```python
+def find_peak_element(nums: list[int]) -> int:
+    left, right = 0, len(nums) - 1
+
+    while left < right:
+        mid = left + (right - left) // 2
+        if nums[mid] < nums[mid + 1]:
+            left = mid + 1  # slope goes up to the right -> peak exists in [mid + 1..right]
+        else:
+            right = mid     # slope goes down to the right -> peak exists in [left..mid]
+
+    return left
+```
+
+**Why `nums[mid + 1]` never goes out of bounds:** Inside `while left < right`, floor division guarantees `mid < right <= len(nums) - 1`, so `mid + 1 <= right < len(nums)` is always a valid index.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is a peak guaranteed to exist on the rising side even with multiple peaks?</summary>
+
+Adjacent elements are distinct and `nums[n] = -inf` virtually. Starting from `nums[mid + 1] > nums[mid]`, values can only keep rising up to `nums[right]` (which is then a peak against `-inf` or a drop) or drop earlier at some local maximum inside `[mid + 1..right]`.
+
+</details>
+
+<details>
+<summary>2. How does Peak Index in a Mountain Array (LC 852) differ?</summary>
+
+It uses the exact same loop! On a strict mountain array, the single peak is unique, whereas LC 162 allows any local peak when several exist.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if adjacent elements *can* be equal?"** Local slope `nums[mid] == nums[mid + 1]` gives no directional proof; finding a peak on a flat plateau requires $O(n)$ in the worst case.
+- **"What about finding a peak in a 2D grid (LC 1901)?"** Binary search columns `[0..cols - 1]`, find the global row maximum in `mid_col` in $O(m)$ time, and step toward whichever horizontal neighbor is larger in $O(m \log n)$ total time.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-capacity"
+  tab="extensions"
+  num="3 / 4"
+  title="Minimize the Maximum (Ship Packages)"
+  problem="LC 1011 · Medium"
+  difficulty="medium"
+  complexity="O(n log S) time · O(1) space"
+  minutes="5m"
+>
+
+### 10. Minimize the Maximum Capacity (Ship Packages Within D Days)
+
+> **Rule:** For ordered sequential packing with a cap `capacity`, search `[max(weights)..sum(weights)]` and count days greedily in one $O(n)$ scan.
+>
+> **Signals:** "contiguous order preserved", "split into at most `k` groups", "minimize the maximum load / sum"
+
+**Worked trace (`weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], days = 5`):**
+
+```text
+search space: [max(weights)=10 .. sum(weights)=55]
+cap=32 -> [1..7]=28, [8..10]=27 -> 2 days <= 5 (True)  -> R=32
+cap=21 -> 3 days <= 5 (True)  -> R=21
+cap=15 -> [1..5]=15, [6,7]=13, [8]=8, [9]=9, [10]=10 -> 5 days <= 5 (True) -> R=15
+cap=12 -> [1..4]=10, [5,6]=11, [7]=7, [8]=8, [9]=9, [10]=10 -> 6 days > 5 (False) -> L=13
+cap=14 -> 6 days > 5 (False) -> L=15 == R=15 -> return 15
+```
+
+#### Anchor: [Capacity To Ship Packages Within D Days (LC 1011)](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/)
+
+```python
+def ship_within_days(weights: list[int], days: int) -> int:
+    def can_ship(capacity: int) -> bool:
+        used_days = 1
+        current_load = 0
+        for w in weights:
+            if current_load + w > capacity:
+                used_days += 1
+                current_load = 0
+            current_load += w
+        return used_days <= days
+
+    left, right = max(weights), sum(weights)
+
+    while left < right:
+        mid = left + (right - left) // 2
+        if can_ship(mid):
+            right = mid
+        else:
+            left = mid + 1
+
+    return left
+```
+
+- **Tight bounds prevent bugs:** Starting `left` at `max(weights)` (not `1`) guarantees every single package fits on an empty ship, so `can_ship` never needs an inner `if w > capacity: return False` guard.
+- **Exact twin — Split Array Largest Sum (LC 410, Hard):** Splitting `nums` into `k` non-empty contiguous subarrays to minimize the largest subarray sum uses this exact code (`weights -> nums`, `days -> k`).
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does greedy packing inside <code>{"can_ship"}</code> never miss a valid schedule?</summary>
+
+Packages must stay in order, and deferring a package that still fits on today's ship to tomorrow can only tighten tomorrow's remaining space without helping earlier days. Filling today as much as possible is always optimal.
+
+</details>
+
+<details>
+<summary>2. Why initialize <code>{"used_days = 1"}</code> before looping over <code>{"weights"}</code>?</summary>
+
+Assuming `weights` is non-empty, loading the first package begins Day 1; `used_days` only increments when a package overflows the current day and forces a new ship day.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the problem flips to *maximize the minimum* distance (Aggressive Cows / Magnetic Force Between Two Balls, LC 1552)?"** Sort positions first, write `can_place(dist)` greedily in $O(n)$, and search the **rightmost** `True` (`TTT...FFF`) on `[1 .. pos[-1] - pos[0]]`.
+- **"Could a DP solution also solve LC 410?"** Yes, prefix-sum DP solves Split Array in $O(k \cdot n^2)$, whereas binary search on the answer solves it in $O(n \log \sum \text{nums})$—far faster when `n` is large.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="binary-search-rotated-duplicates"
+  tab="extensions"
+  num="4 / 4"
+  title="Rotated Search With Duplicates"
+  problem="LC 81 · Medium"
+  difficulty="medium"
+  complexity="O(log n) avg · O(n) worst"
+  minutes="4m"
+>
+
+### 11. Rotated Search With Duplicates (Search in Rotated Sorted Array II)
+
+> **Rule:** When `nums[left] == nums[mid] == nums[right]` and `nums[mid] != target`, neither half is provably sorted—shrink the ambiguous endpoints (`left += 1`, `right -= 1`) by one step and resume sorted-half elimination.
+>
+> **Signals:** "rotated sorted array **with duplicates**", worst-case $O(n)$ explanation
+
+**Worked trace (`nums = [1, 0, 1, 1, 1], target = 0`):**
+
+```text
+L=0 (1), R=4 (1), mid=2 (1): 1 != 0, and nums[0]==nums[2]==nums[4]==1 -> L=1, R=3
+L=1 (0), R=3 (1), mid=2 (1): nums[left] (0) <= nums[mid] (1), 0 in [0..1) -> R=1
+L=1 (0), R=1 (0), mid=1 (0): nums[1] == 0 -> return True
+```
+
+#### Anchor: [Search in Rotated Sorted Array II (LC 81)](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/)
+
+```python
+def search_rotated_with_dups(nums: list[int], target: int) -> bool:
+    left, right = 0, len(nums) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+        if nums[mid] == target:
+            return True
+
+        if nums[left] == nums[mid] == nums[right]:
+            left += 1
+            right -= 1
+        elif nums[left] <= nums[mid]:
+            if nums[left] <= target < nums[mid]:
+                right = mid - 1
+            else:
+                left = mid + 1
+        else:
+            if nums[mid] < target <= nums[right]:
+                left = mid + 1
+            else:
+                right = mid - 1
+
+    return False
+```
+
+**Why $O(n)$ worst case is unavoidable:** Distinguish `[1, 0, 1, 1, 1]` from `[1, 1, 1, 0, 1]` at `mid = 2`. Both have `left = mid = right = 1`, so any $o(n)$ algorithm can be tricked into probing the all-`1` side and missing the lone `0` unless it inspects linear elements in the worst case.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is skipping <code>{"left"}</code> and <code>{"right"}</code> safe when <code>{"nums[left] == nums[mid] == nums[right]"}</code>?</summary>
+
+We already checked `nums[mid] != target` right above, and since `nums[left] == nums[right] == nums[mid]`, neither `nums[left]` nor `nums[right]` can equal `target`.
+
+</details>
+
+<details>
+<summary>2. What happens if you only check <code>{"nums[left] == nums[mid]"}</code> without checking <code>{"nums[right]"}</code>?</summary>
+
+You can still shrink `left += 1` safely whenever `nums[left] == nums[mid]` and `nums[mid] != target`—shrinking both `left += 1` and `right -= 1` when all three match handles the truly ambiguous case while keeping non-ambiguous duplicate halves at $O(\log n)$.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Can any algorithm beat $O(n)$ worst-case on LC 81?"** No—an adversary can hide a single `target` at any index inside $n - 1$ identical values, forcing $\Omega(n)$ comparisons in the worst case.
+- **"What is the average time when duplicates are sparse?"** Still $O(\log n)$ whenever fewer than $O(\log n)$ ambiguous endpoints occur.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Extensions Complete — Bounds, Peaks, Capacity, and Duplicates"
+  body="Practice these 4 NeetCode 250 / interview variants to solidify half-open bounds and monotonic answer search."
+  problems={[
+    { label: "LC 34 First & Last Position", href: "https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/" },
+    { label: "LC 162 Find Peak Element", href: "https://leetcode.com/problems/find-peak-element/" },
+    { label: "LC 1011 Ship Packages", href: "https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/" },
+    { label: "LC 81 Rotated With Duplicates", href: "https://leetcode.com/problems/search-in-rotated-sorted-array-ii/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Pattern Map
+
+| If the problem says... | Scope | Reach for... | Key invariant / predicate | Anchor |
+|---|---|---|---|---|
+| Find exact value in sorted array | NeetCode 150 | [Classic exact search](#1-classic-exact-search-binary-search) | Closed `[left..right]`, `mid ± 1` | LC 704 |
+| Globally sorted 2D grid | NeetCode 150 | [Virtual 1D index](#2-virtual-1d-index-search-a-2d-matrix) | `r, c = divmod(mid, cols)` | LC 74 |
+| Minimum valid speed / value (`FFF...TTT`) | NeetCode 150 | [Binary search on answer](#3-binary-search-on-answer-koko-eating-bananas) | `can_finish(mid)` $\implies$ `right = mid` | LC 875 |
+| Minimum / pivot in rotated array | NeetCode 150 | [Rotated array minimum](#4-rotated-array-minimum-find-minimum-in-rotated-sorted-array) | Compare `nums[mid]` vs `nums[right]` | LC 153 |
+| Target in rotated distinct array | NeetCode 150 | [Sorted-half elimination](#5-sorted-half-elimination-search-in-rotated-sorted-array) | Check `nums[left] <= nums[mid]`, test sorted range | LC 33 |
+| Largest key $\le$ target (`TTT...FFF`) | NeetCode 150 | [Floor search / rightmost true](#6-floor-search-and-rightmost-true-time-based-key-value-store) | Save `best = mid` and push `left = mid + 1` | LC 981 |
+| Median / $k$-th of two sorted arrays | NeetCode 150 | [Partition binary search](#7-partition-binary-search-median-of-two-sorted-arrays) | Cut `i` in shorter array, `j = half - i` | LC 4 |
+| First/last position or insert index | NeetCode 250 | [Lower & upper bound](#8-lower-and-upper-bound-first-and-last-position) | Half-open `[0, n)` for `>=` and `>` | LC 34 |
+| Local peak / bitonic array | NeetCode 250 | [Unimodal slope search](#9-unimodal-slope-search-find-peak-element) | Follow `nums[mid] < nums[mid + 1]` | LC 162 |
+| Minimize maximum group load | NeetCode 250 | [Minimize the maximum](#10-minimize-the-maximum-capacity-ship-packages-within-d-days) | `[max(w)..sum(w)]`, greedy sequential pack | LC 1011 |
+| Target in rotated array with duplicates | NeetCode 250 | [Rotated search with duplicates](#11-rotated-search-with-duplicates-search-in-rotated-sorted-array-ii) | Shrink `left += 1; right -= 1` when all three tie | LC 81 |
+
+*(These Binary Search problems are standard NeetCode 150/250 practice reps and are not yet in the local problem bank.)*
+
+---
+
+## Suggested Study Route (NeetCode 150 Core)
+
+| Step | Problem | Difficulty | New idea to own |
+|---|---|---|---|
+| 1 | [Binary Search (LC 704)](https://leetcode.com/problems/binary-search/) | Easy | Closed `[left..right]` invariant and why `left <= right` terminates |
+| 2 | [Search a 2D Matrix (LC 74)](https://leetcode.com/problems/search-a-2d-matrix/) | Medium | Map a 1D index to 2D coordinates with `divmod(mid, cols)` |
+| 3 | [Koko Eating Bananas (LC 875)](https://leetcode.com/problems/koko-eating-bananas/) | Medium | Binary search an answer range using a monotonic feasibility predicate |
+| 4 | [Find Minimum in Rotated Sorted Array (LC 153)](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/) | Medium | Compare `nums[mid]` to `nums[right]` so unrotated arrays work too |
+| 5 | [Search in Rotated Sorted Array (LC 33)](https://leetcode.com/problems/search-in-rotated-sorted-array/) | Medium | Identify which half is sorted (`<=`!) and test target membership |
+| 6 | [Time Based Key-Value Store (LC 981)](https://leetcode.com/problems/time-based-key-value-store/) | Medium | Track the rightmost `True` (`ts <= timestamp`) cleanly |
+| 7 | [Median of Two Sorted Arrays (LC 4)](https://leetcode.com/problems/median-of-two-sorted-arrays/) | Hard | Binary search the cut `i` in the shorter array with `-inf`/`+inf` sentinels |
+
+---
+
+## The Binary Search Contract
+
+Pick **one** loop contract that matches the shape of your predicate—never mix pieces across rows:
+
+| Shape | Goal | Loop condition | Mid formula | Branch updates | Return |
+|---|---|---|---|---|---|
+| Exact match | Return index if equal, else `-1` | `while left <= right` | `left + (right - left) // 2` | `left = mid + 1` / `right = mid - 1` | `mid` or `-1` |
+| `FFF...TTT` (Lower bound / First `True`) | Smallest `x` where `ok(x)` is `True` | `while left < right` | `left + (right - left) // 2` | `ok(mid)` $\implies$ `right = mid` else `left = mid + 1` | `left` |
+| `TTT...FFF` (Upper / Floor / Last `True`) | Largest `x` where `ok(x)` is `True` | `while left <= right` | `left + (right - left) // 2` | `ok(mid)` $\implies$ `ans = mid; left = mid + 1` else `right = mid - 1` | `ans` |
+
+```python
+# 1. Exact match (closed [left..right])
+left, right = 0, len(nums) - 1
+while left <= right:
+    mid = left + (right - left) // 2
+    if nums[mid] == target:
+        return mid
+    if nums[mid] < target:
+        left = mid + 1
+    else:
+        right = mid - 1
+return -1
+
+# 2. First True (FFF...TTT, half-open or closed [lo..hi] guaranteed to hold an answer)
+left, right = lo, hi
+while left < right:
+    mid = left + (right - left) // 2
+    if ok(mid):
+        right = mid
+    else:
+        left = mid + 1
+return left
+
+# 3. Last True (TTT...FFF, safe against "no element passes")
+left, right = lo, hi
+ans = sentinel
+while left <= right:
+    mid = left + (right - left) // 2
+    if ok(mid):
+        ans = mid
+        left = mid + 1
+    else:
+        right = mid - 1
+return ans
+```
+
+**Python `bisect` quick mapping:** `bisect_left(a, x)` matches Contract #2 with `ok(i) := a[i] >= x` on `[0, len(a))`; `bisect_right(a, x) - 1` matches Contract #3 with `ok(i) := a[i] <= x`. See [Python DSA Toolkit](../python-dsa-toolkit/#binary-search-in-sorted-data) and [Python Built-ins](../python_builtins_for_leetcode/#bisect-module-binary-search) for full `bisect` idioms.
+
+---
+
+## When Not To Use This
+
+| Signal | Why binary search fails or loses | Reach for |
+|---|---|---|
+| Non-monotonic feasibility predicate | `ok(mid)` being `False` does not rule out larger/smaller candidates | DP, greedy, or graph search |
+| Container has no $O(1)$ random access (linked list, stream) | Reaching `mid` costs $O(n)$, wiping out the $O(\log n)$ benefit | [Two Pointers](../two_pointers/) or skip list |
+| Unsorted array queried **once** | Sorting first costs $O(n \log n)$ while a linear scan costs $O(n)$ | Single $O(n)$ pass or hash lookup |
+| Binary search followed by linear duplicate scan | Walking past duplicates degrades worst case to $\Theta(n)$ | Two boundary binary searches (`lower_bound` & `upper_bound`) |
+
+---
+
+## Binary Search vs. Two Pointers & Sliding Window
+
+| Binary Search | Two Pointers | Sliding Window |
+|---|---|---|
+| Cuts search space in **half** each step ($O(\log n)$) | Moves endpoints **one step** at a time ($O(n)$) | Maintains state over a **contiguous** range `[left..right]` ($O(n)$) |
+| Requires monotonic predicate or half-elimination proof | Requires sorted pair proof, mirror, or greedy bound | Requires fixed width or monotonic window validity |
+| Searches indices **or** abstract answer values | Searches pairs/positions inside given sequence(s) | Searches longest/shortest/count of subarrays |
+
+See [Two Pointers](../two_pointers/) and [Sliding Window](../sliding_window/) for linear-scan elimination and window contracts.
+
+---
+
+## Debugging Checklist
+
+| Symptom | Question to ask |
+|---|---|
+| Infinite loop when `left == right - 1` | Did I write `left = mid` with floor `mid = left + (right - left) // 2` instead of `left = mid + 1` (or upper-mid)? |
+| Skips the true boundary answer | Did I write `right = mid - 1` inside a `FFF...TTT` loop where `mid` could be the first `True`? |
+| Fails on 2-element rotated slice `[3, 1]` | Did I use strict `<` instead of `<=` in `if nums[left] <= nums[mid]:`? |
+| Fails on unrotated input `[1, 2, 3]` in LC 153 | Am I comparing `nums[mid]` against `nums[left]` instead of `nums[right]`? |
+| 2D matrix lookup reads wrong cell or crashes | Did `divmod(mid, ...)` divide by `rows` instead of `cols`? |
+| Answer search returns wrong minimum | Are `left` and `right` tight and valid (`1` vs `max(weights)`, `max(piles)` vs `sum(weights)`)? |
+| `lower_bound` crashes or accepts wrong target | Did I check `idx < len(nums) and nums[idx] == target` after the loop? |
+| Duplicate search times out on `[7, 7, ..., 7]` | Did I scan linearly around `mid` instead of running `lower_bound` and `upper_bound`? |
+
+---
+
+## Complexity Reference
+
+### Core — NeetCode 150
+
+| Problem | Time | Extra space | Main reason |
+|---|---|---|---|
+| Binary Search (LC 704) | $O(\log n)$ | $O(1)$ | Interval halves on every comparison |
+| Search a 2D Matrix (LC 74) | $O(\log(m \cdot n))$ | $O(1)$ | Virtual 1D search over $m \cdot n$ cells |
+| Koko Eating Bananas (LC 875) | $O(n \log M)$ | $O(1)$ | $\log M$ candidates, each checked in $O(n)$ ($M = \max(\text{piles})$) |
+| Find Minimum in Rotated Sorted Array (LC 153) | $O(\log n)$ | $O(1)$ | Compares `mid` against `right` to discard one half |
+| Search in Rotated Sorted Array (LC 33) | $O(\log n)$ | $O(1)$ | One half is always sorted; test membership in $O(1)$ |
+| Time Based Key-Value Store (LC 981) | $O(1)$ set · $O(\log n)$ get | $O(n)$ stored | Append-only per-key list + binary search floor |
+| Median of Two Sorted Arrays (LC 4) | $O(\log \min(m, n))$ | $O(1)$ | Partition cut binary-searched on the shorter array |
+
+### Extensions — NeetCode 250
+
+| Problem | Time | Extra space | Main reason |
+|---|---|---|---|
+| Find First & Last Position (LC 34) | $O(\log n)$ | $O(1)$ | Two boundary binary searches (`lower_bound` + `upper_bound`) |
+| Find Peak Element (LC 162) | $O(\log n)$ | $O(1)$ | Follows rising slope `nums[mid] < nums[mid + 1]` |
+| Capacity To Ship Packages (LC 1011) | $O(n \log S)$ | $O(1)$ | $S = \sum \text{weights}$; greedy $O(n)$ check |
+| Search in Rotated Sorted Array II (LC 81) | $O(\log n)$ avg · $O(n)$ worst | $O(1)$ | `nums[left] == nums[mid] == nums[right]` forces linear shrink |
+
+---
+
+## Final Recall
+
+Before coding any binary search problem, say these answers out loud:
+
+1. **What is my search space**—indices `[0..n-1]`, insertion slots `[0..n]`, or an answer range `[lo..hi]`?
+2. **What monotonic predicate** lets one check at `mid` prove half the space cannot win?
+3. **Which loop contract** matches my shape (`left <= right` exact, `left < right` `FFF...TTT`, or `best` tracker `TTT...FFF`)?
+4. **Does every branch strictly shrink** the remaining interval (no `left = mid` with floor `mid`)?
+5. **What happens on edge cases**—empty array, 1-element, 2-element, unrotated input, or all duplicates?
+6. **If returning a value from `lower_bound`**, did I verify `idx < len(nums) and nums[idx] == target`?
+
+</StudySection>
