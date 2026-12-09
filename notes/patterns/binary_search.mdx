@@ -607,7 +607,7 @@ Both `a` and `b` are already sorted, so `a_left <= a_right` and `b_left <= b_rig
 <summary>Interview follow-ups</summary>
 
 - **"How does this generalize to finding the $k$-th smallest element of two sorted arrays?"** Replace `half` with `k`, clamp `i`'s search range to `[max(0, k - n) .. min(m, k)]`, and return `max(a_left, b_left)`.
-- **"Can you find the median of $k$ sorted arrays?"** Either binary search on value space $[-\infty, +\infty]$ counting elements $\le x$ in $O(k \log m \log V)$, or min-heap merge up to total/2 when $k$ is small.
+- **"Can you find the median of $k$ sorted arrays?"** For integer arrays, binary search on the finite value range $[\min_i A_i[0], \max_i A_i[-1]]$ (over nonempty arrays) counting elements $\le x$ via `bisect_right` in $O(k \log m \log V)$ where $V$ is the value span, or min-heap merge up to total/2 when $k$ is small.
 
 </details>
 
