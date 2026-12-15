@@ -12,7 +12,7 @@ import Layout from "../../layouts/Layout.astro";
 import { withBase } from "../../lib/url";
 
 // Algorithms
-const ALGO_GROUP_ORDER = ["Arrays & Hashing", "Two Pointers", "Sliding Window", "Stack"];
+const ALGO_GROUP_ORDER = ["Arrays & Hashing", "Two Pointers", "Sliding Window", "Stack", "Binary Search"];
 const algoGroups = [
 	...ALGO_GROUP_ORDER.filter((g) => problems.some((p) => p.group === g)),
 	...problems
