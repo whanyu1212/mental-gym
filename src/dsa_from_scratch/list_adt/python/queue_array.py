@@ -3,8 +3,10 @@
 
 class ArrayQueue:
     def __init__(self, size: int):
-        """Initialize the queue with an empty list."""
-        self.queue = [] * size
+        """Initialize the queue with a fixed-capacity buffer."""
+        if size < 0:
+            raise ValueError("Capacity must be non-negative")
+        self.queue = [None] * size
         self.front = 0  # Front pointer in the queue
         self._size = 0
 

@@ -82,9 +82,9 @@ class LinkedListDequeue:
         return self.rear.data
 
     def to_array(self):
-        node = self._front
+        node = self.front
         res = [0] * self.size()
         for i in range(self.size()):
-            res[i] = node.val
+            res[i] = node.data
             node = node.next
         return res

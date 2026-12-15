@@ -1,7 +1,9 @@
 class ArrayDeque:
     def __init__(self, capacity: int):
+        if capacity < 0:
+            raise ValueError("Capacity must be non-negative")
         self.capacity = capacity
-        self.data = [0] * capacity
+        self.data = [None] * capacity
         self.front = 0
         self.rear = 0
         self.size = 0
