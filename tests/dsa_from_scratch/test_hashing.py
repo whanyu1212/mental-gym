@@ -9,11 +9,11 @@ workload.
 import random
 
 import pytest
-from array_hash_map import ArrayHashMap
-from direct_addressing_table import DirectAddressingTable
-from open_addressing import HashMapOpenAddressing, Pair
-from sample_hash_functions import hash_function
-from separate_chaining import HashMapChaining
+from hashing.python.array_hash_map import ArrayHashMap
+from hashing.python.direct_addressing_table import DirectAddressingTable
+from hashing.python.open_addressing import HashMapOpenAddressing, Pair
+from hashing.python.sample_hash_functions import hash_function
+from hashing.python.separate_chaining import HashMapChaining
 
 PROBINGS = HashMapOpenAddressing.PROBINGS
 

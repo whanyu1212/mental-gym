@@ -12,33 +12,47 @@ class ListNode:
 
 
 class SinglyLinkedList:
-    def __init__(self):
-        """Initialize an empty singly linked list, assuming that the
-        head node is None."""
-        self.head = None
+    def __init__(self) -> None:
+        """Initialize an empty singly linked list with head set to
+        None."""
+        # Use None (rather than a sentinel/dummy node) so empty lists allocate
+        # no extra node and reads start directly at self.head. The trade-off is
+        # explicit index-0 handling in insert() and remove().
+        self.head: ListNode | None = None
 
-    def insert(self, data, position=None):
+    def insert(self, data: int, position: int | None = None) -> None:
+        if position is not None and position < 0:
+            raise IndexError("Position out of range")
+
         new_node = ListNode(data)
-        if position is None or position == 0:  # Insert at the beginning
+        # Without a sentinel head, position 0 has no predecessor to rewire.
+        if position is None or position == 0:
             new_node.next = self.head
             self.head = new_node
-        else:
-            current = self.head
-            for _ in range(position - 1):
-                if current is None:
-                    raise IndexError("Position out of range")
-                current = current.next
-            new_node.next = current.next
-            current.next = new_node
+            return
 
-    def remove(self, data):
+        # Stop at position - 1 so `current` is the predecessor of the new node.
+        current = self.head
+        for _ in range(position - 1):
+            if current is None:
+                raise IndexError("Position out of range")
+            current = current.next
+        if current is None:
+            raise IndexError("Position out of range")
+
+        new_node.next = current.next
+        current.next = new_node
+
+    def remove(self, data: int) -> None:
         if self.head is None:
             return
 
+        # Without a sentinel head, removing the first node must rebind self.head.
         if self.head.data == data:
             self.head = self.head.next
             return
 
+        # Inspect `current.next` so `current` stays one step behind the target.
         current = self.head
         while current.next:
             if current.next.data == data:
@@ -46,15 +60,20 @@ class SinglyLinkedList:
                 return
             current = current.next
 
-    def access(self, position):
+    def access(self, position: int) -> int:
+        if position < 0:
+            raise IndexError("Position out of range")
+
         current = self.head
         for _ in range(position):
             if current is None:
                 raise IndexError("Position out of range")
             current = current.next
+        if current is None:
+            raise IndexError("Position out of range")
         return current.data
 
-    def find(self, data):
+    def find(self, data: int) -> int:
         current = self.head
         position = 0
         while current:
@@ -64,11 +83,10 @@ class SinglyLinkedList:
             position += 1
         return -1  # Not found
 
-    def __str__(self):
+    def __str__(self) -> str:
         values = []
         current = self.head
         while current:
-            # values.append(str(current.data))
             values.append(str(current.data))
             current = current.next
         return " -> ".join(values)

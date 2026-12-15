@@ -5,6 +5,8 @@ This module documents common three-pointer patterns used in array
 manipulation and partitioning problems.
 """
 
+from __future__ import annotations
+
 
 def dutch_national_flag(nums, pivot_value):
     """

@@ -26,8 +26,9 @@ dsa_from_scratch/
 ├── hashing/
 │   ├── python/
 │   └── rust/                # Rust-first: hash functions, hash tables, sets
-├── list_adt/python/
+├── linked_list/python/
 ├── sorting/python/
+├── stack_queue/python/
 ├── two_pointers/python/
 └── ...
 ```
@@ -47,8 +48,9 @@ See [Python arrays](arrays/python/README.md) for fixed-capacity operations,
 a dynamic array, a flat-backed matrix, complexity notes, and comparisons with
 Python containers.
 
-Python tests stay in `tests/dsa_from_scratch/`. Add a topic's `python/` directory
-to pytest's `pythonpath` in `pyproject.toml` when its tests use direct imports.
+Python tests stay in `tests/dsa_from_scratch/` and import via package paths
+(`from <topic>.python.<module> import ...`), which works out of the box because
+`src/dsa_from_scratch` is on pytest's `pythonpath` in `pyproject.toml`.
 
 ## Rust
 

@@ -42,6 +42,8 @@ class LinkedListQueue:
             raise IndexError("The queue is empty")
         item = self.front.data
         self.front = self.front.next
+        if self.front is None:
+            self.rear = None
         self._size -= 1
         return item
 

@@ -182,7 +182,7 @@ dimension product still initializes its R-by-C output, taking O(RC) time.
   and [sorted-array merging](../../../leetcode/two_pointers/python/merge_sorted_array.py)
 - [Two-pointer templates](../../two_pointers/python/two_pointer_patterns.py)
 - [Sorting](../../sorting/python/)
-- [Array-backed stack](../../list_adt/python/stack_array.py),
-  [queue](../../list_adt/python/queue_array.py),
-  and [deque](../../list_adt/python/deque_array.py)
+- [Array-backed stack](../../stack_queue/python/stack_array.py),
+  [queue](../../stack_queue/python/queue_array.py),
+  and [deque](../../stack_queue/python/deque_array.py)
 - [Rust array implementations](../rust/README.md)
