@@ -26,6 +26,7 @@ CATEGORY_TITLE_MAP = {
     "sliding_window": "Sliding Window",
     "stack": "Stack",
     "binary_search": "Binary Search",
+    "linked_list": "Linked List",
 }
 
 LANGUAGES = {
