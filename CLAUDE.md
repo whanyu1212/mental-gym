@@ -24,7 +24,7 @@ When the first problem in a new pattern arrives (e.g. `binary_search`, `linked_l
 ## DSA from scratch (`src/dsa_from_scratch/`)
 
 - Use `src/dsa_from_scratch/<topic>/<language>/<implementation>.<extension>`, matching the LeetCode layout; create language folders as needed.
-- Python tests remain in `tests/dsa_from_scratch/`; add the relevant `<topic>/python` path to pytest's `pythonpath` when using direct imports.
+- Python tests remain in `tests/dsa_from_scratch/` and import via `from <topic>.python.<module> import ...` (`src/dsa_from_scratch` is already on pytest's `pythonpath`).
 - All Rust implementations share `src/dsa_from_scratch/Cargo.toml`. Register a topic in `lib.rs` and its implementation files in `<topic>/rust/mod.rs`; keep unit tests beside the implementation.
 - Run `cargo test --locked --manifest-path src/dsa_from_scratch/Cargo.toml`; clean build output afterwards. See `src/dsa_from_scratch/README.md`.
 - These reusable templates are not scanned by `scripts/generate_problems.py`.
