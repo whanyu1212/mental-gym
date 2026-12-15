@@ -16,36 +16,40 @@ class ListNode:
 
 class DoublyLinkedList:
     def __init__(self):
-        self.head: DoublyLinkedList | None = None
-        self.tail: DoublyLinkedList | None = None
+        self.head: ListNode | None = None
+        self.tail: ListNode | None = None
 
     def insert(self, data, position=None):
+        if position is not None and position < 0:
+            raise IndexError("Position out of range")
+
         new_node = ListNode(data)
-        # Insert at the beginning
-        # If the list is empty, the new node becomes the head and tail
-        if self.head is None:
-            self.head = self.tail = new_node
-        # If position is not specified or 0, insert at the beginning
-        elif position is None or position == 0:
+        if position is None or position == 0:
             new_node.next = self.head
-            self.head.prev = new_node
-            self.head = new_node
-        else:
-            # the goal is to move the current pointer to the node just before the
-            # position
-            current = self.head
-            for _ in range(position - 1):
-                if current.next is None:  # check if the current node is the last node
-                    break
-                current = current.next  # move the current pointer to the next node
-            # insert the new node between the current node and the next node
-            new_node.next = current.next
-            new_node.prev = current
-            if current.next:
-                current.next.prev = new_node
-            else:  # if the current node is the last node, update the tail
+            if self.head:
+                self.head.prev = new_node
+            else:
                 self.tail = new_node
-            current.next = new_node
+            self.head = new_node
+            return
+
+        # Move `current` to the predecessor node at index `position - 1`.
+        current = self.head
+        steps = position - 1
+        while current is not None and steps > 0:
+            current = current.next
+            steps -= 1
+        if current is None:
+            raise IndexError("Position out of range")
+
+        # Insert the new node between `current` and `current.next`.
+        new_node.next = current.next
+        new_node.prev = current
+        if current.next:
+            current.next.prev = new_node
+        else:  # Appending past the current tail updates self.tail.
+            self.tail = new_node
+        current.next = new_node
 
     def remove(self, data):
         current = self.head
@@ -63,20 +67,17 @@ class DoublyLinkedList:
             current = current.next
 
     def access(self, position):
-        if position < 0:
+        n = self.size()
+        if position < 0 or position >= n:
             raise IndexError("Position out of range")
 
-        if position > self.size() // 2:
+        if position > n // 2:
             current = self.tail
-            for _ in range(self.size() - position - 1):
-                if current is None:
-                    raise IndexError("Position out of range")
+            for _ in range(n - position - 1):
                 current = current.prev
         else:
             current = self.head
             for _ in range(position):
-                if current is None:
-                    raise IndexError("Position out of range")
                 current = current.next
         return current.data
 

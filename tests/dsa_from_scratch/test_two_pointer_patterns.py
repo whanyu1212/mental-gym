@@ -9,7 +9,7 @@ import itertools
 import random
 
 import pytest
-from two_pointer_patterns import (
+from two_pointers.python.two_pointer_patterns import (
     compact_keep_at_most,
     find_middle,
     is_palindrome,

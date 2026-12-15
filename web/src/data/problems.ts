@@ -3024,6 +3024,482 @@ mod tests {
     sourceUrl: "https://leetcode.com/problems/concatenation-of-array/",
   },
   {
+    id: "33",
+    slug: "33-search-in-rotated-sorted-array",
+    leetcodeSlug: "search-in-rotated-sorted-array",
+    title: "Search in Rotated Sorted Array",
+    difficulty: "Medium",
+    group: "Binary Search",
+    topics: ["array", "binary-search"],
+    description: `<p>There is an integer array <code>nums</code> sorted in ascending order (with <strong>distinct</strong> values).</p>
+
+<p>Prior to being passed to your function, <code>nums</code> is <strong>possibly left rotated</strong> at an unknown index <code>k</code> (<code>1 &lt;= k &lt; nums.length</code>) such that the resulting array is <code>[nums[k], nums[k+1], ..., nums[n-1], nums[0], nums[1], ..., nums[k-1]]</code> (<strong>0-indexed</strong>). For example, <code>[0,1,2,4,5,6,7]</code> might be left rotated by&nbsp;<code>3</code>&nbsp;indices and become <code>[4,5,6,7,0,1,2]</code>.</p>
+
+<p>Given the array <code>nums</code> <strong>after</strong> the possible rotation and an integer <code>target</code>, return <em>the index of </em><code>target</code><em> if it is in </em><code>nums</code><em>, or </em><code>-1</code><em> if it is not in </em><code>nums</code>.</p>
+
+<p>You must write an algorithm with <code>O(log n)</code> runtime complexity.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+<pre><strong>Input:</strong> nums = [4,5,6,7,0,1,2], target = 0
+<strong>Output:</strong> 4
+</pre><p><strong class="example">Example 2:</strong></p>
+<pre><strong>Input:</strong> nums = [4,5,6,7,0,1,2], target = 3
+<strong>Output:</strong> -1
+</pre><p><strong class="example">Example 3:</strong></p>
+<pre><strong>Input:</strong> nums = [1], target = 0
+<strong>Output:</strong> -1
+</pre>
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>1 &lt;= nums.length &lt;= 5000</code></li>
+	<li><code>-10<sup>4</sup> &lt;= nums[i] &lt;= 10<sup>4</sup></code></li>
+	<li>All values of <code>nums</code> are <strong>unique</strong>.</li>
+	<li><code>nums</code> is an ascending array that is possibly rotated.</li>
+	<li><code>-10<sup>4</sup> &lt;= target &lt;= 10<sup>4</sup></code></li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import List
+
+
+class Solution:
+    def search(self, nums: List[int], target: int) -> int:
+        left, right = 0, len(nums) - 1
+
+        # Both bounds are inclusive, so a single remaining index still gets checked.
+        while left <= right:
+            mid = (left + right) // 2
+            value = nums[mid]
+
+            if value == target:
+                return mid
+
+            if nums[left] <= value:
+                # The left half is sorted, including when left == mid.
+                if nums[left] <= target < value:
+                    right = mid - 1
+                else:
+                    left = mid + 1
+            else:
+                # The rotation is on the left, so the right half is sorted.
+                if value < target <= nums[right]:
+                    left = mid + 1
+                else:
+                    right = mid - 1
+
+        return -1`,
+    },
+    sourceUrl: "https://leetcode.com/problems/search-in-rotated-sorted-array/",
+  },
+  {
+    id: "74",
+    slug: "74-search-a-2d-matrix",
+    leetcodeSlug: "search-a-2d-matrix",
+    title: "Search a 2D Matrix",
+    difficulty: "Medium",
+    group: "Binary Search",
+    topics: ["array", "binary-search", "matrix"],
+    description: `<p>You are given an <code>m x n</code> integer matrix <code>matrix</code> with the following two properties:</p>
+
+<ul>
+	<li>Each row is sorted in non-decreasing order.</li>
+	<li>The first integer of each row is greater than the last integer of the previous row.</li>
+</ul>
+
+<p>Given an integer <code>target</code>, return <code>true</code> <em>if</em> <code>target</code> <em>is in</em> <code>matrix</code> <em>or</em> <code>false</code> <em>otherwise</em>.</p>
+
+<p>You must write a solution in <code>O(log(m * n))</code> time complexity.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2020/10/05/mat.jpg" style="width: 322px; height: 242px;" />
+<pre>
+<strong>Input:</strong> matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 3
+<strong>Output:</strong> true
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2020/10/05/mat2.jpg" style="width: 322px; height: 242px;" />
+<pre>
+<strong>Input:</strong> matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 13
+<strong>Output:</strong> false
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>m == matrix.length</code></li>
+	<li><code>n == matrix[i].length</code></li>
+	<li><code>1 &lt;= m, n &lt;= 100</code></li>
+	<li><code>-10<sup>4</sup> &lt;= matrix[i][j], target &lt;= 10<sup>4</sup></code></li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import List
+
+
+class Solution:
+    def searchMatrix(self, matrix: List[List[int]], target: int) -> bool:
+        rows, cols = len(matrix), len(matrix[0])
+
+        # Reading row by row gives one sorted sequence with inclusive bounds.
+        low, high = 0, rows * cols - 1
+
+        while low <= high:
+            mid = (low + high) // 2
+            # The quotient counts complete rows, and the remainder is the column.
+            row, col = divmod(mid, cols)
+            value = matrix[row][col]
+
+            if value == target:
+                return True
+
+            # Keep the half where the target could still appear, excluding mid.
+            if value < target:
+                low = mid + 1
+            else:
+                high = mid - 1
+
+        return False`,
+    },
+    sourceUrl: "https://leetcode.com/problems/search-a-2d-matrix/",
+  },
+  {
+    id: "153",
+    slug: "153-find-minimum-in-rotated-sorted-array",
+    leetcodeSlug: "find-minimum-in-rotated-sorted-array",
+    title: "Find Minimum in Rotated Sorted Array",
+    difficulty: "Medium",
+    group: "Binary Search",
+    topics: ["array", "binary-search"],
+    description: `<p>Suppose an array of length <code>n</code> sorted in ascending order is <strong>rotated</strong> between <code>1</code> and <code>n</code> times. For example, the array <code>nums = [0,1,2,4,5,6,7]</code> might become:</p>
+
+<ul>
+	<li><code>[4,5,6,7,0,1,2]</code> if it was rotated <code>4</code> times.</li>
+	<li><code>[0,1,2,4,5,6,7]</code> if it was rotated <code>7</code> times.</li>
+</ul>
+
+<p>Notice that <strong>rotating</strong> an array <code>[a[0], a[1], a[2], ..., a[n-1]]</code> 1 time results in the array <code>[a[n-1], a[0], a[1], a[2], ..., a[n-2]]</code>.</p>
+
+<p>Given the sorted rotated array <code>nums</code> of <strong>unique</strong> elements, return <em>the minimum element of this array</em>.</p>
+
+<p>You must write an algorithm that runs in&nbsp;<code>O(log n) time</code>.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+
+<pre>
+<strong>Input:</strong> nums = [3,4,5,1,2]
+<strong>Output:</strong> 1
+<strong>Explanation:</strong> The original array was [1,2,3,4,5] rotated 3 times.
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+
+<pre>
+<strong>Input:</strong> nums = [4,5,6,7,0,1,2]
+<strong>Output:</strong> 0
+<strong>Explanation:</strong> The original array was [0,1,2,4,5,6,7] and it was rotated 4 times.
+</pre>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<pre>
+<strong>Input:</strong> nums = [11,13,15,17]
+<strong>Output:</strong> 11
+<strong>Explanation:</strong> The original array was [11,13,15,17] and it was rotated 4 times.
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>n == nums.length</code></li>
+	<li><code>1 &lt;= n &lt;= 5000</code></li>
+	<li><code>-5000 &lt;= nums[i] &lt;= 5000</code></li>
+	<li>All the integers of <code>nums</code> are <strong>unique</strong>.</li>
+	<li><code>nums</code> is sorted and rotated between <code>1</code> and <code>n</code> times.</li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import List
+
+
+class Solution:
+    def findMin(self, nums: List[int]) -> int:
+        left, right = 0, len(nums) - 1
+
+        # The minimum stays within the inclusive range from left to right.
+        while left < right:
+            mid = (left + right) // 2
+
+            if nums[mid] > nums[right]:
+                # The values drop somewhere after mid, so the minimum is to its right.
+                left = mid + 1
+            else:
+                # The range from mid to right is sorted, so mid could be the minimum.
+                right = mid
+
+        return nums[left]`,
+    },
+    sourceUrl: "https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/",
+  },
+  {
+    id: "704",
+    slug: "704-binary-search",
+    leetcodeSlug: "binary-search",
+    title: "Binary Search",
+    difficulty: "Easy",
+    group: "Binary Search",
+    topics: ["array", "binary-search"],
+    description: `<p>Given an array of integers <code>nums</code> which is sorted in ascending order, and an integer <code>target</code>, write a function to search <code>target</code> in <code>nums</code>. If <code>target</code> exists, then return its index. Otherwise, return <code>-1</code>.</p>
+
+<p>You must write an algorithm with <code>O(log n)</code> runtime complexity.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+
+<pre>
+<strong>Input:</strong> nums = [-1,0,3,5,9,12], target = 9
+<strong>Output:</strong> 4
+<strong>Explanation:</strong> 9 exists in nums and its index is 4
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+
+<pre>
+<strong>Input:</strong> nums = [-1,0,3,5,9,12], target = 2
+<strong>Output:</strong> -1
+<strong>Explanation:</strong> 2 does not exist in nums so return -1
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>1 &lt;= nums.length &lt;= 10<sup>4</sup></code></li>
+	<li><code>-10<sup>4</sup> &lt; nums[i], target &lt; 10<sup>4</sup></code></li>
+	<li>All the integers in <code>nums</code> are <strong>unique</strong>.</li>
+	<li><code>nums</code> is sorted in ascending order.</li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import List
+
+
+class Solution:
+    def search(self, nums: List[int], target: int) -> int:
+        low, high = 0, len(nums) - 1
+
+        # If the target exists, its index is between low and high, inclusive.
+        while low <= high:
+            mid = (low + high) // 2
+            value = nums[mid]
+
+            if value == target:
+                return mid
+
+            if value < target:
+                # Everything at or to the left of mid is too small.
+                low = mid + 1
+            else:
+                # Everything at or to the right of mid is too large.
+                high = mid - 1
+
+        return -1`,
+    },
+    sourceUrl: "https://leetcode.com/problems/binary-search/",
+  },
+  {
+    id: "875",
+    slug: "875-koko-eating-bananas",
+    leetcodeSlug: "koko-eating-bananas",
+    title: "Koko Eating Bananas",
+    difficulty: "Medium",
+    group: "Binary Search",
+    topics: ["array", "binary-search"],
+    description: `<p>Koko loves to eat bananas. There are <code>n</code> piles of bananas, the <code>i<sup>th</sup></code> pile has <code>piles[i]</code> bananas. The guards have gone and will come back in <code>h</code> hours.</p>
+
+<p>Koko can decide her bananas-per-hour eating speed of <code>k</code>. Each hour, she chooses some pile of bananas and eats <code>k</code> bananas from that pile. If the pile has less than <code>k</code> bananas, she eats all of them instead and will not eat any more bananas during this hour.</p>
+
+<p>Koko likes to eat slowly but still wants to finish eating all the bananas before the guards return.</p>
+
+<p>Return the <strong>minimum</strong> integer <code>k</code> such that she can eat all the bananas <strong>within</strong> <code>h</code> hours.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+
+<div class="example-block">
+<p><strong>Input:</strong> <span class="example-io">piles = [3,6,7,11], h = 8</span></p>
+
+<p><strong>Output:</strong> <span class="example-io">4</span></p>
+
+<p><strong>Explanation:</strong></p>
+
+<p>At a speed of 4 bananas per hour, Koko takes 1, 2, 2, and 3 hours to finish the respective piles, totaling 8 hours.</p>
+</div>
+
+<p><strong class="example">Example 2:</strong></p>
+
+<div class="example-block">
+<p><strong>Input:</strong> <span class="example-io">piles = [30,11,23,4,20], h = 5</span></p>
+
+<p><strong>Output:</strong> <span class="example-io">30</span></p>
+
+<p><strong>Explanation:</strong></p>
+
+<p>Koko must finish each pile in exactly 1 hour, so her minimum eating speed must be 30 bananas per hour.</p>
+</div>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<div class="example-block">
+<p><strong>Input:</strong> <span class="example-io">piles = [30,11,23,4,20], h = 6</span></p>
+
+<p><strong>Output:</strong> <span class="example-io">23</span></p>
+
+<p><strong>Explanation:</strong></p>
+
+<p>At a speed of 23 bananas per hour, Koko takes 2 hours for the first pile and 1 hour for each remaining pile, totaling 6 hours.</p>
+</div>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>1 &lt;= piles.length &lt;= 10<sup>4</sup></code></li>
+	<li><code>piles.length &lt;= h &lt;= 10<sup>9</sup></code></li>
+	<li><code>1 &lt;= piles[i] &lt;= 10<sup>9</sup></code></li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import List
+
+
+class Solution:
+    def minEatingSpeed(self, piles: List[int], h: int) -> int:
+        # Speed 1 is the slowest, and max(piles) finishes each pile in one hour.
+        low, high = 1, max(piles)
+
+        while low < high:
+            speed = (low + high) // 2
+            # Round up each pile's hours because Koko can't switch piles mid-hour.
+            hours = sum((pile + speed - 1) // speed for pile in piles)
+
+            if hours <= h:
+                # This speed works and could be the minimum.
+                high = speed
+            else:
+                # This speed and every slower speed take too long.
+                low = speed + 1
+
+        return low`,
+    },
+    sourceUrl: "https://leetcode.com/problems/koko-eating-bananas/",
+  },
+  {
+    id: "206",
+    slug: "206-reverse-linked-list",
+    leetcodeSlug: "reverse-linked-list",
+    title: "Reverse Linked List",
+    difficulty: "Easy",
+    group: "Linked List",
+    topics: ["linked-list", "recursion"],
+    description: `<p>Given the <code>head</code> of a singly linked list, reverse the list, and return <em>the reversed list</em>.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2021/02/19/rev1ex1.jpg" style="width: 542px; height: 222px;" />
+<pre>
+<strong>Input:</strong> head = [1,2,3,4,5]
+<strong>Output:</strong> [5,4,3,2,1]
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2021/02/19/rev1ex2.jpg" style="width: 182px; height: 222px;" />
+<pre>
+<strong>Input:</strong> head = [1,2]
+<strong>Output:</strong> [2,1]
+</pre>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<pre>
+<strong>Input:</strong> head = []
+<strong>Output:</strong> []
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li>The number of nodes in the list is the range <code>[0, 5000]</code>.</li>
+	<li><code>-5000 &lt;= Node.val &lt;= 5000</code></li>
+</ul>
+
+<p>&nbsp;</p>
+<p><strong>Follow up:</strong> A linked list can be reversed either iteratively or recursively. Could you implement both?</p>
+`,
+    solutions: {
+      python: `from typing import Optional
+
+
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+
+class Solution:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        # "Dealing cards" mental model: pop from the remaining list (head)
+        # and push onto the front of the reversed list (reversed_head).
+        # Time: O(n), Space: O(1)
+        reversed_head = None
+        while head:
+            node = head
+            head = head.next  # pop from remaining
+            node.next = reversed_head  # push onto reversed
+            reversed_head = node
+        return reversed_head
+
+
+# --- Alternatives ---
+#
+# 1. Classic three-pointer (prev / curr / temp) — O(n) time, O(1) space
+#    prev, curr = None, head
+#    while curr:
+#        temp = curr.next
+#        curr.next = prev
+#        prev = curr
+#        curr = temp
+#    return prev
+#
+# 2. Python tuple assignment — O(n) time, O(1) space
+#    Concise, but target order matters: \`curr.next\` must precede \`curr\`
+#    because Python assigns left-to-right (rebinding \`curr\` first would
+#    write \`.next\` on the wrong node).
+#    prev, curr = None, head
+#    while curr:
+#        curr.next, prev, curr = prev, curr, curr.next
+#    return prev
+#
+# 3. Recursive ("reverse the rest, then attach head to the tail") —
+#    O(n) time, O(n) call stack space (can hit recursion limit on long lists)
+#    if not head or not head.next:
+#        return head
+#    new_head = self.reverseList(head.next)
+#    head.next.next = head  # next node now points back to head
+#    head.next = None       # break old forward link to avoid a cycle
+#    return new_head`,
+    },
+    sourceUrl: "https://leetcode.com/problems/reverse-linked-list/",
+  },
+  {
     id: "3",
     slug: "3-longest-substring-without-repeating-characters",
     leetcodeSlug: "longest-substring-without-repeating-characters",
@@ -3078,6 +3554,7 @@ Notice that the answer must be a substring, &quot;pwke&quot; is a subsequence an
         result = 0  # to keep track of the length of the longest substring
 
         for r in range(len(s)):
+            # Shrink from left past the duplicate; still O(n) as left only advances.
             while s[r] in char_set:
                 char_set.remove(s[left])
                 left += 1
@@ -3281,16 +3758,26 @@ Note that buying on day 2 and selling on day 1 is not allowed because you must b
 class Solution:
     def maxProfit(self, prices: List[int]) -> int:
         # initialize pointers
-        left, r = 0, 1
+        #         left, r = 0, 1
+        #         max_profit = 0
+        #
+        #         while r < len(prices):
+        #             current_profit = prices[r] - prices[left]
+        #             if prices[left] < prices[r]:
+        #                 max_profit = max(max_profit, current_profit)
+        #             else:
+        #                 left = r  # if we find a better point to buy
+        #             r += 1
+        #
+        #       This question can either be solved using two pointers or
+        #       sliding window
+        #
+        min_price = float('Inf')
         max_profit = 0
-
-        while r < len(prices):
-            current_profit = prices[r] - prices[left]
-            if prices[left] < prices[r]:
-                max_profit = max(max_profit, current_profit)
-            else:
-                left = r  # if we find a better point to buy
-            r += 1
+        for price in prices:
+            min_price = min(min_price, price)
+            profit = price - min_price
+            max_profit = max(max_profit, profit)
 
         return max_profit
 
