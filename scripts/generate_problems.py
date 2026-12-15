@@ -25,6 +25,7 @@ CATEGORY_TITLE_MAP = {
     "two_pointers": "Two Pointers",
     "sliding_window": "Sliding Window",
     "stack": "Stack",
+    "binary_search": "Binary Search",
 }
 
 LANGUAGES = {
@@ -87,6 +88,10 @@ SLUG_OVERRIDES: dict[str, str] = {
     "merge2_sorted_list": "merge-two-sorted-lists",
     "two_sum_part2": "two-sum-ii-input-array-is-sorted",
     "min_window": "minimum-window-substring",
+    "search": "binary-search",
+    "search_matrix": "search-a-2d-matrix",
+    "find_min": "find-minimum-in-rotated-sorted-array",
+    "search_rotated": "search-in-rotated-sorted-array",
 }
 
 

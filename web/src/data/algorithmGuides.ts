@@ -2367,6 +2367,234 @@ export const guides = {
 		],
 		relatedNotes: ["two_pointers", "python-dsa-toolkit"],
 	},
+	"704-binary-search": {
+		slug: "704-binary-search",
+		pattern: "Classic binary search (inclusive bounds)",
+		recognitionSignals: [
+			"input array is sorted in ascending order",
+			"find the exact index of a target value, or return -1",
+			"explicit O(log n) runtime requirement",
+		],
+		dissection:
+			"Given a strictly increasing array and a target integer, locate the target's index or report that it is absent, halving the search interval on every comparison.",
+		intuition:
+			"Because the array is sorted, comparing the middle element against the target rules out either the entire left half (including mid) or the entire right half (including mid) in O(1) work. Repeating this shrinks n elements to 0 in at most floor(log2 n) + 1 steps.",
+		invariant:
+			"At the start of each iteration, if target exists anywhere in nums, its index lies within the inclusive interval [low, high].",
+		bruteForce: {
+			approach:
+				"Scan the array from left to right until you see target or reach the end.",
+			complexity: { time: "O(n)", space: "O(1)", note: "Ignores the sorted order completely." },
+		},
+		constraintReasoning:
+			"n <= 10^4 is small enough for a linear scan to pass on time, but the prompt explicitly requires O(log n) runtime, which directly points to binary search.",
+		approachSteps: [
+			"Initialize inclusive bounds low = 0 and high = len(nums) - 1.",
+			"Loop while low <= high so a single-element interval [low, low] is still checked.",
+			"Compute mid = (low + high) // 2 and read value = nums[mid].",
+			"If value == target, return mid immediately.",
+			"If value < target, discard the left half with low = mid + 1; otherwise discard the right half with high = mid - 1.",
+			"If the loop exits without finding target, return -1.",
+		],
+		complexity: { time: "O(log n)", space: "O(1)", note: "Each step halves the inclusive search range using constant pointer state." },
+		pitfalls: [
+			"Using while low < high with inclusive bounds skips checking the final element when low == high.",
+			"Setting low = mid or high = mid instead of mid ± 1 causes an infinite loop when the interval stops shrinking.",
+			"In fixed-width integer languages (C++, Java, Rust), computing (low + high) / 2 instead of low + (high - low) / 2 can overflow.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "nums = [-1,0,3,5,9,12], target = 9", expected: "4", note: "Target is found after discarding the left half." },
+			{ kind: "boundary", input: "nums = [5], target = 5", expected: "0", note: "Single-element array verifies the loop executes when low == high." },
+			{ kind: "trap", input: "nums = [-1,0,3,5,9,12], target = 2", expected: "-1", note: "Missing target between two neighbors must terminate cleanly instead of looping." },
+		],
+		followUps: [
+			"How do you adapt the loop when duplicates exist and you need the first (leftmost) or last (rightmost) occurrence?",
+			"How does half-open [low, high) binary search change the loop condition and pointer updates?",
+		],
+		relatedNotes: ["binary_search"],
+	},
+	"74-search-a-2d-matrix": {
+		slug: "74-search-a-2d-matrix",
+		pattern: "Binary search on flattened 2D index space",
+		recognitionSignals: [
+			"every row is sorted AND each row starts strictly greater than the previous row's end",
+			"boolean membership query in a matrix",
+			"explicit O(log(m * n)) time requirement",
+		],
+		dissection:
+			"The two sorting properties mean reading the m x n matrix row by row yields one globally sorted 1D array of length m * n. Run standard binary search over virtual indices [0, m * n - 1] without actually copying the matrix.",
+		intuition:
+			"Any virtual 1D index mid maps uniquely to 2D coordinates (mid // cols, mid % cols) via divmod. Dividing by the row width counts full rows skipped, and the remainder gives the column inside that row — giving O(log(m * n)) time and O(1) space in a single binary search.",
+		invariant:
+			"If target exists in matrix, its flattened row-major index lies within the inclusive interval [low, high].",
+		bruteForce: {
+			approach:
+				"Check every cell with nested loops over all rows and columns, or binary search each row independently.",
+			complexity: { time: "O(m * n)", space: "O(1)", note: "Row-by-row binary search is O(m log n), still slower than O(log(m * n)) when m is large." },
+		},
+		constraintReasoning:
+			"With m, n <= 100, the matrix holds at most 10^4 elements, but the prompt specifies O(log(m * n)) time — ruling out linear row scans and motivating binary search over the combined m * n space.",
+		approachSteps: [
+			"Read dimensions rows = len(matrix) and cols = len(matrix[0]).",
+			"Set inclusive virtual bounds low = 0 and high = rows * cols - 1.",
+			"While low <= high, compute mid = (low + high) // 2 and map it with row, col = divmod(mid, cols).",
+			"Compare matrix[row][col] to target: return True on equality, move low = mid + 1 if smaller, or high = mid - 1 if larger.",
+			"Return False if the interval empties.",
+		],
+		complexity: { time: "O(log(m * n))", space: "O(1)", note: "Equivalent to O(log m + log n); no flattened array is allocated." },
+		pitfalls: [
+			"Dividing by rows instead of cols when converting mid to (row, col) breaks on non-square matrices.",
+			"Confusing this problem with LeetCode 240 (rows and columns sorted independently), where the flattened sequence is NOT globally sorted.",
+			"Initializing high = rows * cols instead of rows * cols - 1 causes an IndexError when target exceeds the maximum element.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 3", expected: "true", note: "Non-square 3x4 matrix exercises the divmod(mid, cols) mapping." },
+			{ kind: "boundary", input: "matrix = [[1]], target = 1", expected: "true", note: "1x1 matrix checks single-element termination." },
+			{ kind: "trap", input: "matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 13", expected: "false", note: "Missing value between neighbors inside a middle row must not mis-index or loop." },
+		],
+		followUps: [
+			"When might two separate binary searches (find row, then search column) be preferable to flattening (e.g., to avoid m * n integer overflow)?",
+			"How does the algorithm change in Search a 2D Matrix II when the first element of a row is no longer guaranteed to exceed the previous row's last element?",
+		],
+		relatedNotes: ["binary_search"],
+	},
+	"875-koko-eating-bananas": {
+		slug: "875-koko-eating-bananas",
+		pattern: "Binary search on answer (monotonic feasibility predicate)",
+		recognitionSignals: [
+			"find the minimum (or maximum) value k that satisfies a capacity/time budget",
+			"if speed k works, every faster speed k' > k also works (monotonic False...False, True...True)",
+			"direct testing of one candidate k is fast (O(n)), while the answer range is huge (up to 10^9)",
+		],
+		dissection:
+			"Find the smallest positive integer eating speed k such that the sum of ceil(pile / k) across all piles is at most h hours.",
+		intuition:
+			"The hours needed decrease monotonically as eating speed increases. That turns the problem into finding the first True in the boolean predicate feasible(speed) = (hours_needed(speed) <= h) over the answer space [1, max(piles)]. Whenever a speed works, keep it as a candidate (high = speed); whenever it is too slow, eliminate it and everything slower (low = speed + 1).",
+		invariant:
+			"The minimum feasible speed always lies in the inclusive range [low, high]: every speed < low is known infeasible, and speed = high is always feasible.",
+		bruteForce: {
+			approach:
+				"Try every speed k = 1, 2, 3, ... one by one, summing ceil(pile / k) for each until the total is <= h.",
+			complexity: { time: "O(n * max(piles))", space: "O(1)", note: "Scanning up to 10^9 speeds per 10^4 piles reaches ~10^13 operations." },
+		},
+		constraintReasoning:
+			"piles[i] can reach 10^9 while n <= 10^4. Linearly stepping through candidate speeds is far too slow, whereas binary searching [1, max(piles)] takes at most 30 feasibility checks of O(n) each — roughly 3 * 10^5 operations.",
+		approachSteps: [
+			"Bound the answer space with low = 1 and high = max(piles) (since piles.length <= h, max(piles) always finishes in at most n <= h hours).",
+			"Loop while low < high so the interval converges onto the single boundary point.",
+			"Test speed = (low + high) // 2 by summing integer ceiling hours: (pile + speed - 1) // speed.",
+			"If hours <= h, speed is feasible and could be the minimum, so set high = speed.",
+			"Otherwise speed is too slow, so discard it and all slower speeds with low = speed + 1.",
+			"When low == high, return low.",
+		],
+		complexity: { time: "O(n log M)", space: "O(1)", note: "n = len(piles), M = max(piles); at most ceil(log2 M) O(n) scans." },
+		pitfalls: [
+			"Setting high = speed - 1 when hours <= h can discard the exact minimum feasible speed.",
+			"Using floating-point math.ceil(pile / speed) risks precision loss for huge integers; integer ceiling (pile + speed - 1) // speed is exact.",
+			"Starting low = 0 causes ZeroDivisionError when speed reaches 0.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "piles = [3,6,7,11], h = 8", expected: "4", note: "At k = 4, hours = 1 + 2 + 2 + 3 = 8 <= 8; k = 3 requires 10 hours." },
+			{ kind: "boundary", input: "piles = [30,11,23,4,20], h = 5", expected: "30", note: "When h == len(piles), the answer is forced to the upper bound max(piles)." },
+			{ kind: "trap", input: "piles = [100], h = 100", expected: "1", note: "Exercises the lower bound k = 1 and ensures the loop converges to low without dividing by 0." },
+		],
+		followUps: [
+			"Why is low = 1 guaranteed safe when h can be larger than sum(piles), and could you tighten low to ceil(sum(piles) / h)?",
+			"How does this exact template generalize to Capacity To Ship Packages Within D Days (LC 1011) and Split Array Largest Sum (LC 410)?",
+		],
+		relatedNotes: ["binary_search"],
+	},
+	"153-find-minimum-in-rotated-sorted-array": {
+		slug: "153-find-minimum-in-rotated-sorted-array",
+		pattern: "Binary search on rotated boundary (compare mid with right)",
+		recognitionSignals: [
+			"ascending sorted array rotated an unknown number of times",
+			"all elements are unique and you want the minimum (pivot)",
+			"explicit O(log n) time requirement",
+		],
+		dissection:
+			"A rotated sorted array consists of two sorted runs where every element in the left run is strictly greater than every element in the right run. Find the first element of the right run — or index 0 if the array was rotated back to sorted order.",
+		intuition:
+			"Comparing nums[mid] against nums[right] tells you which run mid belongs to, even when the subarray [left, right] is already unrotated. If nums[mid] > nums[right], the drop to the minimum must happen strictly to the right of mid (left = mid + 1). Otherwise [mid, right] is sorted, so mid itself could be the minimum and nothing to its right can be smaller (right = mid).",
+		invariant:
+			"The global minimum element always resides within the inclusive range [left, right].",
+		bruteForce: {
+			approach:
+				"Scan the entire array and track the smallest value seen with min(nums).",
+			complexity: { time: "O(n)", space: "O(1)", note: "Visits every element and misses the required O(log n) bound." },
+		},
+		constraintReasoning:
+			"Although n <= 5000, the prompt mandates O(log n) time. Comparing against the right endpoint establishes a monotonic boolean predicate (nums[i] <= nums[right]) that binary search can resolve in ~13 steps.",
+		approachSteps: [
+			"Initialize inclusive bounds left = 0 and right = len(nums) - 1.",
+			"Loop while left < right so the bounds converge onto the single minimum index.",
+			"Compute mid = (left + right) // 2.",
+			"If nums[mid] > nums[right], the rotation drop is to the right of mid, so set left = mid + 1.",
+			"Otherwise [mid, right] is ascending, so set right = mid (keeping mid as a candidate).",
+			"Return nums[left] once left == right.",
+		],
+		complexity: { time: "O(log n)", space: "O(1)", note: "Each iteration eliminates roughly half of the remaining indices." },
+		pitfalls: [
+			"Comparing nums[mid] against nums[left] fails on an already-sorted array like [11,13,15,17] unless you add an extra early-exit check.",
+			"Setting right = mid - 1 when nums[mid] <= nums[right] discards the minimum whenever mid lands directly on the pivot.",
+			"Using while left <= right with right = mid creates an infinite loop once left == right.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "nums = [3,4,5,1,2]", expected: "1", note: "Pivot sits in the right half after the drop from 5 to 1." },
+			{ kind: "boundary", input: "nums = [11,13,15,17]", expected: "11", note: "Rotated n times (already sorted): comparing against nums[right] moves right leftward to index 0." },
+			{ kind: "trap", input: "nums = [2,1]", expected: "1", note: "Two-element rotated array where left == mid; nums[mid] > nums[right] must advance left = mid + 1." },
+		],
+		followUps: [
+			"What breaks if nums can contain duplicates (LeetCode 154), and why can worst-case time degrade to O(n)?",
+			"Once you find the pivot index, how does it relate to searching for an arbitrary target in a rotated array?",
+		],
+		relatedNotes: ["binary_search"],
+	},
+	"33-search-in-rotated-sorted-array": {
+		slug: "33-search-in-rotated-sorted-array",
+		pattern: "Binary search by identifying the sorted half",
+		recognitionSignals: [
+			"sorted array of distinct values rotated at an unknown pivot",
+			"search for a specific target index (or -1) in O(log n) time",
+			"splitting any rotated subarray at mid leaves at least one half cleanly sorted",
+		],
+		dissection:
+			"Locate target in a possibly rotated ascending array of distinct integers in O(log n) time without finding the pivot in a separate pass.",
+		intuition:
+			"Whenever you cut [left, right] at mid, the rotation break can lie in at most one half, so the other half is guaranteed strictly sorted. Check nums[left] <= nums[mid] to see which half is sorted, then test whether target falls inside that sorted half's endpoints. If it does, narrow into that half; otherwise discard that half and search the other side.",
+		invariant:
+			"If target exists in nums, its index remains inside the inclusive interval [left, right] after every step.",
+		bruteForce: {
+			approach:
+				"Linearly scan nums for target and return the first matching index, or -1.",
+			complexity: { time: "O(n)", space: "O(1)", note: "Correct, but violates the required O(log n) runtime." },
+		},
+		constraintReasoning:
+			"n <= 5000 is small, but the prompt strictly requires O(log n) time. Exploiting the guaranteed sorted half lets a single binary search discard half the array each iteration.",
+		approachSteps: [
+			"Initialize inclusive bounds left = 0 and right = len(nums) - 1.",
+			"Loop while left <= right, compute mid = (left + right) // 2, and return mid immediately if nums[mid] == target.",
+			"If nums[left] <= nums[mid], the left half [left, mid] is sorted: if nums[left] <= target < nums[mid], set right = mid - 1; else set left = mid + 1.",
+			"Otherwise the right half [mid, right] is sorted: if nums[mid] < target <= nums[right], set left = mid + 1; else set right = mid - 1.",
+			"Return -1 if the loop finishes without finding target.",
+		],
+		complexity: { time: "O(log n)", space: "O(1)", note: "Single-pass binary search with constant pointer state." },
+		pitfalls: [
+			"Writing nums[left] < nums[mid] instead of <= mishandles the 2-element case where left == mid (e.g. [3, 1], target = 1), treating the left half as unsorted.",
+			"Using strict inequalities on the outer boundary (nums[left] < target instead of <=, or target < nums[right] instead of <=) misses targets sitting directly at left or right.",
+			"Forgetting that distinct values are what make nums[left] <= nums[mid] reliably identify the sorted half (duplicates break this check).",
+		],
+		testCases: [
+			{ kind: "canonical", input: "nums = [4,5,6,7,0,1,2], target = 0", expected: "4", note: "Left half [4..7] is sorted, target = 0 is outside it, so search moves right." },
+			{ kind: "boundary", input: "nums = [1], target = 1", expected: "0", note: "Single-element array requires inclusive while left <= right." },
+			{ kind: "trap", input: "nums = [3,1], target = 1", expected: "1", note: "Two-element rotated array where left == mid: requires nums[left] <= nums[mid] so target = 1 routes to left = mid + 1." },
+		],
+		followUps: [
+			"How do you handle Search in Rotated Sorted Array II (LeetCode 81) when duplicate values allow nums[left] == nums[mid] == nums[right]?",
+			"Compare this single-pass approach with the two-pass approach (find pivot with LC 153, then run standard binary search on the right segment).",
+		],
+		relatedNotes: ["binary_search"],
+	},
 } satisfies AlgorithmGuides;
 
 export function getGuide(slug: string): AlgorithmGuide | undefined {
