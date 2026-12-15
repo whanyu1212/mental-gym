@@ -1795,7 +1795,7 @@ export const guides = {
 			"Merge k Sorted Lists (#23): why does a heap or divide-and-conquer beat repeated pairwise merges?",
 			"Could you merge recursively instead? What is the call-stack space cost?",
 		],
-		relatedNotes: ["time-complexity", "space-complexity"],
+		relatedNotes: ["linked_list", "time-complexity", "space-complexity"],
 	},
 	"567-permutation-in-string": {
 		slug: "567-permutation-in-string",

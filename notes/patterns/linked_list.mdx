@@ -1,0 +1,1413 @@
+---
+title: Linked List
+slug: linked_list
+description: A problem-first guide to linked list pointer rewiring, dummy sentinels, fast/slow pointers, deep cloning, LRU cache, and k-group reversal for NeetCode 150 and 250.
+category: Patterns
+order: 7
+status: stable
+tags:
+  - dsa
+  - linked-list
+  - pointers
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
+import MergeTwoSortedListsAnimation from '../../web/src/components/MergeTwoSortedListsAnimation.astro';
+
+# Linked List
+
+> **Core invariant:** Never overwrite a `.next` pointer before saving what it pointed to—and attach a **dummy sentinel** whenever the head node itself might be inserted, removed, or moved.
+
+<NoteLaunchpad
+  coreCount={9}
+  extCount={4}
+  sprintTime="~4–6 min each"
+  prerequisites={[
+    { label: "Node references, mutability, and None guards", linkText: "Python Classes & Typing", href: "../python-classes-and-typing/" },
+    { label: "Iterative loops vs. call-stack recursion space", linkText: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
+    { label: "Two-pointer movement and dummy-head merge", linkText: "Two Pointers", href: "../two_pointers/" },
+  ]}
+  readyIf="you know why curr = curr.next does not mutate the list, whereas curr.next = prev rewires an arrow in place."
+/>
+
+<StudySection tab="core" label="Core 150" badge="9 sprints">
+
+## Part 1: Core Patterns (NeetCode 150)
+
+Work through these **9 NeetCode 150** sprints in order (three 3-sprint blocks). Before writing any pointer loop, draw 3 boxes on paper and name **(1) what gets saved first**, **(2) whether a dummy head is needed**, and **(3) the stop condition**.
+
+<PatternSprint
+  id="ll-reverse"
+  tab="core"
+  num="1 / 9"
+  title="In-Place Pointer Reversal"
+  problem="LC 206 · Easy"
+  difficulty="easy"
+  complexity="O(n) time · O(1) space"
+  minutes="3m"
+>
+
+### 1. In-Place Pointer Reversal (Reverse Linked List)
+
+> **Rule:** Keep three names in strict order—save `nxt = curr.next`, flip `curr.next = prev`, then slide `prev = curr` and `curr = nxt`.
+>
+> **Signals:** "reverse linked list in place", "flip arrows without allocating nodes", helper inside palindrome / reorder / k-group problems
+
+**Worked trace (`1 -> 2 -> 3 -> None`):**
+
+```text
+init:   prev=None          curr=1 -> 2 -> 3 -> None
+step 1: nxt=2  | 1 -> None | prev=1, curr=2 -> 3 -> None
+step 2: nxt=3  | 2 -> 1    | prev=2, curr=3 -> None
+step 3: nxt=None | 3 -> 2  | prev=3, curr=None -> return prev (3 -> 2 -> 1)
+```
+
+#### Anchor: [Reverse Linked List (LC 206)](https://leetcode.com/problems/reverse-linked-list/)
+
+*(Also implemented locally in `linked_list_patterns.py` under `src/dsa_from_scratch/linked_list/python/`.)*
+
+```python
+class ListNode:
+    def __init__(self, val: int = 0, next: "ListNode | None" = None):
+        self.val = val
+        self.next = next
+
+
+def reverse_list(head: ListNode | None) -> ListNode | None:
+    prev: ListNode | None = None
+    curr = head
+
+    while curr:
+        nxt = curr.next   # 1. save the rest of the list before cutting the link
+        curr.next = prev  # 2. flip the arrow backward
+        prev = curr       # 3. advance reversed head
+        curr = nxt        # 4. advance unreversed head
+
+    return prev
+```
+
+**Invariant:** At the top of every iteration, `prev` is the head of the already-reversed prefix and `curr` is the head of the untouched suffix. When `curr` becomes `None`, `prev` is the new head (even when the input is empty).
+
+#### Check Yourself
+
+<details>
+<summary>1. What breaks if you swap lines 1 and 2 (setting <code>{"curr.next = prev"}</code> before saving <code>{"nxt"}</code>)?</summary>
+
+Overwriting `curr.next` destroys the only reference to the rest of the list, so `curr` can never advance to the remaining nodes (or loops back onto `prev`).
+
+</details>
+
+<details>
+<summary>2. How does the recursive version compare in space complexity?</summary>
+
+Recursion reverses `head.next` first, wires `head.next.next = head` and `head.next = None`, and returns the tail—clean, but it uses **$O(n)$ call-stack space** and can hit Python's recursion limit on $10^5$ nodes. Always prefer the $O(1)$-space iterative loop in production and interviews.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if you only reverse positions `[left..right]` instead of the whole list?"** Pin a dummy head and stop `pre` one node before `left`, then pull each subsequent node to the front of the sublist ([Sprint 10](#10-sublist-reversal-reverse-linked-list-ii)).
+- **"Can you write the 4-line loop with Python tuple unpacking?"** `curr.next, prev, curr = prev, curr, curr.next` works because Python evaluates the entire right-hand side before assigning—just be careful to keep `curr.next` *before* `curr` on the left so you mutate the old `curr`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-dummy-merge"
+  tab="core"
+  num="2 / 9"
+  title="Dummy Head & Sorted Splice"
+  problem="LC 21 · LC 23"
+  difficulty="easy"
+  complexity="O(n+m) · O(N log k)"
+  minutes="5m"
+>
+
+### 2. Dummy Head & Sorted Splice (Merge Two & Merge k Sorted Lists)
+
+> **Rule:** Hang a `dummy = ListNode()` before the output list so `tail` always has a `.next` slot—compare current fronts, attach the smaller node, advance, and splice the leftover tail in $O(1)$.
+>
+> **Signals:** "merge sorted lists", "splice existing nodes", "the returned head could come from either input (or be `None`)"
+
+<PatternVizModal label="Merge Two Sorted Lists" hint="Step through dummy-head splicing on [1,2,4] and [1,3,4] (~15s)">
+  <MergeTwoSortedListsAnimation />
+</PatternVizModal>
+
+**Worked trace (`list1 = 1 -> 2 -> 4`, `list2 = 1 -> 3 -> 4`):**
+
+```text
+dummy -> None, tail=dummy
+1 <= 1 -> attach l1(1), tail=1, l1=2
+1 <  2 -> attach l2(1), tail=1, l2=3
+2 <= 3 -> attach l1(2), tail=2, l1=4
+3 <  4 -> attach l2(3), tail=3, l2=4
+4 <= 4 -> attach l1(4), tail=4, l1=None -> loop exits
+tail.next = l2 (4) -> return dummy.next: 1 -> 1 -> 2 -> 3 -> 4 -> 4
+```
+
+#### Anchor: [Merge Two Sorted Lists (LC 21)](../../algorithms/21-merge-two-sorted-lists)
+
+```python
+def merge_two_lists(
+    list1: ListNode | None, list2: ListNode | None
+) -> ListNode | None:
+    dummy = ListNode()
+    tail = dummy
+
+    while list1 and list2:
+        if list1.val <= list2.val:
+            tail.next = list1
+            list1 = list1.next
+        else:
+            tail.next = list2
+            list2 = list2.next
+        tail = tail.next
+
+    tail.next = list1 or list2  # attach remaining sorted suffix in O(1)
+    return dummy.next
+```
+
+#### Scaling to $k$ lists — [Merge k Sorted Lists (LC 23 · Hard)](https://leetcode.com/problems/merge-k-sorted-lists/)
+
+Merging lists one-by-one into an accumulator repeats work across earlier nodes and degrades to $O(N \cdot k)$. Two clean $O(N \log k)$ upgrades:
+
+- **Min-heap ($O(k)$ extra space):** Push `(node.val, idx, node)` for each non-empty head (the unique `idx` tie-breaker stops Python from comparing `ListNode` objects when values tie). Pop the smallest, splice to `tail`, and push `node.next` if non-null.
+- **Pairwise divide-and-conquer ($O(1)$ extra space iteratively):** Merge `(0,1), (2,3), ...` in rounds of doubling stride; $\lceil \log_2 k \rceil$ rounds each touch $N$ nodes once.
+
+```python
+import heapq
+
+
+def merge_k_lists(lists: list[ListNode | None]) -> ListNode | None:
+    heap: list[tuple[int, int, ListNode]] = []
+    for idx, node in enumerate(lists):
+        if node:
+            heapq.heappush(heap, (node.val, idx, node))
+
+    dummy = ListNode()
+    tail = dummy
+    while heap:
+        _, idx, node = heapq.heappop(heap)
+        tail.next = node
+        tail = tail.next
+        if node.next:
+            heapq.heappush(heap, (node.next.val, idx, node.next))
+
+    return dummy.next
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"tail.next = list1 or list2"}</code> work without another <code>{"while"}</code> loop?</summary>
+
+Every node in the remaining non-empty list is already sorted and already wired to its successors, so linking its head attaches the entire remaining chain in $O(1)$.
+
+</details>
+
+<details>
+<summary>2. In Python's <code>{"heapq"}</code> solution for LC 23, why do we need the middle <code>{"idx"}</code> in <code>{"(node.val, idx, node)"}</code>?</summary>
+
+When two heap entries have the same `node.val`, Python compares the second tuple element to break the tie. `ListNode` does not define `__lt__`, so `(node.val, node)` raises `TypeError`; an integer `idx` (unique per list, since at most one node per list sits in the heap at once) breaks ties safely.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Why is pairwise merging $O(N \log k)$ while sequential merging is $O(N \cdot k)$?"** Sequential merging re-walks list 0 across all $k - 1$ merges; pairwise merging halves the number of lists every round, so every node participates in at most $\lceil \log_2 k \rceil$ merges.
+- **"When should you prefer the min-heap over pairwise divide-and-conquer?"** When lists arrive as lazy streams (you cannot buffer whole lists in memory) or when you only need the first $m$ smallest elements ($O(k + m \log k)$).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-fast-slow"
+  tab="core"
+  num="3 / 9"
+  title="Fast & Slow Pointers (Cycle & Entry)"
+  problem="LC 141 · LC 287"
+  difficulty="easy"
+  complexity="O(n) time · O(1) space"
+  minutes="5m"
+>
+
+### 3. Fast & Slow Pointers (Cycle Detection & Floyd's Entry)
+
+> **Rule:** Advance `slow` by 1 and `fast` by 2 under `while fast and fast.next`. If there is a cycle, the gap shrinks by 1 per step until `slow is fast`; resetting one pointer to `head` and walking both by 1 meets at the **cycle entry**.
+>
+> **Signals:** "detect cycle in $O(1)$ space", "find middle of list in one pass", "duplicate in `[1..n]` without mutating the array"
+
+**Worked trace (`3 -> 2 -> 0 -> -4 -> (back to 2)`):**
+
+```text
+Phase 1 (meet inside cycle):
+  init: slow=3, fast=3
+  s1:   slow=2, fast=0
+  s2:   slow=0, fast=2
+  s3:   slow=-4, fast=-4  -> collision!
+
+Phase 2 (find cycle entry, both step by 1):
+  p1=head(3), p2=meet(-4)
+  s1: p1=2, p2=2          -> entry is node 2
+```
+
+#### Anchor: [Linked List Cycle (LC 141)](https://leetcode.com/problems/linked-list-cycle/)
+
+*(Also implemented locally in `linked_list_patterns.py` under `src/dsa_from_scratch/linked_list/python/`.)*
+
+```python
+def has_cycle(head: ListNode | None) -> bool:
+    slow = fast = head
+
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+        if slow is fast:
+            return True
+
+    return False
+```
+
+#### Floyd's Phase 2 — [Find the Duplicate Number (LC 287 · Medium)](https://leetcode.com/problems/find-the-duplicate-number/)
+
+Treat `nums` (length $n + 1$, values in `1..n`) as an implicit linked list where `i -> nums[i]`. Index `0` is never pointed to (values are $\ge 1$), so `0` is outside any cycle, and the duplicated value has in-degree $\ge 2$—making it the **exact cycle entry**!
+
+```python
+def find_duplicate(nums: list[int]) -> int:
+    # Phase 1: find meeting point inside the cycle
+    slow = fast = nums[0]
+    while True:
+        slow = nums[slow]
+        fast = nums[nums[fast]]
+        if slow == fast:
+            break
+
+    # Phase 2: walk from start and meeting point at speed 1 -> cycle entry
+    slow = nums[0]
+    while slow != fast:
+        slow = nums[slow]
+        fast = nums[fast]
+
+    return slow
+```
+
+**Why Phase 2 lands on the entry:** Let $p$ be the distance from `head` to the cycle entry, $c$ be the cycle length, and $x$ be how far past the entry `slow` and `fast` met. When they meet, `fast` traveled twice as far: $2(p + x) = p + x + k c \implies p = k c - x$. Walking $p$ steps from `head` lands at the entry, and walking $p$ steps from the meeting point completes $k$ full laps back to the exact same entry.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must the loop guard check <code>{"while fast and fast.next"}</code> instead of just <code>{"while fast"}</code>?</summary>
+
+Inside the loop we dereference `fast.next.next`. If `fast` is the last node, `fast.next` is `None`, so `fast.next.next` raises `AttributeError` unless `fast.next` is checked first.
+
+</details>
+
+<details>
+<summary>2. In LC 141, why check <code>{"slow is fast"}</code> instead of <code>{"slow.val == fast.val"}</code>?</summary>
+
+Two distinct nodes in an acyclic list can hold the same integer value. Cycle detection checks **node identity** (`is`), never value equality (`==`).
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Can `fast` ever jump over `slow` inside a cycle without landing on it?"** Never: every step reduces the forward distance from `fast` to `slow` by $2 - 1 = 1$, so the gap hits `0` cleanly.
+- **"On an even-length list `[1, 2, 3, 4]`, which node does `slow = fast = head` return as the middle?"** `slow` stops at `3` (the **second** middle). To stop at `2` (the **first** middle, useful when splitting a list cleanly into two halves), initialize `fast = head.next` instead.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint 1 — Lock in Pointer Primitives (Sprints 1–3)"
+  body="Pause here and code Reverse Linked List, Merge Two Sorted Lists, and Linked List Cycle from scratch. Nearly every Medium/Hard linked list problem composes these three mechanics."
+  problems={[
+    { label: "LC 206 Reverse Linked List", href: "https://leetcode.com/problems/reverse-linked-list/" },
+    { label: "LC 21 Merge Two Sorted Lists", href: "../../algorithms/21-merge-two-sorted-lists" },
+    { label: "LC 141 Linked List Cycle", href: "https://leetcode.com/problems/linked-list-cycle/" },
+    { label: "LC 287 Find the Duplicate Number", href: "https://leetcode.com/problems/find-the-duplicate-number/" },
+  ]}
+/>
+
+<PatternSprint
+  id="ll-reorder"
+  tab="core"
+  num="4 / 9"
+  title="Split, Reverse & Interleave"
+  problem="LC 143 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="5m"
+>
+
+### 4. Split, Reverse & Interleave (Reorder List)
+
+> **Rule:** Compose three $O(1)$-space primitives in sequence—**(1)** find the first middle and **sever** `slow.next = None`, **(2)** reverse the second half, **(3)** weave `first` and `second` alternately while saving both next pointers.
+>
+> **Signals:** "pair front with back (`L0 -> Ln -> L1 -> Ln-1 ...`)", "fold a linked list in $O(1)$ space without an array"
+
+**Worked trace (`1 -> 2 -> 3 -> 4 -> 5`):**
+
+```text
+1. split:   first  = 1 -> 2 -> 3 -> None
+            second = 4 -> 5 -> None   (slow.next cut!)
+2. reverse: second = 5 -> 4 -> None
+3. weave:
+   save n1=2, n2=4 | 1 -> 5 -> 2 | first=2, second=4
+   save n1=3, n2=None | 2 -> 4 -> 3 | first=3, second=None
+   done -> 1 -> 5 -> 2 -> 4 -> 3 -> None
+```
+
+#### Anchor: [Reorder List (LC 143)](https://leetcode.com/problems/reorder-list/)
+
+```python
+def reorder_list(head: ListNode | None) -> None:
+    if not head or not head.next:
+        return
+
+    # 1. Find the end of the first half (slow stops at first middle on even lengths)
+    slow, fast = head, head.next
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+
+    # Sever the two halves so weaving cannot form a cycle
+    second = slow.next
+    slow.next = None
+
+    # 2. Reverse the second half in place
+    prev: ListNode | None = None
+    while second:
+        nxt = second.next
+        second.next = prev
+        prev = second
+        second = nxt
+
+    # 3. Interleave first half (len >= second) and reversed second half
+    first, second = head, prev
+    while second:
+        tmp1, tmp2 = first.next, second.next
+        first.next = second
+        second.next = tmp1
+        first, second = tmp1, tmp2
+```
+
+**Why `slow.next = None` is non-negotiable:** Without severing the link between the last node of `first` and the original head of `second`, the reversed second half still shares an edge with the first half, creating a 2-node cycle on the final weave step and an infinite loop when the judge prints the output.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why start <code>{"fast = head.next"}</code> instead of <code>{"fast = head"}</code> here?</summary>
+
+On an even-length list `1 -> 2 -> 3 -> 4`, starting `fast = head.next` lands `slow` at `2`, giving balanced halves `[1, 2]` and `[3, 4]` with `len(first) >= len(second)`. That guarantees `while second:` always has a valid `first` node to weave into.
+
+</details>
+
+<details>
+<summary>2. Why does the weave loop condition only need <code>{"while second:"}</code>?</summary>
+
+Because the first half has either the same length (even $n$) or one extra node (odd $n$). Once `second` runs out, `first` already points to the final node whose `.next` is `None`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if you weren't allowed to mutate the input list?"** Copy node references into an array in $O(n)$ space and build a new list with opposite-end two pointers (`left`, `right`).
+- **"Where else does this exact Split + Reverse skeleton show up?"** Checking if a linked list is a palindrome in $O(1)$ space ([Sprint 11](#11-o1-space-palindrome-and-intersection-lc-234--lc-160)) and Maximum Twin Sum of a Linked List (LC 2130).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-fixed-gap"
+  tab="core"
+  num="5 / 9"
+  title="Fixed-Gap Two Pointers + Dummy Head"
+  problem="LC 19 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="4m"
+>
+
+### 5. Fixed-Gap Two Pointers (Remove Nth Node From End)
+
+> **Rule:** Start `slow` at `dummy` (one step *before* `head`) and advance `fast` by `n` steps from `head`; then walk both together until `fast` hits `None`—`slow` lands on the **predecessor** of the node to delete.
+>
+> **Signals:** "nth node from the end in one pass", "delete a node that might be `head`"
+
+**Worked trace (`1 -> 2 -> 3 -> 4 -> 5`, `n = 2`):**
+
+```text
+dummy -> 1 -> 2 -> 3 -> 4 -> 5 -> None
+init:  slow=dummy, fast=1
+gap 2: slow=dummy, fast=3
+walk:  slow=1, fast=4 -> slow=2, fast=5 -> slow=3, fast=None (stop!)
+unlink: slow.next = slow.next.next  (3 -> 5, skipping 4)
+return dummy.next
+```
+
+#### Anchor: [Remove Nth Node From End of List (LC 19)](https://leetcode.com/problems/remove-nth-node-from-end-of-list/)
+
+```python
+def remove_nth_from_end(head: ListNode | None, n: int) -> ListNode | None:
+    dummy = ListNode(0, head)
+    slow = dummy
+    fast = head
+
+    # Open a gap of n + 1 nodes between slow (at dummy) and fast
+    for _ in range(n):
+        fast = fast.next
+
+    while fast:
+        slow = slow.next
+        fast = fast.next
+
+    # slow is now strictly before the target node (even if target is head)
+    slow.next = slow.next.next
+    return dummy.next
+```
+
+**Why `dummy` eliminates the single hardest edge case:** When `n == length` (deleting the original `head`, e.g., `[1], n = 1`), `fast` reaches `None` after the `for` loop, the `while` loop runs zero times, `slow` stays on `dummy`, and `dummy.next = dummy.next.next` cleanly returns `None` without a special `if` branch.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must <code>{"slow"}</code> land on the <em>predecessor</em> instead of the target node itself?</summary>
+
+A singly linked list has no `.prev` pointer. To unlink node `X`, you must rewrite the `.next` pointer of the node *before* `X`.
+
+</details>
+
+<details>
+<summary>2. What if you initialized both <code>{"slow"}</code> and <code>{"fast"}</code> at <code>{"dummy"}</code>?</summary>
+
+Then you need `n + 1` lead steps for `fast` (or `while fast.next:` after `n` steps) so the gap between `slow` and `fast` stays `n + 1` nodes. Always verify your initialization on the 1-node test case `[1], n = 1`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if `n` might exceed the list length?"** Guard `if not fast: return head` inside the `for` loop so out-of-range `n` returns cleanly instead of crashing.
+- **"Is a two-pass solution (count length, then walk `length - n`) any slower asymptotically?"** Both are $O(n)$ time and $O(1)$ space; the fixed-gap window simply keeps traversal strictly single-pass (useful for streaming inputs).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-add-numbers"
+  tab="core"
+  num="6 / 9"
+  title="Carry-Propagating List Builder"
+  problem="LC 2 · Medium"
+  difficulty="medium"
+  complexity="O(max(n, m)) · O(1) extra"
+  minutes="4m"
+>
+
+### 6. Carry-Propagating List Builder (Add Two Numbers)
+
+> **Rule:** Loop `while l1 or l2 or carry:` so shorter lists pad with `0` automatically and a final carry (`99 + 1 = 100`) creates its trailing node without extra post-loop code.
+>
+> **Signals:** "digits stored in reverse order", "add two linked lists digit-by-digit", "propagate carry past the end"
+
+**Worked trace (`l1 = 2 -> 4 -> 3` (342), `l2 = 5 -> 6 -> 4` (465)):**
+
+```text
+step 1: 2 + 5 + 0 = 7  -> digit 7, carry 0 | res: 7
+step 2: 4 + 6 + 0 = 10 -> digit 0, carry 1 | res: 7 -> 0
+step 3: 3 + 4 + 1 = 8  -> digit 8, carry 0 | res: 7 -> 0 -> 8
+l1=None, l2=None, carry=0 -> return dummy.next (807)
+```
+
+#### Anchor: [Add Two Numbers (LC 2)](https://leetcode.com/problems/add-two-numbers/)
+
+```python
+def add_two_numbers(
+    l1: ListNode | None, l2: ListNode | None
+) -> ListNode | None:
+    dummy = ListNode()
+    tail = dummy
+    carry = 0
+
+    while l1 or l2 or carry:
+        v1 = l1.val if l1 else 0
+        v2 = l2.val if l2 else 0
+
+        carry, digit = divmod(v1 + v2 + carry, 10)
+        tail.next = ListNode(digit)
+        tail = tail.next
+
+        l1 = l1.next if l1 else None
+        l2 = l2.next if l2 else None
+
+    return dummy.next
+```
+
+**Why `or carry` in the `while` condition matters:** It eliminates the #1 bug on `9 -> 9` + `1` (`[0, 0]` instead of `[0, 0, 1]`). Keeping all three conditions in one loop means there is only one place where nodes are appended.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"carry, digit = divmod(total, 10)"}</code> put <code>{"carry"}</code> first?</summary>
+
+`divmod(17, 10)` returns `(quotient, remainder) = (1, 7)`—the tens digit is the carry (`1`) and the ones digit (`7`) goes into the new node.
+
+</details>
+
+<details>
+<summary>2. What is the space complexity—is it $O(1)$ or $O(\max(n, m))$?</summary>
+
+$O(1)$ **auxiliary** space (only a few pointers and `carry`), or $O(\max(n, m))$ total space if counting the returned output list. Always state both clearly in interviews.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the digits are stored in *forward* order (most-significant digit first, LC 445)?"** Either push both lists onto two stacks and pop right-to-left (prepending each new node to the result head), or reverse both input lists, run LC 2, and reverse the result.
+- **"Why not convert both lists to Python integers, add them, and convert back?"** That works in Python (arbitrary-precision `int`), but overflows 64-bit integers in C++/Java/Rust when lists have 100 digits—and misses the linked-list manipulation the interviewer is testing.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint 2 — Multi-Pointer & Head-Mutation Mechanics (Sprints 4–6)"
+  body="Code LC 143, LC 19, and LC 2 without looking back. Check every one against 1-node, 2-node, and unequal-length inputs."
+  problems={[
+    { label: "LC 143 Reorder List", href: "https://leetcode.com/problems/reorder-list/" },
+    { label: "LC 19 Remove Nth Node From End", href: "https://leetcode.com/problems/remove-nth-node-from-end-of-list/" },
+    { label: "LC 2 Add Two Numbers", href: "https://leetcode.com/problems/add-two-numbers/" },
+  ]}
+/>
+
+<PatternSprint
+  id="ll-copy-random"
+  tab="core"
+  num="7 / 9"
+  title="Node-Identity Cloning (Random Pointer)"
+  problem="LC 138 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(n) / O(1) space"
+  minutes="5m"
+>
+
+### 7. Node-Identity Cloning (Copy List with Random Pointer)
+
+> **Rule:** You cannot wire `.random` pointers in one pass because target nodes may not exist yet—map `old_node -> new_node` (with `{None: None}`) in Pass 1, then wire `.next` and `.random` in Pass 2.
+>
+> **Signals:** "deep copy of a linked list / graph with arbitrary extra pointers", "cloned nodes must never point back into the original list"
+
+**Worked trace (`A(7, rand=None) -> B(13, rand=A)`):**
+
+```text
+Pass 1 (allocate):  clones = {None: None, A: A', B: B'}
+Pass 2 (wire):
+  A'.next = clones[B] = B',     A'.random = clones[None] = None
+  B'.next = clones[None] = None, B'.random = clones[A] = A'
+return clones[A]
+```
+
+#### Anchor: [Copy List with Random Pointer (LC 138)](https://leetcode.com/problems/copy-list-with-random-pointer/)
+
+```python
+class Node:
+    def __init__(
+        self,
+        val: int,
+        next: "Node | None" = None,
+        random: "Node | None" = None,
+    ):
+        self.val = val
+        self.next = next
+        self.random = random
+
+
+def copy_random_list(head: Node | None) -> Node | None:
+    # Seeding {None: None} removes every `if curr.next:` / `if curr.random:` guard
+    clones: dict[Node | None, Node | None] = {None: None}
+
+    # Pass 1: create every clone node keyed by original object identity
+    curr = head
+    while curr:
+        clones[curr] = Node(curr.val)
+        curr = curr.next
+
+    # Pass 2: wire .next and .random strictly among clones
+    curr = head
+    while curr:
+        copy = clones[curr]
+        copy.next = clones[curr.next]
+        copy.random = clones[curr.random]
+        curr = curr.next
+
+    return clones[head]
+```
+
+**$O(1)$-extra-space interleave trick (classic follow-up):** Instead of a hash map, weave each clone right after its original (`A -> A' -> B -> B'`), set `curr.next.random = curr.random.next` (when `curr.random` is non-null), then unweave the two lists back apart—restoring the original list intact.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why seed the dictionary with <code>{"{None: None}"}</code>?</summary>
+
+It handles `head is None`, the final node's `curr.next is None`, and any `curr.random is None` uniformly with direct `clones[...]` lookups and zero `None` branches.
+
+</details>
+
+<details>
+<summary>2. Why key the map by the <code>{"Node"}</code> object itself rather than <code>{"curr.val"}</code>?</summary>
+
+Node values are not guaranteed to be unique (`[7, 7]`). Keying by object identity distinguishes every node unambiguously (in Python, custom class instances hash by identity by default).
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What is the main bug people make in the $O(1)$-space interleave approach?"** Forgetting to restore the original list's `.next` pointers while extracting the copy—LeetCode's validator checks that the input list was not corrupted.
+- **"How does this generalize to Clone Graph (LC 133)?"** Same `old -> clone` dictionary invariant, except Pass 1 + Pass 2 happen lazily during DFS/BFS so cycles don't recurse infinitely.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-lru-cache"
+  tab="core"
+  num="8 / 9"
+  title="Hash Map + Doubly Linked List (LRU Cache)"
+  problem="LC 146 · Medium"
+  difficulty="medium"
+  complexity="O(1) get & put · O(cap) space"
+  minutes="6m"
+>
+
+### 8. Hash Map + Doubly Linked List (LRU Cache)
+
+> **Rule:** Combine a **hash map** (`key -> node` for $O(1)$ lookup) with a **doubly linked list** guarded by two permanent sentinels (`left` = LRU side, `right` = MRU side) so unlink and insert-at-MRU are pure 4-pointer $O(1)$ helpers with zero `None` checks.
+>
+> **Signals:** "$O(1)$ `get` and `put`", "evict least recently used", "move an arbitrary known node to the front/back in $O(1)$"
+
+**Layout invariant (`capacity = 2`, after `put(1,1)`, `put(2,2)`, `get(1)`):**
+
+```text
+[left sentinel] <-> (2,2) <-> (1,1) <-> [right sentinel]
+                      ^         ^
+                     LRU       MRU
+cache = { 1: node(1,1), 2: node(2,2) }
+evict on overflow -> _remove(self.left.next) and del cache[lru.key]
+```
+
+#### Anchor: [LRU Cache (LC 146)](https://leetcode.com/problems/lru-cache/)
+
+```python
+class _DNode:
+    __slots__ = ("key", "val", "prev", "next")
+
+    def __init__(self, key: int = 0, val: int = 0):
+        self.key = key
+        self.val = val
+        self.prev: _DNode | None = None
+        self.next: _DNode | None = None
+
+
+class LRUCache:
+    def __init__(self, capacity: int):
+        self.cap = capacity
+        self.cache: dict[int, _DNode] = {}
+        # Two permanent sentinels: left.next is LRU, right.prev is MRU
+        self.left, self.right = _DNode(), _DNode()
+        self.left.next = self.right
+        self.right.prev = self.left
+
+    def _remove(self, node: _DNode) -> None:
+        prev_node, next_node = node.prev, node.next
+        prev_node.next = next_node
+        next_node.prev = prev_node
+
+    def _insert_mru(self, node: _DNode) -> None:
+        prev_node, next_node = self.right.prev, self.right
+        prev_node.next = node
+        next_node.prev = node
+        node.prev = prev_node
+        node.next = next_node
+
+    def get(self, key: int) -> int:
+        if key not in self.cache:
+            return -1
+        node = self.cache[key]
+        self._remove(node)
+        self._insert_mru(node)
+        return node.val
+
+    def put(self, key: int, value: int) -> None:
+        if key in self.cache:
+            self._remove(self.cache[key])
+        node = _DNode(key, value)
+        self.cache[key] = node
+        self._insert_mru(node)
+
+        if len(self.cache) > self.cap:
+            lru = self.left.next
+            self._remove(lru)
+            del self.cache[lru.key]
+```
+
+**Why each node stores `self.key` as well as `self.val`:** When capacity overflows, you grab `lru = self.left.next` from the linked list and must delete its entry from `self.cache`—without `lru.key`, you would have to scan the dictionary in $O(\text{cap})$.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why isn't a singly linked list enough for $O(1)$ LRU eviction?</summary>
+
+When `get(key)` hits a node in the middle of the list, you have a pointer to that node from `self.cache[key]`—to unlink it in $O(1)$, you need `node.prev` so you can rewire `node.prev.next = node.next`. A singly linked list would require an $O(n)$ scan to find the predecessor.
+
+</details>
+
+<details>
+<summary>2. What breaks if you forget to remove the old node when <code>{"put"}</code> updates an existing key?</summary>
+
+The old node stays orphaned in the doubly linked list while `self.cache[key]` points to the new node, causing stale evictions or corrupted capacity counts later.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Can Python's `collections.OrderedDict` implement LRU Cache?"** Yes—`move_to_end(key)` and `popitem(last=False)` wrap a hash table + doubly linked list internally. Mention it, then implement the DLL explicitly so the interviewer sees you own the pointer invariants.
+- **"How would you make LRU Cache thread-safe?"** Guard `get`/`put` with a lock (or shard keys into $S$ independent buckets with per-shard locks to reduce contention).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-reverse-k-group"
+  tab="core"
+  num="9 / 9"
+  title="k-Group Rewiring"
+  problem="LC 25 · Hard"
+  difficulty="hard"
+  complexity="O(n) time · O(1) space"
+  minutes="6m"
+>
+
+### 9. k-Group Rewiring (Reverse Nodes in k-Group)
+
+> **Rule:** Pin `group_prev` right before each block, probe $k$ steps to find `kth` (stop if fewer than $k$ nodes remain), reverse `[group_prev.next .. kth]` starting with `prev = kth.next`, then stitch `group_prev.next = kth` and advance `group_prev` to the old group head (now the group tail).
+>
+> **Signals:** "reverse every `k` consecutive nodes", "leave a trailing partial group unchanged", "$O(1)$ extra space"
+
+**Worked trace (`1 -> 2 -> 3 -> 4 -> 5`, `k = 2`):**
+
+```text
+dummy -> 1 -> 2 -> 3 -> 4 -> 5
+group 1: group_prev=dummy, kth=2, group_next=3
+  reverse 1->2 with prev=3  =>  2 -> 1 -> 3
+  stitch: dummy -> 2 -> 1 -> 3,  advance group_prev = 1
+group 2: group_prev=1, kth=4, group_next=5
+  reverse 3->4 with prev=5  =>  4 -> 3 -> 5
+  stitch: 1 -> 4 -> 3 -> 5,      advance group_prev = 3
+group 3: probe 2 steps from 3 -> hits None (only [5]) -> stop!
+result: 2 -> 1 -> 4 -> 3 -> 5
+```
+
+#### Anchor: [Reverse Nodes in k-Group (LC 25)](https://leetcode.com/problems/reverse-nodes-in-k-group/)
+
+```python
+def reverse_k_group(head: ListNode | None, k: int) -> ListNode | None:
+    dummy = ListNode(0, head)
+    group_prev = dummy
+
+    while True:
+        # 1. Probe k steps ahead; exit early if fewer than k nodes remain
+        kth = group_prev
+        for _ in range(k):
+            kth = kth.next
+            if not kth:
+                return dummy.next
+
+        group_next = kth.next
+
+        # 2. Reverse the group so its old head automatically points to group_next
+        prev, curr = group_next, group_prev.next
+        while curr is not group_next:
+            nxt = curr.next
+            curr.next = prev
+            prev = curr
+            curr = nxt
+
+        # 3. Reconnect predecessor to new group head (kth), advance group_prev to group tail
+        old_head = group_prev.next
+        group_prev.next = kth
+        group_prev = old_head
+```
+
+**Why initializing `prev = group_next` is so clean:** On the very first iteration of the inner reversal loop, `old_head.next` is wired straight to `group_next` (the start of the next group). That means you never need a separate post-loop stitch for the tail of the reversed block.
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must we capture <code>{"group_next = kth.next"}</code> <em>before</em> reversing the group?</summary>
+
+Reversing the group mutates `kth.next` to point backward to the $(k-1)$-th node. Saving `group_next` up front preserves both the stop sentinel (`curr is not group_next`) and the link target for the reversed tail.
+
+</details>
+
+<details>
+<summary>2. What happens when <code>{"k == 1"}</code>?</summary>
+
+`kth` is `group_prev.next`, `prev` starts at `kth.next`, the inner loop runs once wiring `kth.next = kth.next` (no-op), and `group_prev` advances by 1—returning the list unchanged in $O(n)$ time.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the trailing group of fewer than `k` nodes *should* also be reversed?"** Simply remove the early return and reverse up to `None` when the probe falls short.
+- **"What is the simpler warmup before LC 25?"** Swap Nodes in Pairs (LC 24) is literally LC 25 with `k = 2`, and Reverse Linked List II (LC 92, [Sprint 10](#10-sublist-reversal-reverse-linked-list-ii)) practices stitching a single reversed slice between `group_prev` and `group_next`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Core 150 Complete — Run the Full Pointer Suite"
+  body="You have covered all 11 NeetCode 150 Linked List problems. Practice LC 138, LC 146, LC 23, and LC 25 until the sentinel + helper patterns feel mechanical."
+  problems={[
+    { label: "LC 138 Copy List with Random Pointer", href: "https://leetcode.com/problems/copy-list-with-random-pointer/" },
+    { label: "LC 146 LRU Cache", href: "https://leetcode.com/problems/lru-cache/" },
+    { label: "LC 23 Merge k Sorted Lists", href: "https://leetcode.com/problems/merge-k-sorted-lists/" },
+    { label: "LC 25 Reverse Nodes in k-Group", href: "https://leetcode.com/problems/reverse-nodes-in-k-group/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Extensions 250" badge="4 sprints">
+
+## Part 2: NeetCode 250 Extensions & Deep Cuts
+
+These **4 extensions** cover the most frequent follow-up patterns beyond NeetCode 150: partial sublist reversal, $O(1)$-space palindrome/intersection tricks, designing linked lists with sentinel invariants, and $O(n \log n)$ linked-list sorting + LFU Cache.
+
+<PatternSprint
+  id="ll-reverse-between"
+  tab="extensions"
+  num="1 / 4"
+  title="Sublist Reversal [left..right]"
+  problem="LC 92 · Medium"
+  difficulty="medium"
+  complexity="O(n) time · O(1) space"
+  minutes="4m"
+>
+
+### 10. Sublist Reversal (Reverse Linked List II)
+
+> **Rule:** Park `pre` at index `left - 1` (using a `dummy` head so `left = 1` works), keep `tail` pinned at the first node of the slice, and perform `right - left` **head insertions** moving `tail.next` right after `pre`.
+>
+> **Signals:** "reverse nodes from position `left` to `right` in one pass", "1-indexed sublist slice"
+
+**Worked trace (`1 -> 2 -> 3 -> 4 -> 5`, `left = 2, right = 4`):**
+
+```text
+pre=1, tail=2:  1 -> [2] -> 3 -> 4 -> 5
+move 3 after 1: 1 -> 3 -> [2] -> 4 -> 5
+move 4 after 1: 1 -> 4 -> 3 -> [2] -> 5
+return dummy.next
+```
+
+#### Anchor: [Reverse Linked List II (LC 92)](https://leetcode.com/problems/reverse-linked-list-ii/)
+
+```python
+def reverse_between(
+    head: ListNode | None, left: int, right: int
+) -> ListNode | None:
+    if not head or left == right:
+        return head
+
+    dummy = ListNode(0, head)
+    pre = dummy
+    for _ in range(left - 1):
+        pre = pre.next
+
+    # `tail` stays on the original `left`-th node; each step pulls `move` to front of slice
+    tail = pre.next
+    for _ in range(right - left):
+        move = tail.next
+        tail.next = move.next
+        move.next = pre.next
+        pre.next = move
+
+    return dummy.next
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"tail"}</code> never move during the reversal loop?</summary>
+
+As each node immediately after `tail` (`move = tail.next`) is plucked out and inserted right after `pre`, `tail` naturally drifts to the back of the reversed slice while `tail.next` automatically advances to the next untouched node.
+
+</details>
+
+<details>
+<summary>2. Why is <code>{"dummy"}</code> essential here?</summary>
+
+When `left == 1`, `pre` stays on `dummy`, so `pre.next` updates the new list head cleanly without a separate `if left == 1:` branch.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How does this compare to detaching `[left..right]`, calling `reverse_list`, and re-attaching?"** Both are $O(n)$ time and $O(1)$ space; head-insertion avoids tracking four boundary pointers (`left_prev`, `left_node`, `right_node`, `right_next`) and finishes strictly in one pass.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-palindrome-intersection"
+  tab="extensions"
+  num="2 / 4"
+  title="O(1)-Space Palindrome & Intersection"
+  problem="LC 234 · LC 160"
+  difficulty="easy"
+  complexity="O(n) time · O(1) space"
+  minutes="4m"
+>
+
+### 11. O(1)-Space Palindrome and Intersection (LC 234 & LC 160)
+
+> **Rule:** For **Palindrome**, split at the middle, reverse the second half, and compare (restoring the half if callers care). For **Intersection**, walk `a` through `A + B` and `b` through `B + A`—both traverse `len(A) + len(B)` steps and align on the shared node (or `None`).
+>
+> **Signals:** "check palindrome linked list in $O(1)$ space", "find where two singly linked lists merge into a Y-shape"
+
+**Worked trace — Two-track intersection (`A: 4 -> 1 -> [8 -> 4]`, `B: 5 -> 6 -> 1 -> [8 -> 4]`):**
+
+```text
+a path: 4 -> 1 -> 8 -> 4 -> None -> 5 -> 6 -> 1 -> 8  (step 8)
+b path: 5 -> 6 -> 1 -> 8 -> 4 -> None -> 4 -> 1 -> 8  (step 8)
+a is b -> return node 8!  (If disjoint, both hit None together after len(A)+len(B) steps.)
+```
+
+#### Anchors: [Palindrome Linked List (LC 234)](https://leetcode.com/problems/palindrome-linked-list/) & [Intersection of Two Linked Lists (LC 160)](https://leetcode.com/problems/intersection-of-two-linked-lists/)
+
+```python
+def get_intersection_node(
+    headA: ListNode | None, headB: ListNode | None
+) -> ListNode | None:
+    a, b = headA, headB
+    while a is not b:
+        a = a.next if a else headB
+        b = b.next if b else headA
+    return a
+```
+
+```python
+def is_palindrome(head: ListNode | None) -> bool:
+    # 1. Middle: slow stops at second middle on even lengths
+    slow = fast = head
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+
+    # 2. Reverse second half
+    prev: ListNode | None = None
+    while slow:
+        nxt = slow.next
+        slow.next = prev
+        prev = slow
+        slow = nxt
+
+    # 3. Compare first half and reversed second half
+    left, right = head, prev
+    while right:
+        if left.val != right.val:
+            return False
+        left = left.next
+        right = right.next
+    return True
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. In LC 160, why doesn't <code>{"while a is not b:"}</code> loop forever when the two lists do <em>not</em> intersect?</summary>
+
+After `len(A) + len(B)` steps, `a` reaches the end of `B` (`None`) at the exact same iteration that `b` reaches the end of `A` (`None`). Since `None is None`, the loop exits and returns `None`.
+
+</details>
+
+<details>
+<summary>2. Why should you ask an interviewer whether mutating the input in LC 234 is allowed?</summary>
+
+Reversing the second half alters the caller's list in place. If the caller reuses the list, save the reversed head and reverse it back before returning the boolean—still $O(n)$ time and $O(1)$ space.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What happens in LC 160 if you switch on `a.next is None` instead of `a is None`?"** When the lists do not intersect, neither pointer ever visits `None`, causing an infinite loop! Always let pointers step onto `None` before switching tracks.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-design-sentinels"
+  tab="extensions"
+  num="3 / 4"
+  title="Design Linked List & Sentinel Invariants"
+  problem="LC 707 · Medium"
+  difficulty="medium"
+  complexity="O(1) ends · O(n) index"
+  minutes="4m"
+>
+
+### 12. Design Linked List & Sentinel Invariants (LC 707)
+
+> **Rule:** Every linked-list data structure bug lives at **empty list**, **index 0**, or **tail deletion**. Pin a dummy `head` (and `tail` sentinel for doubly linked lists) and state the exact **empty-list invariant** before coding.
+>
+> **Signals:** "implement `get`, `addAtHead`, `addAtTail`, `addAtIndex`, `deleteAtIndex`", "maintain `head` and `tail` pointers under mutations"
+
+**Local repository implementations to compare side-by-side:**
+
+- `src/dsa_from_scratch/linked_list/python/neetcode_design_linked_list.py` — Singly linked list with **dummy head + tail pointer** (invariant when empty: `self.head.next is None` and `self.tail is self.head`).
+- `src/dsa_from_scratch/linked_list/python/singly_linked_list.py` — Raw `head: ListNode | None` without a dummy (notice how every insert/delete needs an `if position == 0:` branch).
+- `src/dsa_from_scratch/linked_list/python/doubly_linked_list.py` — Bidirectional list with `head`/`tail` and half-distance `access()` from whichever end is closer.
+
+#### Anchor: [Design Linked List (LC 707)](https://leetcode.com/problems/design-linked-list/)
+
+```python
+class _Node:
+    def __init__(self, val: int = 0):
+        self.val = val
+        self.prev: _Node | None = None
+        self.next: _Node | None = None
+
+
+class MyLinkedList:
+    def __init__(self) -> None:
+        # Two permanent sentinels: every real node always has a non-null prev and next
+        self.head, self.tail = _Node(), _Node()
+        self.head.next = self.tail
+        self.tail.prev = self.head
+        self.size = 0
+
+    def _node_at(self, index: int) -> _Node:
+        # Walk from the closer end in O(min(index, size - index))
+        if index < self.size - index:
+            curr = self.head.next
+            for _ in range(index):
+                curr = curr.next
+        else:
+            curr = self.tail.prev
+            for _ in range(self.size - 1 - index):
+                curr = curr.prev
+        return curr
+
+    def get(self, index: int) -> int:
+        if index < 0 or index >= self.size:
+            return -1
+        return self._node_at(index).val
+
+    def addAtIndex(self, index: int, val: int) -> None:
+        if index > self.size:
+            return
+        index = max(0, index)
+        succ = self.tail if index == self.size else self._node_at(index)
+        pred = succ.prev
+        node = _Node(val)
+        node.prev, node.next = pred, succ
+        pred.next = succ.prev = node
+        self.size += 1
+
+    def deleteAtIndex(self, index: int) -> None:
+        if index < 0 or index >= self.size:
+            return
+        node = self._node_at(index)
+        node.prev.next = node.next
+        node.next.prev = node.prev
+        self.size -= 1
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. In a dummy-head singly linked list with a <code>{"tail"}</code> pointer, what single case is easiest to forget on <code>{"remove"}</code>?</summary>
+
+Deleting the **last** node (including deleting the sole node in a 1-element list): if `curr.next is self.tail`, you must reset `self.tail = curr`—otherwise `self.tail` dangles on a deleted node and future `insertTail()` calls silently disappear.
+
+</details>
+
+<details>
+<summary>2. Why does storing <code>{"self.size"}</code> make <code>{"MyLinkedList"}</code> cleaner and faster?</summary>
+
+It gives $O(1)$ bounds validation before walking pointers and lets `_node_at(index)` choose whether to walk forward from `head` or backward from `tail`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"When would you pick a singly linked list over a doubly linked list in production?"** When memory per node is tight and you only push/pop at the head (stacks, lock-free queues, hash-bucket chaining). Pick a DLL whenever you must unlink a known node reference in $O(1)$ (LRU/LFU caches, browser history).
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="ll-sort-lfu"
+  tab="extensions"
+  num="4 / 4"
+  title="List Merge Sort & Frequency-Bucket DLL"
+  problem="LC 148 · LC 460"
+  difficulty="medium"
+  complexity="O(n log n) · O(1) ops"
+  minutes="5m"
+>
+
+### 13. List Merge Sort & Frequency-Bucket DLL (LC 148 & LC 460)
+
+> **Rule:** On linked lists, **Merge Sort** beats Quicksort because splitting at the middle and splicing sorted lists needs **zero random access** and **zero auxiliary array** ($O(n \log n)$ time, $O(\log n)$ recursion stack or $O(1)$ bottom-up). For **LFU Cache**, map each frequency integer to its own sentinel DLL and track `min_freq`.
+>
+> **Signals:** "sort a linked list in $O(n \log n)$", "evict least frequently used, breaking ties by least recently used in $O(1)$"
+
+**Worked trace — Top-down Merge Sort (`4 -> 2 -> 1 -> 3`):**
+
+```text
+split:  [4 -> 2]  and  [1 -> 3]    (fast=head.next, sever slow.next=None!)
+sort:   [2 -> 4]  and  [1 -> 3]
+merge:  1 -> 2 -> 3 -> 4           (exact Sprint 2 helper)
+```
+
+#### Anchor: [Sort List (LC 148)](https://leetcode.com/problems/sort-list/)
+
+```python
+def sort_list(head: ListNode | None) -> ListNode | None:
+    if not head or not head.next:
+        return head
+
+    # 1. Split at first middle so both halves are strictly smaller than the whole
+    slow, fast = head, head.next
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+
+    right_head = slow.next
+    slow.next = None
+
+    # 2. Sort each half and splice with Sprint 2's dummy-head merge
+    left = sort_list(head)
+    right = sort_list(right_head)
+    return merge_two_lists(left, right)
+```
+
+**Companion architecture — [LFU Cache (LC 460 · Hard)](https://leetcode.com/problems/lfu-cache/):** Maintain `key_to_node` (`key -> (val, freq, prev, next)`), `freq_to_dll` (`freq -> sentinel DLL` in MRU-to-LRU order), and an integer `min_freq`. Touching a key unlinks it from `freq_to_dll[f]`, inserts it at the MRU end of `freq_to_dll[f + 1]`, and increments `min_freq` if `freq_to_dll[min_freq]` just became empty. Eviction pops the LRU tail of `freq_to_dll[min_freq]` in $O(1)$.
+
+#### Check Yourself
+
+<details>
+<summary>1. In <code>{"sort_list"}</code>, what goes wrong on a 2-node list <code>{"[2, 1]"}</code> if you initialize <code>{"fast = head"}</code> instead of <code>{"fast = head.next"}</code>?</summary>
+
+With `fast = head`, `slow` advances to `1` and `slow.next` is `None`, so `left` stays `[2, 1]` and `right` is `None`—causing **infinite recursion**! Initializing `fast = head.next` guarantees `slow` stops at `2`, splitting `[2, 1]` into `[2]` and `[1]`.
+
+</details>
+
+<details>
+<summary>2. How can LC 148 achieve true $O(1)$ space instead of $O(\log n)$ recursion stack?</summary>
+
+Use **bottom-up merge sort**: merge adjacent runs of size `step = 1, 2, 4, 8, ...` iteratively with a dummy head and a `split(node, step)` helper until `step >= n`.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Why is `min_freq` always easy to maintain in LFU Cache without a heap?"** A `get` only ever increases a node's frequency by `+1` (so `min_freq` either stays or increments by `1` when its bucket empties), and inserting a brand-new key always resets `min_freq = 1`.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Extensions Complete — Sublists, O(1) Checks, Design, and Sorting"
+  body="Practice these 4 NeetCode 250 / interview classics to round out your pointer repertoire."
+  problems={[
+    { label: "LC 92 Reverse Linked List II", href: "https://leetcode.com/problems/reverse-linked-list-ii/" },
+    { label: "LC 160 Intersection of Two Lists", href: "https://leetcode.com/problems/intersection-of-two-linked-lists/" },
+    { label: "LC 707 Design Linked List", href: "https://leetcode.com/problems/design-linked-list/" },
+    { label: "LC 148 Sort List", href: "https://leetcode.com/problems/sort-list/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Pattern Map
+
+| If the problem says... | Scope | Reach for... | Key invariant / trick | Anchor |
+|---|---|---|---|---|
+| Reverse a whole list in $O(1)$ space | NeetCode 150 | [In-place pointer reversal](#1-in-place-pointer-reversal-reverse-linked-list) | Save `nxt`, flip `curr.next = prev`, slide | LC 206 |
+| Merge 2 (or $k$) sorted lists | NeetCode 150 | [Dummy head & sorted splice](#2-dummy-head--sorted-splice-merge-two--merge-k-sorted-lists) | `dummy` + `tail`, heap `(val, idx, node)` for $k$ | LC 21 · LC 23 |
+| Cycle detection or implicit duplicate | NeetCode 150 | [Fast & slow pointers](#3-fast--slow-pointers-cycle-detection--floyds-entry) | `fast and fast.next`; Phase 2 walks at speed 1 | LC 141 · LC 287 |
+| Fold/interleave front with back | NeetCode 150 | [Split, reverse & interleave](#4-split-reverse--interleave-reorder-list) | `fast = head.next`, sever `slow.next = None` | LC 143 |
+| Delete $n$-th node from end in 1 pass | NeetCode 150 | [Fixed-gap two pointers](#5-fixed-gap-two-pointers-remove-nth-node-from-end) | `slow = dummy`, `fast` leads by `n` from `head` | LC 19 |
+| Digit-by-digit addition with carry | NeetCode 150 | [Carry-propagating builder](#6-carry-propagating-list-builder-add-two-numbers) | `while l1 or l2 or carry:` + `divmod(total, 10)` | LC 2 |
+| Deep copy with arbitrary extra pointers | NeetCode 150 | [Node-identity cloning](#7-node-identity-cloning-copy-list-with-random-pointer) | Map `old -> clone` seeded with `{None: None}` | LC 138 |
+| $O(1)$ lookup + $O(1)$ recency eviction | NeetCode 150 | [Hash map + doubly linked list](#8-hash-map--doubly-linked-list-lru-cache) | Two permanent sentinels (`left`, `right`) + store `key` | LC 146 |
+| Reverse every $k$ consecutive nodes | NeetCode 150 | [k-Group rewiring](#9-k-group-rewiring-reverse-nodes-in-k-group) | Probe `kth`, init `prev = kth.next`, stitch `group_prev` | LC 25 |
+| Reverse 1-indexed slice `[left..right]` | NeetCode 250 | [Sublist reversal](#10-sublist-reversal-reverse-linked-list-ii) | Park `pre` before `left`, head-insert `right - left` times | LC 92 |
+| Check palindrome or Y-intersection in $O(1)$ | NeetCode 250 | [Palindrome & intersection](#11-o1-space-palindrome-and-intersection-lc-234--lc-160) | Split + reverse / switch tracks on `None` | LC 234 · LC 160 |
+| Build linked-list ADT with head/tail | NeetCode 250 | [Design linked list & sentinels](#12-design-linked-list--sentinel-invariants-lc-707) | Explicit empty invariant + update `tail` on delete | LC 707 |
+| Sort list in $O(n \log n)$ / LFU eviction | NeetCode 250 | [List merge sort & LFU DLL](#13-list-merge-sort--frequency-bucket-dll-lc-148--lc-460) | `fast = head.next` split + `freq -> DLL` buckets | LC 148 · LC 460 |
+
+---
+
+## Suggested Study Route (NeetCode 150 Core)
+
+| Step | Problem | Difficulty | New idea to own |
+|---|---|---|---|
+| 1 | [Reverse Linked List (LC 206)](https://leetcode.com/problems/reverse-linked-list/) | Easy | Save `nxt` before flipping `curr.next = prev` |
+| 2 | [Merge Two Sorted Lists (LC 21)](../../algorithms/21-merge-two-sorted-lists) | Easy | Dummy sentinel removes special head-initialization branches |
+| 3 | [Linked List Cycle (LC 141)](https://leetcode.com/problems/linked-list-cycle/) | Easy | `while fast and fast.next` + node identity (`is`) collision |
+| 4 | [Reorder List (LC 143)](https://leetcode.com/problems/reorder-list/) | Medium | Compose middle split (`slow.next = None`) + reverse + weave |
+| 5 | [Remove Nth Node From End (LC 19)](https://leetcode.com/problems/remove-nth-node-from-end-of-list/) | Medium | Land `slow` on the **predecessor** using a dummy head |
+| 6 | [Copy List with Random Pointer (LC 138)](https://leetcode.com/problems/copy-list-with-random-pointer/) | Medium | Two-pass `old -> clone` map seeded with `{None: None}` |
+| 7 | [Add Two Numbers (LC 2)](https://leetcode.com/problems/add-two-numbers/) | Medium | Single `while l1 or l2 or carry:` loop handles trailing carry |
+| 8 | [Find the Duplicate Number (LC 287)](https://leetcode.com/problems/find-the-duplicate-number/) | Medium | Floyd Phase 2 cycle entry on an implicit index graph |
+| 9 | [LRU Cache (LC 146)](https://leetcode.com/problems/lru-cache/) | Medium | Hash map + two-sentinel doubly linked list for $O(1)$ ops |
+| 10 | [Merge k Sorted Lists (LC 23)](https://leetcode.com/problems/merge-k-sorted-lists/) | Hard | Min-heap `(val, idx, node)` or pairwise divide-and-conquer |
+| 11 | [Reverse Nodes in k-Group (LC 25)](https://leetcode.com/problems/reverse-nodes-in-k-group/) | Hard | Probe `kth` first, seed `prev = kth.next`, stitch `group_prev` |
+
+---
+
+## The Pointer Safety Contract
+
+Before writing any linked-list code, lock in these **4 mechanical rules**:
+
+1. **Save before severing:** Never assign `node.next = ...` until you have saved the old `node.next` (if you still need to visit it).
+2. **Use a dummy head whenever `head` can change:** Merging, removing, partitioning, sorting, or reversing from index `1` all become branchless when `dummy = ListNode(0, head)` and you return `dummy.next`.
+3. **Pick your middle convention deliberately:**
+   - `slow = fast = head` $\implies$ lands on the **second** middle for even lengths (`1->2->[3]->4`) — great for LC 876 / LC 234.
+   - `slow = head, fast = head.next` $\implies$ lands on the **first** middle for even lengths (`1->[2]->3->4`) — required whenever you **sever** `slow.next = None` (LC 143, LC 148).
+4. **Always cut the link after splitting:** Whenever you split one list into two halves, write `slow.next = None` before reversing or weaving, or you risk leaving a hidden cycle.
+
+```python
+# Core 3-line idioms to know cold:
+
+# A. Dummy head builder
+dummy = ListNode(0, head)
+# ... mutate starting from dummy ...
+return dummy.next
+
+# B. First-middle split (safe for 2-node lists!)
+slow, fast = head, head.next
+while fast and fast.next:
+    slow = slow.next
+    fast = fast.next.next
+second = slow.next
+slow.next = None
+
+# C. Iterative reverse
+prev, curr = None, head
+while curr:
+    nxt = curr.next
+    curr.next = prev
+    prev = curr
+    curr = nxt
+return prev
+```
+
+---
+
+## Arrays vs. Linked Lists (When Not To Use a Linked List)
+
+| Operation | Dynamic Array (`list`) | Singly Linked List | Doubly Linked List (with node ref) |
+|---|---|---|---|
+| Index lookup `a[i]` | $O(1)$ | $O(n)$ | $O(n)$ |
+| Push / pop at **head** | $O(n)$ | $O(1)$ | $O(1)$ |
+| Push at **tail** | $O(1)$ amortized | $O(1)$ (with `tail`) | $O(1)$ |
+| Unlink a **known node** | $O(n)$ (shift) | $O(n)$ (need `prev`) | **$O(1)$** |
+| Binary search | $O(\log n)$ | $O(n)$ (no random access) | $O(n)$ |
+| Cache locality | High (contiguous) | Low (pointer chasing) | Low (pointer chasing) |
+
+**Rule of thumb:** Do not reach for a linked list just for sequential storage—contiguous arrays win on cache locality and binary search. Reach for a linked list when you need **$O(1)$ splice/unlink given a node reference** (LRU/LFU caches, intrusive queues) or when the problem gives you `ListNode` directly.
+
+---
+
+## Debugging Checklist
+
+| Symptom | Question to ask |
+|---|---|
+| `AttributeError: 'NoneType' object has no attribute 'next'` | Did I guard `while fast and fast.next:` before reading `fast.next.next`, or check `if not head:` on empty input? |
+| Judge prints infinite output (Time Limit Exceeded on output) | Did I create a cycle by forgetting `slow.next = None` after splitting, or forgetting to clear the old head's `.next` during reversal? |
+| Output has an extra leading `0` | Did I return `dummy` instead of `dummy.next`? |
+| Fails only on 1-node (`[1]`) or 2-node (`[1, 2]`) lists | Did `fast = head` fail to split a 2-node list, or did deleting `head` miss a dummy sentinel? |
+| `TypeError: '<' not supported between instances of 'ListNode'` | In `heapq` (LC 23), did I include a unique tie-breaker `(node.val, idx, node)`? |
+| Tail digit missing in Add Two Numbers (`99 + 1 -> [0, 0]`) | Did I include `or carry` in `while l1 or l2 or carry:`? |
+| LRU Cache evicts wrong key or crashes on `del cache[...]` | Did I store `key` on each DLL node and remove the old node before replacing an existing key in `put`? |
+| Intersection (LC 160) loops forever on disjoint lists | Did I switch tracks when `a is None` (correct) rather than `a.next is None` (never hits `None`)? |
+
+---
+
+## Complexity Reference
+
+### Core — NeetCode 150
+
+| Problem | Time | Extra space | Main reason |
+|---|---|---|---|
+| Reverse Linked List (LC 206) | $O(n)$ | $O(1)$ | Single iterative pass flipping `.next` arrows |
+| Merge Two Sorted Lists (LC 21) | $O(n + m)$ | $O(1)$ | Splices existing nodes onto a dummy tail |
+| Merge k Sorted Lists (LC 23) | $O(N \log k)$ | $O(k)$ heap · $O(1)$ iterative D&C | Each of $N$ nodes enters heap / merge round $\log k$ times |
+| Linked List Cycle (LC 141) | $O(n)$ | $O(1)$ | Fast closes gap by 1 per step inside any cycle |
+| Find the Duplicate Number (LC 287) | $O(n)$ | $O(1)$ | Floyd Phase 1 + Phase 2 on `i -> nums[i]` |
+| Reorder List (LC 143) | $O(n)$ | $O(1)$ | Split + reverse second half + weave in place |
+| Remove Nth Node From End (LC 19) | $O(n)$ | $O(1)$ | Fixed-gap window lands `slow` on predecessor |
+| Add Two Numbers (LC 2) | $O(\max(n, m))$ | $O(1)$ aux · $O(\max(n, m))$ output | Single carry-propagating pass |
+| Copy List with Random Pointer (LC 138) | $O(n)$ | $O(n)$ map · $O(1)$ interleave | Two passes: allocate/weave, then wire pointers |
+| LRU Cache (LC 146) | $O(1)$ `get` & `put` | $O(\text{cap})$ | Dict lookup + sentinel DLL unlink/insert |
+| Reverse Nodes in k-Group (LC 25) | $O(n)$ | $O(1)$ | Each node probed once and reversed at most once |
+
+### Extensions — NeetCode 250
+
+| Problem | Time | Extra space | Main reason |
+|---|---|---|---|
+| Reverse Linked List II (LC 92) | $O(n)$ | $O(1)$ | One-pass head insertion after pinned `pre` |
+| Palindrome Linked List (LC 234) | $O(n)$ | $O(1)$ | Middle split + in-place reverse + compare |
+| Intersection of Two Linked Lists (LC 160) | $O(n + m)$ | $O(1)$ | Two-track walk equalizes prefix lengths |
+| Design Linked List (LC 707) | $O(1)$ ends · $O(n)$ index | $O(n)$ stored | Two-sentinel DLL walks from closer end |
+| Sort List (LC 148) | $O(n \log n)$ | $O(\log n)$ top-down · $O(1)$ bottom-up | Merge sort splits at first middle with no random access |
+| LFU Cache (LC 460) | $O(1)$ `get` & `put` | $O(\text{cap})$ | Key map + `freq -> sentinel DLL` + `min_freq` |
+
+---
+
+## Final Recall
+
+Before coding any linked list problem, say these answers out loud:
+
+1. **Could the head node change?** If yes, start with `dummy = ListNode(0, head)` and return `dummy.next`.
+2. **Which pointer am I overwriting next?** Save `nxt = curr.next` *before* mutating `.next`.
+3. **Do I need the node or its *predecessor*?** Unlinking or inserting in a singly linked list always stops one node *before* the target.
+4. **Which middle do I want on an even list?** `fast = head` gives the second middle; `fast = head.next` gives the first middle—and always sever `slow.next = None` before reversing/weaving.
+5. **Can a `None` dereference happen?** Check empty (`None`), 1-node (`[1]`), and 2-node (`[1, 2]`) inputs mentally before running.
+6. **Am I comparing node identity (`is`) or node values (`==`)?** Cycle detection, intersection, and clone maps always use identity.
+
+</StudySection>
