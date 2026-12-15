@@ -2595,6 +2595,55 @@ export const guides = {
 		],
 		relatedNotes: ["binary_search"],
 	},
+	"206-reverse-linked-list": {
+		slug: "206-reverse-linked-list",
+		pattern: "Iterative in-place linked-list reversal (pop-and-push / three-pointer)",
+		recognitionSignals: [
+			"reverse the direction of every .next pointer in a singly linked list",
+			"return the new head without allocating new nodes or copying into an array",
+			"building block inside harder list problems (palindrome check, reorder list, reverse in k-groups)",
+		],
+		dissection:
+			"Reverse a singly linked list in one pass and O(1) extra space by detaching each node from the front of the remaining list and prepending it onto a growing reversed list.",
+		intuition:
+			"Think of dealing cards from one deck face-down onto a new pile: each step pops the front node off the remaining list (`head`) and pushes it onto the front of `reversed_head`. Saving `head = head.next` before overwriting `node.next` guarantees you never lose access to the rest of the list.",
+		invariant:
+			"At the start of every iteration, `reversed_head` is the head of the already-reversed prefix and `head` is the head of the untouched suffix; no node is lost and the two lists are disjoint.",
+		bruteForce: {
+			approach:
+				"Walk the list to collect all values (or nodes) in an array, then walk backward to relink or rebuild the list.",
+			complexity: { time: "O(n)", space: "O(n)", note: "Uses linear extra memory when pointer rewiring can do it in O(1) space." },
+		},
+		constraintReasoning:
+			"Up to 5,000 nodes means a single O(n) pass is trivial, and iterative O(1) space avoids Python's default ~1,000-frame recursion limit that a recursive reversal would hit on maximum-size inputs.",
+		approachSteps: [
+			"Initialize `reversed_head = None` to represent the empty reversed prefix.",
+			"While `head` is not `None`: grab `node = head` and immediately advance `head = head.next` (pop from remaining).",
+			"Point `node.next = reversed_head` and update `reversed_head = node` (push onto reversed).",
+			"When `head` reaches `None`, return `reversed_head` (the former tail, now the new head).",
+		],
+		complexity: {
+			time: "O(n)",
+			space: "O(1)",
+			note: "Each node's .next pointer is rewired exactly once with constant pointer state; the recursive alternative uses O(n) call stack space.",
+		},
+		pitfalls: [
+			"Overwriting `node.next` before advancing `head = head.next` drops the reference to the rest of the list.",
+			"Returning `head` instead of `reversed_head` after the loop — `head` is `None` when the loop terminates.",
+			"In the recursive alternative, forgetting `head.next = None` leaves a 2-node cycle between the original first two nodes.",
+			"In the Python tuple-assignment shorthand (`curr.next, prev, curr = prev, curr, curr.next`), putting `curr` before `curr.next` on the left-hand side rebinds `curr` first and mutates the wrong node's `.next`.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "head = [1,2,3,4,5]", expected: "[5,4,3,2,1]", note: "Multi-node list reverses completely and terminates with old head pointing to None." },
+			{ kind: "boundary", input: "head = []", expected: "[]", note: "Empty list: loop never runs and returns None safely." },
+			{ kind: "trap", input: "head = [1,2]", expected: "[2,1]", note: "Minimal reversal: immediately catches a missing `head.next = None` cycle bug or off-by-one stop condition." },
+		],
+		followUps: [
+			"Reverse Linked List II (#92): how do you reverse only the sublist from position `left` to `right` using a dummy sentinel?",
+			"Reverse Nodes in k-Group (#25): how do you reuse the same reversal loop to reverse fixed-size chunks and stitch group boundaries?",
+		],
+		relatedNotes: ["linked_list", "time-complexity", "space-complexity"],
+	},
 } satisfies AlgorithmGuides;
 
 export function getGuide(slug: string): AlgorithmGuide | undefined {

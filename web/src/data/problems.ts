@@ -3402,6 +3402,104 @@ class Solution:
     sourceUrl: "https://leetcode.com/problems/koko-eating-bananas/",
   },
   {
+    id: "206",
+    slug: "206-reverse-linked-list",
+    leetcodeSlug: "reverse-linked-list",
+    title: "Reverse Linked List",
+    difficulty: "Easy",
+    group: "Linked List",
+    topics: ["linked-list", "recursion"],
+    description: `<p>Given the <code>head</code> of a singly linked list, reverse the list, and return <em>the reversed list</em>.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2021/02/19/rev1ex1.jpg" style="width: 542px; height: 222px;" />
+<pre>
+<strong>Input:</strong> head = [1,2,3,4,5]
+<strong>Output:</strong> [5,4,3,2,1]
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2021/02/19/rev1ex2.jpg" style="width: 182px; height: 222px;" />
+<pre>
+<strong>Input:</strong> head = [1,2]
+<strong>Output:</strong> [2,1]
+</pre>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<pre>
+<strong>Input:</strong> head = []
+<strong>Output:</strong> []
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li>The number of nodes in the list is the range <code>[0, 5000]</code>.</li>
+	<li><code>-5000 &lt;= Node.val &lt;= 5000</code></li>
+</ul>
+
+<p>&nbsp;</p>
+<p><strong>Follow up:</strong> A linked list can be reversed either iteratively or recursively. Could you implement both?</p>
+`,
+    solutions: {
+      python: `from typing import Optional
+
+
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+
+class Solution:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        # "Dealing cards" mental model: pop from the remaining list (head)
+        # and push onto the front of the reversed list (reversed_head).
+        # Time: O(n), Space: O(1)
+        reversed_head = None
+        while head:
+            node = head
+            head = head.next  # pop from remaining
+            node.next = reversed_head  # push onto reversed
+            reversed_head = node
+        return reversed_head
+
+
+# --- Alternatives ---
+#
+# 1. Classic three-pointer (prev / curr / temp) — O(n) time, O(1) space
+#    prev, curr = None, head
+#    while curr:
+#        temp = curr.next
+#        curr.next = prev
+#        prev = curr
+#        curr = temp
+#    return prev
+#
+# 2. Python tuple assignment — O(n) time, O(1) space
+#    Concise, but target order matters: \`curr.next\` must precede \`curr\`
+#    because Python assigns left-to-right (rebinding \`curr\` first would
+#    write \`.next\` on the wrong node).
+#    prev, curr = None, head
+#    while curr:
+#        curr.next, prev, curr = prev, curr, curr.next
+#    return prev
+#
+# 3. Recursive ("reverse the rest, then attach head to the tail") —
+#    O(n) time, O(n) call stack space (can hit recursion limit on long lists)
+#    if not head or not head.next:
+#        return head
+#    new_head = self.reverseList(head.next)
+#    head.next.next = head  # next node now points back to head
+#    head.next = None       # break old forward link to avoid a cycle
+#    return new_head`,
+    },
+    sourceUrl: "https://leetcode.com/problems/reverse-linked-list/",
+  },
+  {
     id: "3",
     slug: "3-longest-substring-without-repeating-characters",
     leetcodeSlug: "longest-substring-without-repeating-characters",
