@@ -233,7 +233,7 @@ When two heap entries have the same `node.val`, Python compares the second tuple
   tab="core"
   num="3 / 9"
   title="Fast & Slow Pointers (Cycle & Entry)"
-  problem="LC 141 · LC 287"
+  problem="LC 141 · 142 · 876 · 287"
   difficulty="easy"
   complexity="O(n) time · O(1) space"
   minutes="5m"
@@ -241,9 +241,9 @@ When two heap entries have the same `node.val`, Python compares the second tuple
 
 ### 3. Fast & Slow Pointers (Cycle Detection & Floyd's Entry)
 
-> **Rule:** Advance `slow` by 1 and `fast` by 2 under `while fast and fast.next`. If there is a cycle, the gap shrinks by 1 per step until `slow is fast`; resetting one pointer to `head` and walking both by 1 meets at the **cycle entry**.
+> **Rule:** Advance `slow` by 1 and `fast` by 2 under `while fast and fast.next`. On an acyclic list, `slow` stops at the **midpoint**; if there is a cycle, the gap shrinks by 1 per step until `slow is fast`, and resetting one pointer to `head` while walking both by 1 meets at the **cycle entry**.
 >
-> **Signals:** "detect cycle in $O(1)$ space", "find middle of list in one pass", "duplicate in `[1..n]` without mutating the array"
+> **Signals:** "detect cycle or cycle start in $O(1)$ space", "find middle of list in one pass", "duplicate in `[1..n]` without mutating the array", "detect loop in deterministic state transition `x -> f(x)`"
 
 **Worked trace (`3 -> 2 -> 0 -> -4 -> (back to 2)`):**
 
@@ -276,9 +276,23 @@ def has_cycle(head: ListNode | None) -> bool:
     return False
 ```
 
-#### Floyd's Phase 2 — [Find the Duplicate Number (LC 287 · Medium)](https://leetcode.com/problems/find-the-duplicate-number/)
+#### One-Pass Midpoint — [Middle of the Linked List (LC 876)](https://leetcode.com/problems/middle-of-the-linked-list/)
 
-Treat `nums` (length $n + 1$, values in `1..n`) as an implicit linked list where `i -> nums[i]`. Index `0` is never pointed to (values are $\ge 1$), so `0` is outside any cycle, and the duplicated value has in-degree $\ge 2$—making it the **exact cycle entry**!
+When the list has no cycle, `fast` reaches the end in $\lfloor n / 2 \rfloor$ iterations, leaving `slow` at the midpoint (`findMiddle` in `linked_list_patterns.py`):
+
+```python
+def middle_node(head: ListNode | None) -> ListNode | None:
+    slow = fast = head  # stops at 2nd middle on even lengths; use fast = head.next for 1st middle
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+    return slow
+```
+
+#### Floyd's Phase 2 — [Linked List Cycle II (LC 142)](https://leetcode.com/problems/linked-list-cycle-ii/) & [Find the Duplicate Number (LC 287 · Medium)](https://leetcode.com/problems/find-the-duplicate-number/)
+
+- **Explicit list ([LC 142](https://leetcode.com/problems/linked-list-cycle-ii/)):** Run Phase 1 (`while fast and fast.next`); if `slow is fast` never triggers, return `None`. Otherwise reset `p1 = head` and advance `p1 = p1.next`, `slow = slow.next` until `p1 is slow`—returning the cycle entry node.
+- **Implicit index graph ([LC 287](https://leetcode.com/problems/find-the-duplicate-number/)):** Treat `nums` (length $n + 1$, values in `1..n`) as `i -> nums[i]`. By the Pigeonhole Principle a cycle always exists; index `0` is never pointed to (values are $\ge 1$) so `0` sits outside the cycle, and the duplicated value has in-degree $\ge 2$—making it the **exact cycle entry**!
 
 ```python
 def find_duplicate(nums: list[int]) -> int:
@@ -321,7 +335,8 @@ Two distinct nodes in an acyclic list can hold the same integer value. Cycle det
 <summary>Interview follow-ups</summary>
 
 - **"Can `fast` ever jump over `slow` inside a cycle without landing on it?"** Never: every step reduces the forward distance from `fast` to `slow` by $2 - 1 = 1$, so the gap hits `0` cleanly.
-- **"On an even-length list `[1, 2, 3, 4]`, which node does `slow = fast = head` return as the middle?"** `slow` stops at `3` (the **second** middle). To stop at `2` (the **first** middle, useful when splitting a list cleanly into two halves), initialize `fast = head.next` instead.
+- **"On an even-length list `[1, 2, 3, 4]`, which node does `slow = fast = head` return as the middle?"** `slow` stops at `3` (the **second** middle, as required by LC 876). To stop at `2` (the **first** middle, required when splitting a list cleanly into two halves in LC 143 and LC 148), initialize `fast = head.next` instead.
+- **"When do fast/slow pointers apply outside linked lists (e.g., [Happy Number (LC 202)](https://leetcode.com/problems/happy-number/), [Circular Array Loop (LC 457)](https://leetcode.com/problems/circular-array-loop/))?"** Whenever every state has **out-degree 1** (`x -> f(x)` over a finite set), transitions form a *functional graph* (a tail leading into a cycle). Replacing `.next` with `f(x)` (`slow = step(slow)`, `fast = step(step(fast))`) swaps an $O(n)$ `seen` hash set for $O(1)$ space: in LC 202, check whether the meeting state is `1` (the fixed-point cycle `1 -> 1`); in LC 457, additionally verify uniform jump direction and cycle length `> 1`.
 
 </details>
 
@@ -1267,7 +1282,7 @@ Use **bottom-up merge sort**: merge adjacent runs of size `step = 1, 2, 4, 8, ..
 |---|---|---|---|---|
 | Reverse a whole list in $O(1)$ space | NeetCode 150 | [In-place pointer reversal](#1-in-place-pointer-reversal-reverse-linked-list) | Save `nxt`, flip `curr.next = prev`, slide | LC 206 |
 | Merge 2 (or $k$) sorted lists | NeetCode 150 | [Dummy head & sorted splice](#2-dummy-head--sorted-splice-merge-two--merge-k-sorted-lists) | `dummy` + `tail`, heap `(val, idx, node)` for $k$ | LC 21 · LC 23 |
-| Cycle detection or implicit duplicate | NeetCode 150 | [Fast & slow pointers](#3-fast--slow-pointers-cycle-detection--floyds-entry) | `fast and fast.next`; Phase 2 walks at speed 1 | LC 141 · LC 287 |
+| Cycle, midpoint, or `x -> f(x)` loop | NeetCode 150 | [Fast & slow pointers](#3-fast--slow-pointers-cycle-detection--floyds-entry) | `fast and fast.next`; Phase 2 walks at speed 1 | LC 141 · 142 · 876 · 287 · 202 |
 | Fold/interleave front with back | NeetCode 150 | [Split, reverse & interleave](#4-split-reverse--interleave-reorder-list) | `fast = head.next`, sever `slow.next = None` | LC 143 |
 | Delete $n$-th node from end in 1 pass | NeetCode 150 | [Fixed-gap two pointers](#5-fixed-gap-two-pointers-remove-nth-node-from-end) | `slow = dummy`, `fast` leads by `n` from `head` | LC 19 |
 | Digit-by-digit addition with carry | NeetCode 150 | [Carry-propagating builder](#6-carry-propagating-list-builder-add-two-numbers) | `while l1 or l2 or carry:` + `divmod(total, 10)` | LC 2 |
@@ -1391,6 +1406,8 @@ return prev
 | Problem | Time | Extra space | Main reason |
 |---|---|---|---|
 | Reverse Linked List II (LC 92) | $O(n)$ | $O(1)$ | One-pass head insertion after pinned `pre` |
+| Middle of the Linked List (LC 876) | $O(n)$ | $O(1)$ | `fast` steps by 2 so `slow` stops at 2nd middle |
+| Linked List Cycle II (LC 142) | $O(n)$ | $O(1)$ | Floyd Phase 1 collision + Phase 2 speed-1 reset |
 | Palindrome Linked List (LC 234) | $O(n)$ | $O(1)$ | Middle split + in-place reverse + compare |
 | Intersection of Two Linked Lists (LC 160) | $O(n + m)$ | $O(1)$ | Two-track walk equalizes prefix lengths |
 | Design Linked List (LC 707) | $O(1)$ ends · $O(n)$ index | $O(n)$ stored | Two-sentinel DLL walks from closer end |

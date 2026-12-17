@@ -1078,7 +1078,7 @@ If the task asks for the best valid contiguous range, start with [Sliding Window
 
 ## Related But Separate: Fast and Slow Pointers
 
-Fast/slow pointers use different speeds (`slow = slow.next`, `fast = fast.next.next`) for cycle detection and midpoint finding on linked lists or functional graphs (LC 141, LC 876, LC 287).
+Same-direction `read` / `write` compaction ([Sprint 8](#8-readwrite-compaction)) scans an array once to filter in place. By contrast, **1x / 2x tortoise-and-hare pointers** (`slow = slow.next`, `fast = fast.next.next`) use a speed differential for one-pass midpoints, cycle detection, cycle-entry recovery, and `x -> f(x)` functional graphs (LC 141, LC 142, LC 876, LC 287, LC 202)—see [Linked List: Fast & Slow Pointers](../linked_list/#3-fast--slow-pointers-cycle-detection--floyds-entry).
 
 ---
 
