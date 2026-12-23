@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
+import { problems } from "../src/data/problems.ts";
+
 import {
 	computeVisibility,
 	GLOBAL_PREFS_KEY,
@@ -197,4 +199,52 @@ test("all study .mdx notes use Option 1 study-mode components with matching spri
 		assert.equal(extCountProp ? Number(extCountProp[1]) : 0, actualExt, `${rel}: extCount mismatch`);
 		assert.equal(raw.match(/<PatternSprint\b[^>]*tab="reference"/g), null, `${rel}: PatternSprint cannot use tab="reference"`);
 	}
+});
+
+test("all pattern notes use ProblemBrief with valid NeetCode, LeetCode, and local links", () => {
+	const patternsRoot = new URL("../../notes/patterns/", import.meta.url);
+	const patternFiles = readdirSync(patternsRoot)
+		.filter((name) => name.endsWith(".mdx"))
+		.sort();
+	const knownSlugs = new Set(problems.map((p) => p.slug));
+
+	assert.ok(patternFiles.length >= 8, `expected at least 8 pattern notes, found ${patternFiles.length}`);
+
+	let totalBriefs = 0;
+	for (const file of patternFiles) {
+		const raw = readFileSync(new URL(file, patternsRoot), "utf8");
+		assert.match(raw, /import ProblemBrief from/, `${file}: missing ProblemBrief import`);
+
+		const blocks = [...raw.matchAll(/<ProblemBrief\b([\s\S]*?)>([\s\S]*?)<\/ProblemBrief>/g)];
+		assert.ok(blocks.length > 0, `${file}: expected at least one ProblemBrief block`);
+		totalBriefs += blocks.length;
+
+		for (const [, attrs, body] of blocks) {
+			const id = attrs.match(/\bid="([^"]+)"/)?.[1];
+			const title = attrs.match(/\btitle="([^"]+)"/)?.[1];
+			const neetcode = attrs.match(/\bneetcode="([^"]+)"/)?.[1];
+			const leetcode = attrs.match(/\bleetcode="([^"]+)"/)?.[1];
+			const localHref = attrs.match(/\blocalHref="([^"]+)"/)?.[1];
+
+			assert.ok(id, `${file}: ProblemBrief missing id`);
+			assert.ok(title, `${file} (${id}): ProblemBrief missing title`);
+			assert.match(
+				neetcode ?? "",
+				/^https:\/\/neetcode\.io\/problems\/[a-z0-9-]+\/question$/,
+				`${file} (${id}): invalid neetcode URL`,
+			);
+			assert.match(
+				leetcode ?? "",
+				/^https:\/\/leetcode\.com\/problems\/[a-z0-9-]+\/$/,
+				`${file} (${id}): invalid leetcode URL`,
+			);
+			if (localHref) {
+				const slug = localHref.replace(/^\.\.\/\.\.\/algorithms\//, "").replace(/\/$/, "");
+				assert.ok(knownSlugs.has(slug), `${file} (${id}): unknown localHref slug "${slug}"`);
+			}
+			assert.ok(body.trim().length > 20, `${file} (${id}): ProblemBrief body is empty`);
+		}
+	}
+
+	assert.ok(totalBriefs >= 90, `expected at least 90 ProblemBrief blocks across pattern notes, found ${totalBriefs}`);
 });

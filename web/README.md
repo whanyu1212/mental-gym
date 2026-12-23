@@ -54,7 +54,7 @@ Progress stays private in IndexedDB, now with portable review records, highlight
 
 ## Architecture notes
 
-Deeper implementation details — the teaching-motion animation framework, SQL fixture/test harness conventions, the SR IndexedDB schema, and full routing table — are documented in [`CLAUDE.md`](CLAUDE.md).
+Deeper implementation details — the teaching-motion animation framework, SQL fixture/test harness conventions, the SR IndexedDB schema, and full routing table — are documented in [`AGENTS.md`](AGENTS.md).
 
 ## Deployment
 

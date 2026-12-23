@@ -15,6 +15,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import BuySellStockAnimation from '../../web/src/components/BuySellStockAnimation.astro';
@@ -79,7 +80,23 @@ price=6 -> lowest=1, profit=5, best=5  (buy 1, sell 6)
 price=4 -> lowest=1, profit=3, best=5
 ```
 
-#### Anchor Problem: [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 121"
+  title="Best Time to Buy and Sell Stock"
+  difficulty="easy"
+  localHref="../../algorithms/121-best-time-to-buy-and-sell-stock"
+  neetcode="https://neetcode.io/problems/buy-and-sell-crypto/question"
+  leetcode="https://leetcode.com/problems/best-time-to-buy-and-sell-stock/"
+>
+
+**Task:** Given `prices` where `prices[i]` is a stock's price on day `i`, choose one day to buy and a later day to sell to maximize profit. Return the maximum profit, or `0` if no profitable trade exists.
+
+**Example:** `prices = [7, 1, 5, 3, 6, 4]` $\to$ `5` (buy at `1`, sell at `6`); `[7, 6, 4, 3, 1]` $\to$ `0`.
+
+**Constraints:** $1 \le n \le 10^5$, $0 \le \text{prices}[i] \le 10^4$; at most one transaction, and buy must precede sell.
+
+</ProblemBrief>
 
 ```python
 def max_profit(prices: list[int]) -> int:
@@ -159,7 +176,23 @@ R=2 ('b'): 'b' in seen -> evict 'a' (L=1), evict 'b' (L=2), add 'b'
 R=3 ('a'): 'a' not in seen -> window "ba" L=2  best=2
 ```
 
-#### Anchor Problem: [Longest Substring Without Repeating Characters](../../algorithms/3-longest-substring-without-repeating-characters)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 3"
+  title="Longest Substring Without Repeating Characters"
+  difficulty="medium"
+  localHref="../../algorithms/3-longest-substring-without-repeating-characters"
+  neetcode="https://neetcode.io/problems/longest-substring-without-duplicates/question"
+  leetcode="https://leetcode.com/problems/longest-substring-without-repeating-characters/"
+>
+
+**Task:** Given a string `s`, return the length of the longest contiguous substring that contains no duplicate characters.
+
+**Example:** `s = "abcabcbb"` $\to$ `3` (`"abc"`); `s = "bbbbb"` $\to$ `1`.
+
+**Constraints:** $0 \le |s| \le 5 \cdot 10^4$; `s` may contain English letters, digits, symbols, and spaces.
+
+</ProblemBrief>
 
 ```python
 def length_of_longest_substring(s: str) -> int:
@@ -265,7 +298,23 @@ R=4:    "AABAB" len=5, {A:3, B:2}, cost = 5-3 = 2 > 1  -> shrink!
 R=5:    "BABB"  len=4, {A:1, B:3}, cost = 4-3 = 1 <= 1 -> best=4
 ```
 
-#### Anchor Problem: [Longest Repeating Character Replacement](../../algorithms/424-longest-repeating-character-replacement)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 424"
+  title="Longest Repeating Character Replacement"
+  difficulty="medium"
+  localHref="../../algorithms/424-longest-repeating-character-replacement"
+  neetcode="https://neetcode.io/problems/longest-repeating-substring-with-replacement/question"
+  leetcode="https://leetcode.com/problems/longest-repeating-character-replacement/"
+>
+
+**Task:** Given an uppercase string `s` and an integer `k`, you may replace at most `k` characters with any uppercase English letter. Return the length of the longest substring containing the same letter after at most `k` replacements.
+
+**Example:** `s = "AABABBA", k = 1` $\to$ `4` (replace one `'A'` or `'B'` to form `"AAAA"` or `"BBBB"`).
+
+**Constraints:** $1 \le |s| \le 10^5$, $0 \le k \le |s|$; `s` consists only of uppercase English letters (`'A'`–`'Z'`).
+
+</ProblemBrief>
 
 ```python
 def character_replacement(s: str, k: int) -> int:
@@ -378,7 +427,23 @@ R=3    ("db"): add 'b', evict 'i' (del 'i') -> {'d':1, 'b':1} != needed
 R=4    ("ba"): add 'a', evict 'd' (del 'd') -> {'b':1, 'a':1} == needed -> True!
 ```
 
-#### Anchor Problem: [Permutation in String](../../algorithms/567-permutation-in-string)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 567"
+  title="Permutation in String"
+  difficulty="medium"
+  localHref="../../algorithms/567-permutation-in-string"
+  neetcode="https://neetcode.io/problems/permutation-string/question"
+  leetcode="https://leetcode.com/problems/permutation-in-string/"
+>
+
+**Task:** Given two lowercase strings `s1` (`pattern`) and `s2` (`text`), return `True` if `s2` contains any contiguous substring that is a permutation of `s1`, else `False`.
+
+**Example:** `s1 = "ab", s2 = "eidbaooo"` $\to$ `True` (`"ba"` is a permutation of `"ab"`).
+
+**Constraints:** $1 \le |s_1|, |s_2| \le 10^4$; both strings contain only lowercase English letters.
+
+</ProblemBrief>
 
 ```python
 def check_inclusion(pattern: str, text: str) -> bool:
@@ -470,7 +535,23 @@ expand R=6..10 ("DOBECODEBA"): have=3 -> shrink L=1..5 ("CODEBA" len 6), evict '
 expand R=11..12("ODEBANC"):    have=3 -> shrink L=6..9: "BANC" (4) wins! evict 'B' -> stop
 ```
 
-#### Anchor Problem: [Minimum Window Substring](../../algorithms/76-minimum-window-substring)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 76"
+  title="Minimum Window Substring"
+  difficulty="hard"
+  localHref="../../algorithms/76-minimum-window-substring"
+  neetcode="https://neetcode.io/problems/minimum-window-with-characters/question"
+  leetcode="https://leetcode.com/problems/minimum-window-substring/"
+>
+
+**Task:** Given strings `s` and `t`, return the shortest contiguous substring of `s` that contains every character of `t` (including duplicates), or `""` if none exists.
+
+**Example:** `s = "ADOBECODEBANC", t = "ABC"` $\to$ `"BANC"`.
+
+**Constraints:** $1 \le |s|, |t| \le 10^5$; uppercase and lowercase English letters. Follow-up asks for $O(|s| + |t|)$ time.
+
+</ProblemBrief>
 
 ```python
 def min_window(s: str, t: str) -> str:
@@ -580,7 +661,23 @@ i=5 (5):  win [3..5]: popleft 2, pop back 4; deque=[5(5)]     -> max 5
 i=6 (3):  win [4..6]: append 6; deque=[5(5), 6(3)]            -> max 5
 ```
 
-#### Anchor Problem: [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 239"
+  title="Sliding Window Maximum"
+  difficulty="hard"
+  localHref="../../algorithms/239-sliding-window-maximum"
+  neetcode="https://neetcode.io/problems/sliding-window-maximum/question"
+  leetcode="https://leetcode.com/problems/sliding-window-maximum/"
+>
+
+**Task:** Given an integer array `nums` and window size `k`, slide a width-`k` window one step at a time from left to right and return an array of the maximum value in each window.
+
+**Example:** `nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3` $\to$ `[3, 3, 5, 5, 6, 7]`.
+
+**Constraints:** $1 \le n \le 10^5$, $1 \le k \le n$, $-10^4 \le \text{nums}[i] \le 10^4$.
+
+</ProblemBrief>
 
 ```python
 from collections import deque
@@ -701,7 +798,23 @@ R=2 (3): set={1, 2} -> add 3 -> {1, 2, 3}   (R-L = 2 <= 2)
 R=3 (1): R-L = 3 > 2 -> evict nums[0]=1 FIRST, L=1 -> 1 in {2,3}? False -> {2,3,1}
 ```
 
-#### Anchor Problem: [Contains Duplicate II](../../algorithms/219-contains-duplicate-ii)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 219"
+  title="Contains Duplicate II"
+  difficulty="easy"
+  localHref="../../algorithms/219-contains-duplicate-ii"
+  neetcode="https://neetcode.io/problems/contains-duplicate-ii/question"
+  leetcode="https://leetcode.com/problems/contains-duplicate-ii/"
+>
+
+**Task:** Given an integer array `nums` and an integer `k`, return `True` if there exist two distinct indices `i` and `j` with `nums[i] == nums[j]` and `abs(i - j) <= k`, else `False`.
+
+**Example:** `nums = [1, 2, 3, 1], k = 3` $\to$ `True`; `nums = [1, 2, 3, 1, 2, 3], k = 2` $\to$ `False`.
+
+**Constraints:** $1 \le n \le 10^5$, $0 \le k \le 10^5$.
+
+</ProblemBrief>
 
 ```python
 def contains_nearby_duplicate(nums: list[int], k: int) -> bool:
@@ -767,7 +880,25 @@ At `R = 3`, `L` becomes `1`, removing `nums[1] = 2` instead of `nums[0] = 1`. Th
   <SubarrayAvgThresholdAnimation />
 </PatternVizModal>
 
-Using [Number of Sub-arrays of Size K and Average >= Threshold](../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold) (`target = threshold * k`):
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 1343"
+  title="Number of Sub-arrays of Size K and Average Greater than or Equal to Threshold"
+  difficulty="medium"
+  localHref="../../algorithms/1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold"
+  neetcode="https://neetcode.io/problems/number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold/question"
+  leetcode="https://leetcode.com/problems/number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold/"
+>
+
+**Task:** Given an integer array `arr` and integers `k` and `threshold`, return the number of contiguous subarrays of exact length `k` whose average is greater than or equal to `threshold`.
+
+**Example:** `arr = [2, 2, 2, 2, 5, 5, 5, 8], k = 3, threshold = 4` $\to$ `3` (`[2, 5, 5]`, `[5, 5, 5]`, `[5, 5, 8]`).
+
+**Constraints:** $1 \le n \le 10^5$, $1 \le k \le n$, $0 \le \text{threshold} \le 10^4$.
+
+</ProblemBrief>
+
+Set `target = threshold * k` to compare sums in integers:
 
 **Form A — explicit two pointers (default):**
 
@@ -862,7 +993,24 @@ Adding `arr[right]` to a full width-`k` window temporarily widens it to `k + 1`.
 >
 > **Signals:** "shortest positive subarray sum $\ge$ target", "count subarrays with product $< k$", "exact `k` distinct"
 
-#### A. Shortest Positive-Array Sum (*Minimum Size Subarray Sum*, LC 209)
+#### A. Shortest Positive-Array Sum
+
+<ProblemBrief
+  kicker="Warmup"
+  id="LC 209"
+  title="Minimum Size Subarray Sum"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/minimum-size-subarray-sum/question"
+  leetcode="https://leetcode.com/problems/minimum-size-subarray-sum/"
+>
+
+**Task:** Given a positive integer `target` and an array `nums` of **positive** integers, return the minimal length of a contiguous subarray whose sum is $\ge \text{target}$, or `0` if none exists.
+
+**Example:** `target = 7, nums = [2, 3, 1, 2, 4, 3]` $\to$ `2` (`[4, 3]`).
+
+**Constraints:** $1 \le n \le 10^5$, $1 \le \text{nums}[i] \le 10^4$, $1 \le \text{target} \le 10^9$. Positivity guarantees monotonic window sums.
+
+</ProblemBrief>
 
 ```python
 def min_subarray_len(target: int, nums: list[int]) -> int:
@@ -879,7 +1027,24 @@ def min_subarray_len(target: int, nums: list[int]) -> int:
     return 0 if best == float("inf") else best
 ```
 
-#### B. Counting Valid Subarrays (*Subarray Product Less Than K*, LC 713)
+#### B. Counting Valid Subarrays
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 713"
+  title="Subarray Product Less Than K"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/subarray-product-less-than-k/question"
+  leetcode="https://leetcode.com/problems/subarray-product-less-than-k/"
+>
+
+**Task:** Given an array `nums` of **positive** integers and an integer `k`, return the number of contiguous subarrays where the product of all elements is strictly less than `k`.
+
+**Example:** `nums = [10, 5, 2, 6], k = 100` $\to$ `8` (`[10]`, `[5]`, `[2]`, `[6]`, `[10, 5]`, `[5, 2]`, `[2, 6]`, `[5, 2, 6]`).
+
+**Constraints:** $1 \le n \le 3 \cdot 10^4$, $1 \le \text{nums}[i] \le 1000$, $0 \le k \le 10^6$. Watch `k <= 1` (answer is always `0`).
+
+</ProblemBrief>
 
 When `[left..right]` is valid and downward-closed (`nums[i] >= 1`), **every start in `[left..right]` ending at `right`** is valid—`right - left + 1` subarrays at once:
 

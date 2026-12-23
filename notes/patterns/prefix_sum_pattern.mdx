@@ -15,6 +15,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import PrefixSumHashmapViz from '../../web/src/components/notes/PrefixSumHashmapViz.astro';
@@ -69,7 +70,23 @@ A **prefix aggregate** precomputes cumulative summaries from index `0` so later 
 >
 > **Signals:** "multiple static range sum queries `[L, R]`", immutable array, repeated subarray sum lookups
 
-#### Anchor: [Range Sum Query - Immutable](../../algorithms/303-range-sum-query-immutable)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 303"
+  title="Range Sum Query - Immutable"
+  difficulty="easy"
+  localHref="../../algorithms/303-range-sum-query-immutable"
+  neetcode="https://neetcode.io/problems/range-sum-query-immutable/question"
+  leetcode="https://leetcode.com/problems/range-sum-query-immutable/"
+>
+
+**Task:** Implement `NumArray(nums)` so `sumRange(left, right)` returns the inclusive sum `nums[left] + ... + nums[right]` across repeated queries on a static array.
+
+**Example:** `nums = [-2, 0, 3, -5, 2, -1]` $\to$ `sumRange(0, 2) = 1`, `sumRange(2, 5) = -1`, `sumRange(0, 5) = -3`.
+
+**Constraints:** $1 \le n \le 10^4$, $-10^5 \le \text{nums}[i] \le 10^5$, $0 \le \text{left} \le \text{right} < n$, at most $10^4$ calls to `sumRange`.
+
+</ProblemBrief>
 
 - **Convention:** `prefix[0] = 0` (empty prefix), `prefix[i + 1] = prefix[i] + arr[i]`.
 - **Query (`0 <= L <= R < N`):** `sum(L, R) = prefix[R + 1] - prefix[L]`.
@@ -141,7 +158,23 @@ Because `prefix[i]` stores the sum of `arr[0..i-1]` (excluding index `i`). Subtr
 - **Negative numbers** break monotonicity: expanding can shrink the sum, and shrinking can grow it.
 - **Zeros** keep monotonicity on non-negative arrays, *but* break the assumption of one valid start per right endpoint (e.g. `[0, 1]` has two subarrays ending at index `1` with sum `1`: `[0, 1]` and `[1]`).
 
-#### Anchor: [Subarray Sum Equals K](../../algorithms/560-subarray-sum-equals-k)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 560"
+  title="Subarray Sum Equals K"
+  difficulty="medium"
+  localHref="../../algorithms/560-subarray-sum-equals-k"
+  neetcode="https://neetcode.io/problems/subarray-sum-equals-k/question"
+  leetcode="https://leetcode.com/problems/subarray-sum-equals-k/"
+>
+
+**Task:** Given an integer array `nums` and an integer `k`, return the total number of non-empty contiguous subarrays whose sum equals `k`.
+
+**Example:** `nums = [1, 1, 1]`, `k = 2` $\to$ `2`; `nums = [1, 2, 3]`, `k = 3` $\to$ `2`.
+
+**Constraints:** $1 \le n \le 2 \cdot 10^4$, $-1000 \le \text{nums}[i] \le 1000$, $-10^7 \le k \le 10^7$. Negatives and zeros are allowed.
+
+</ProblemBrief>
 
 Rewrite the subarray condition with padded prefix sums:
 
@@ -227,7 +260,23 @@ When **counting** matching subarrays, `seen` maps `sum -> frequency`, and the em
 - **Zeros break inversion:** If `nums[i] == 0`, `total_product` becomes `0` and dividing raises `ZeroDivisionError`; handling one zero vs. two+ zeros requires branching and fails prompts that ban division.
 - **General pattern:** The exact same two-pass decomposition computes left/right `max` (*Trapping Rain Water*), prefix/suffix `min`, or prefix/suffix `gcd` excluding one element.
 
-#### Anchor: [Product of Array Except Self](../../algorithms/238-product-of-array-except-self)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 238"
+  title="Product of Array Except Self"
+  difficulty="medium"
+  localHref="../../algorithms/238-product-of-array-except-self"
+  neetcode="https://neetcode.io/problems/products-of-array-discluding-self/question"
+  leetcode="https://leetcode.com/problems/product-of-array-except-self/"
+>
+
+**Task:** Given an integer array `nums`, return an array `answer` where `answer[i]` equals the product of all elements of `nums` except `nums[i]`, in **$O(n)$ time without using division**.
+
+**Example:** `nums = [1, 2, 3, 4]` $\to$ `[24, 12, 8, 6]`; `nums = [-1, 1, 0, -3, 3]` $\to$ `[0, 0, 9, 0, 0]`.
+
+**Constraints:** $2 \le n \le 10^5$, $-30 \le \text{nums}[i] \le 30$; all prefix/suffix products fit in 32-bit integers. Follow-up asks for $O(1)$ extra space (excluding output).
+
+</ProblemBrief>
 
 ```python
 def product_except_self(nums: list[int]) -> list[int]:
@@ -296,7 +345,23 @@ Every element has at least one `0` either to its left (`prefix = 0`) or to its r
   <PrefixXorViz />
 </PatternVizModal>
 
-#### Anchor: [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 1310"
+  title="XOR Queries of a Subarray"
+  difficulty="medium"
+  localHref="../../algorithms/1310-xor-queries-of-a-subarray"
+  neetcode="https://neetcode.io/problems/xor-queries-of-a-subarray/question"
+  leetcode="https://leetcode.com/problems/xor-queries-of-a-subarray/"
+>
+
+**Task:** Given an array of positive integers `arr` and `queries` where `queries[i] = [left, right]`, return an array containing the bitwise XOR of `arr[left..right]` for each query.
+
+**Example:** `arr = [1, 3, 4, 8]`, `queries = [[0, 1], [1, 2], [0, 3], [3, 3]]` $\to$ `[2, 7, 14, 8]`.
+
+**Constraints:** $1 \le \text{len}(\text{arr}), \text{len}(\text{queries}) \le 3 \cdot 10^4$, $1 \le \text{arr}[i] \le 10^9$, $0 \le \text{left} \le \text{right} < \text{len}(\text{arr})$.
+
+</ProblemBrief>
 
 Every element in `arr[0..L-1]` appears in both `P[R + 1]` and `P[L]`, cancelling to `0` and leaving `arr[L] ^ ... ^ arr[R]`:
 
@@ -356,6 +421,23 @@ XOR is its own inverse: for every element `v` in the prefix `0..L-1`, `v ^ v = 0
 - **Exact target vs. modulo:** Store full `prefix` sums and query `first_seen[prefix - target]` for exact spans; for **divisibility by `k` (Continuous Subarray Sum, LC 523)**, store `rem = prefix % k` and check `i - first_seen[rem] >= 2` (since `prefix[j] % k == prefix[i] % k` $\iff$ `(prefix[j] - prefix[i]) % k == 0`).
 - **Remainder normalization:** Python's `prefix % k` is always non-negative for `k > 0`. In C++, Java, or JS, compute `rem = prefix % k` once and add `k` only if `rem < 0` (avoid `((prefix % k) + k) % k`, which can overflow 32-bit `int` when `k` is near `INT_MAX`).
 
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 523"
+  title="Continuous Subarray Sum"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/continuous-subarray-sum/question"
+  leetcode="https://leetcode.com/problems/continuous-subarray-sum/"
+>
+
+**Task:** Given an integer array `nums` and an integer `k`, return `True` if `nums` has a contiguous subarray of **length at least 2** whose sum is a multiple of `k` (note: `0` is always a multiple of `k`).
+
+**Example:** `nums = [23, 2, 4, 6, 7]`, `k = 6` $\to$ `True` (`[2, 4]` sums to `6`); `nums = [23, 2, 6, 4, 7]`, `k = 13` $\to$ `False`.
+
+**Constraints:** $1 \le n \le 10^5$, $0 \le \text{nums}[i] \le 10^9$, $1 \le k \le 2^{31} - 1$.
+
+</ProblemBrief>
+
 ```python
 def check_subarray_sum(nums: list[int], k: int) -> bool:
     first_seen = {0: -1}
@@ -405,7 +487,23 @@ Index `-1` represents the empty prefix before index `0`, so a matching prefix en
   <RangeSumQuery2DImmutableAnimation />
 </PatternVizModal>
 
-#### Anchor: [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 304"
+  title="Range Sum Query 2D - Immutable"
+  difficulty="medium"
+  localHref="../../algorithms/304-range-sum-query-2d-immutable"
+  neetcode="https://neetcode.io/problems/range-sum-query-2d-immutable/question"
+  leetcode="https://leetcode.com/problems/range-sum-query-2d-immutable/"
+>
+
+**Task:** Implement `NumMatrix(matrix)` so `sumRegion(row1, col1, row2, col2)` returns the sum of all cells inside the inclusive rectangle `(row1, col1)..(row2, col2)` in **$O(1)$ time**.
+
+**Example:** On a `5 × 5` matrix with `matrix[1..2][1..2] = [[6, 3], [2, 0]]`, `sumRegion(1, 1, 2, 2)` $\to$ `11`.
+
+**Constraints:** $1 \le m, n \le 200$, $-10^4 \le \text{matrix}[r][c] \le 10^4$, at most $10^4$ calls to `sumRegion`.
+
+</ProblemBrief>
 
 Every cell `P[r + 1][c + 1]` stores the sum of rectangle `M[0..r][0..c]`:
 
@@ -510,6 +608,23 @@ Subtracting `P[r1][c2 + 1]` (rows above `r1`) and `P[r2 + 1][c1]` (columns left 
 
 For a non-empty array `arr`, `diff[0] = arr[0]` and `diff[i] = arr[i] - arr[i - 1]`. Adding `delta` to `[L, R]` only alters the start and end boundaries (`diff` of size `n + 1` avoids checking `R + 1 < n`):
 
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 370"
+  title="Range Addition"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/range-addition/question"
+  leetcode="https://leetcode.com/problems/range-addition/"
+>
+
+**Task:** Given an integer `length` (an array initialized to all zeros) and `updates` where each entry `[startIdx, endIdx, inc]` adds `inc` to every element in `[startIdx..endIdx]`, return the final array after all updates.
+
+**Example:** `length = 5`, `updates = [[1, 3, 2], [2, 4, 3], [0, 2, -2]]` $\to$ `[-2, 0, 3, 5, 3]`.
+
+**Constraints:** $1 \le \text{length} \le 10^5$, $0 \le \text{len}(\text{updates}) \le 10^4$, $-1000 \le \text{inc} \le 1000$.
+
+</ProblemBrief>
+
 ```python
 def apply_range_updates(n: int, updates: list[tuple[int, int, int]]) -> list[int]:
     diff = [0] * (n + 1)
@@ -525,7 +640,41 @@ def apply_range_updates(n: int, updates: list[tuple[int, int, int]]) -> list[int
     return result
 ```
 
-This cuts total runtime from $O(N \cdot U)$ to $O(N + U)$. Common problems: *Range Addition (LC 370)*, *Car Pooling (LC 1094)*, *Corporate Flight Bookings (LC 1109)*.
+This cuts total runtime from $O(N \cdot U)$ to $O(N + U)$.
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 1094"
+  title="Car Pooling"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/car-pooling/question"
+  leetcode="https://leetcode.com/problems/car-pooling/"
+>
+
+**Task:** Given a car with `capacity` empty seats driving only east and `trips[i] = [numPassengers, from, to]`, return `True` if you can pick up and drop off all passengers without ever exceeding `capacity`.
+
+**Example:** `trips = [[2, 1, 5], [3, 3, 7]]`, `capacity = 4` $\to$ `False`; `capacity = 5` $\to$ `True`.
+
+**Constraints:** $1 \le \text{len}(\text{trips}) \le 1000$, $0 \le \text{from} < \text{to} \le 1000$, $1 \le \text{capacity} \le 10^5$. Drop-offs at `to` free seats before pick-ups at `to` (half-open `[from, to)`).
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 1109"
+  title="Corporate Flight Bookings"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/corporate-flight-bookings/question"
+  leetcode="https://leetcode.com/problems/corporate-flight-bookings/"
+>
+
+**Task:** Given `n` flights labeled `1..n` and `bookings[i] = [first, last, seats]` reserving `seats` on every flight in `[first..last]` inclusive, return an array `answer` of length `n` with the total seats reserved for each flight.
+
+**Example:** `bookings = [[1, 2, 10], [2, 3, 20], [2, 5, 25]]`, `n = 5` $\to$ `[10, 55, 45, 25, 25]`.
+
+**Constraints:** $1 \le n, \text{len}(\text{bookings}) \le 2 \cdot 10^4$, $1 \le \text{first} \le \text{last} \le n$ (1-indexed!).
+
+</ProblemBrief>
 
 #### Check Yourself
 
