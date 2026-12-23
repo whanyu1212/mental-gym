@@ -14,6 +14,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 
 # Stack
@@ -64,6 +65,23 @@ Work one family at a time: check the recognition signal, name what **one stack e
 > **Signals:** "every opener closed by same type in reverse order", nested brackets, HTML tags, function calls, undo history
 
 **Invariant:** The stack holds exactly the openers seen so far that are not yet closed, oldest at the bottom and newest on top. Closing an older opener first would cross a newer one, like `( [ ) ]`.
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 20"
+  title="Valid Parentheses"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/validate-parentheses/question"
+  leetcode="https://leetcode.com/problems/valid-parentheses/"
+>
+
+**Task:** Given a string `s` containing only `'('`, `')'`, `'{'`, `'}'`, `'['`, and `']'`, return `True` if every opener is closed by the same bracket type in the correct order and no brackets remain unclosed.
+
+**Example:** `s = "()[]{}"` $\to$ `True`; `s = "(]"` and `s = "([)]"` $\to$ `False`.
+
+**Constraints:** $1 \le \text{len}(s) \le 10^4$; `s` contains only the six bracket characters.
+
+</ProblemBrief>
 
 ```python
 def is_valid(s: str) -> bool:
@@ -119,7 +137,23 @@ After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `
 >
 > **Signals:** postfix notation (`3 4 +`), expression evaluation without parentheses, operands waiting for an operator
 
-#### Anchor: [Evaluate Reverse Polish Notation](../../algorithms/150-evaluate-reverse-polish-notation)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 150"
+  title="Evaluate Reverse Polish Notation"
+  difficulty="medium"
+  localHref="../../algorithms/150-evaluate-reverse-polish-notation"
+  neetcode="https://neetcode.io/problems/evaluate-reverse-polish-notation/question"
+  leetcode="https://leetcode.com/problems/evaluate-reverse-polish-notation/"
+>
+
+**Task:** Given an array of strings `tokens` representing a valid arithmetic expression in Reverse Polish Notation, evaluate it using `+`, `-`, `*`, and `/` and return the integer result.
+
+**Example:** `tokens = ["2", "1", "+", "3", "*"]` $\to$ `9` (`(2 + 1) * 3`); `["4", "13", "5", "/", "+"]` $\to$ `6`.
+
+**Constraints:** $1 \le \text{len}(\text{tokens}) \le 10^4$; integer tokens are in `[-200, 200]`. Integer division **truncates toward zero**, never divides by zero, and all intermediate values fit in 32-bit signed integers.
+
+</ProblemBrief>
 
 **Trace (`["2", "1", "+", "3", "*"]`):**
 
@@ -189,7 +223,23 @@ In postfix notation, every binary operator immediately follows the two complete 
 >
 > **Signals:** "normal stack plus `getMin` / `getMax` in $O(1)$ after push and pop"
 
-#### Anchor: [Min Stack](../../algorithms/155-min-stack)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 155"
+  title="Min Stack"
+  difficulty="medium"
+  localHref="../../algorithms/155-min-stack"
+  neetcode="https://neetcode.io/problems/minimum-stack/question"
+  leetcode="https://leetcode.com/problems/min-stack/"
+>
+
+**Task:** Design a `MinStack` supporting `push(val)`, `pop()`, `top()`, and `getMin()` (returning the minimum element currently in the stack), each in **$O(1)$ time**.
+
+**Example:** `push(-2)`, `push(0)`, `push(-3)`, `getMin()` $\to$ `-3`, `pop()`, `top()` $\to$ `0`, `getMin()` $\to$ `-2`.
+
+**Constraints:** $-2^{31} \le \text{val} \le 2^{31} - 1$; at most $3 \cdot 10^4$ calls; `pop`, `top`, and `getMin` are always called on non-empty stacks.
+
+</ProblemBrief>
 
 ```python
 class MinStack:
@@ -261,6 +311,40 @@ Once the minimum element itself is popped, a single variable forgets what the se
 
 **Invariant:** The stack holds indices still waiting for their answer, and their values never increase from bottom to top.
 
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 739"
+  title="Daily Temperatures"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/daily-temperatures/question"
+  leetcode="https://leetcode.com/problems/daily-temperatures/"
+>
+
+**Task:** Given an array `temperatures`, return an array `answer` where `answer[i]` is the number of days you must wait after day `i` to get a strictly warmer temperature (or `0` if no future day is warmer).
+
+**Example:** `temperatures = [73, 74, 75, 71, 69, 72, 76, 73]` $\to$ `[1, 1, 4, 2, 1, 1, 0, 0]`.
+
+**Constraints:** $1 \le n \le 10^5$, $30 \le \text{temperatures}[i] \le 100$.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 496"
+  title="Next Greater Element I"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/next-greater-element-i/question"
+  leetcode="https://leetcode.com/problems/next-greater-element-i/"
+>
+
+**Task:** Given two arrays of distinct integers `nums1` (a subset of `nums2`) and `nums2`, return for each `x` in `nums1` the first element to the right of `x` in `nums2` that is strictly greater than `x`, or `-1` if none exists.
+
+**Example:** `nums1 = [4, 1, 2]`, `nums2 = [1, 3, 4, 2]` $\to$ `[-1, 3, -1]`.
+
+**Constraints:** $1 \le \text{len}(\text{nums1}) \le \text{len}(\text{nums2}) \le 1000$; all values in each array are unique. Follow-up asks for $O(\text{len}(\text{nums1}) + \text{len}(\text{nums2}))$ time.
+
+</ProblemBrief>
+
 ```python
 def next_greater(nums: list[int]) -> list[int]:
     answer = [-1] * len(nums)
@@ -331,7 +415,23 @@ Every later value `nums[k]` to their right failed to trigger `nums[top] < nums[k
 >
 > **Signals:** "max or min of every fixed width-`k` window", monotonic domination + old-index expiry
 
-#### Anchor: [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 239"
+  title="Sliding Window Maximum"
+  difficulty="hard"
+  localHref="../../algorithms/239-sliding-window-maximum"
+  neetcode="https://neetcode.io/problems/sliding-window-maximum/question"
+  leetcode="https://leetcode.com/problems/sliding-window-maximum/"
+>
+
+**Task:** Given an integer array `nums` and a window size `k` sliding one position right at a time from left to right, return an array containing the maximum element of every window.
+
+**Example:** `nums = [1, 3, -1, -3, 5, 3, 6, 7]`, `k = 3` $\to$ `[3, 3, 5, 5, 6, 7]`.
+
+**Constraints:** $1 \le n \le 10^5$, $-10^4 \le \text{nums}[i] \le 10^4$, $1 \le k \le n$.
+
+</ProblemBrief>
 
 **Invariant:** The deque holds, in index order, every window element that could still be the maximum of the current or any future window; values strictly decrease front to back, so `candidates[0]` is always the window maximum.
 
@@ -396,7 +496,23 @@ Indices strictly increase from front to back, so the oldest index is always at `
 >
 > **Signals:** "generate all valid sequences", constraint depends only on choices made so far
 
-#### Anchor: [Generate Parentheses](../../algorithms/22-generate-parentheses)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 22"
+  title="Generate Parentheses"
+  difficulty="medium"
+  localHref="../../algorithms/22-generate-parentheses"
+  neetcode="https://neetcode.io/problems/generate-parentheses/question"
+  leetcode="https://leetcode.com/problems/generate-parentheses/"
+>
+
+**Task:** Given an integer `n`, generate and return all combinations of `n` pairs of well-formed parentheses.
+
+**Example:** `n = 3` $\to$ `["((()))", "(()())", "(())()", "()(())", "()()()"]`; `n = 1` $\to$ `["()"]`.
+
+**Constraints:** $1 \le n \le 8$.
+
+</ProblemBrief>
 
 For turning any recursion into an explicit stack, see [Recursion vs Iteration](../recursion-and-iteration/#converting-recursion-to-iteration).
 

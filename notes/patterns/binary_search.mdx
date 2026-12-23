@@ -14,6 +14,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 
 # Binary Search
@@ -62,7 +63,23 @@ L=0, R=5 -> mid=2 (val 3 < 9)  -> L=3
 L=3, R=5 -> mid=4 (val 9 == 9) -> return 4
 ```
 
-#### Anchor: [Binary Search (LC 704)](https://leetcode.com/problems/binary-search/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 704"
+  title="Binary Search"
+  difficulty="easy"
+  localHref="../../algorithms/704-binary-search"
+  neetcode="https://neetcode.io/problems/binary-search/question"
+  leetcode="https://leetcode.com/problems/binary-search/"
+>
+
+**Task:** Given a strictly ascending integer array `nums` and an integer `target`, return `target`'s index if present, else `-1`.
+
+**Example:** `nums = [-1, 0, 3, 5, 9, 12], target = 9` $\to$ `4`; `target = 2` $\to$ `-1`.
+
+**Constraints:** $1 \le n \le 10^4$, all values unique and sorted ascending; must run in $O(\log n)$ time.
+
+</ProblemBrief>
 
 *(Also implemented locally in `binary_search.py` under `src/dsa_from_scratch/`.)*
 
@@ -137,7 +154,23 @@ mid=0  -> divmod(0, 4) = (0, 0) -> val=1  < 3  -> L=1
 mid=1  -> divmod(1, 4) = (0, 1) -> val=3  == 3 -> return True
 ```
 
-#### Anchor: [Search a 2D Matrix (LC 74)](https://leetcode.com/problems/search-a-2d-matrix/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 74"
+  title="Search a 2D Matrix"
+  difficulty="medium"
+  localHref="../../algorithms/74-search-a-2d-matrix"
+  neetcode="https://neetcode.io/problems/search-2d-matrix/question"
+  leetcode="https://leetcode.com/problems/search-a-2d-matrix/"
+>
+
+**Task:** Given an `m x n` integer matrix where each row is sorted non-decreasingly and the first integer of each row is strictly greater than the last integer of the previous row, return `True` if `target` is in `matrix`, else `False`.
+
+**Example:** `matrix = [[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], target = 3` $\to$ `True`.
+
+**Constraints:** $1 \le m, n \le 100$; must run in $O(\log(m \cdot n))$ time.
+
+</ProblemBrief>
 
 ```python
 def search_matrix(matrix: list[list[int]], target: int) -> bool:
@@ -218,7 +251,23 @@ speed=4 -> 1+2+2+3 = 8  <= 8 (True) -> R=4
 L=4, R=4 -> return 4
 ```
 
-#### Anchor: [Koko Eating Bananas (LC 875)](https://leetcode.com/problems/koko-eating-bananas/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 875"
+  title="Koko Eating Bananas"
+  difficulty="medium"
+  localHref="../../algorithms/875-koko-eating-bananas"
+  neetcode="https://neetcode.io/problems/eating-bananas/question"
+  leetcode="https://leetcode.com/problems/koko-eating-bananas/"
+>
+
+**Task:** Given banana `piles` and `h` hours, Koko picks an integer eating speed `k` (bananas/hour) and eats up to `k` bananas from one pile per hour. Return the minimum integer `k` that lets her finish all piles within `h` hours.
+
+**Example:** `piles = [3, 6, 7, 11], h = 8` $\to$ `4`.
+
+**Constraints:** $1 \le n \le 10^4$, $n \le h \le 10^9$, $1 \le \text{piles}[i] \le 10^9$.
+
+</ProblemBrief>
 
 ```python
 def min_eating_speed(piles: list[int], h: int) -> int:
@@ -302,7 +351,23 @@ L=4 (0), R=5 (1) -> mid=4 (0) <= 1 -> mid could be min        -> R=4
 L=4 == R=4 -> return nums[4] = 0
 ```
 
-#### Anchor: [Find Minimum in Rotated Sorted Array (LC 153)](https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 153"
+  title="Find Minimum in Rotated Sorted Array"
+  difficulty="medium"
+  localHref="../../algorithms/153-find-minimum-in-rotated-sorted-array"
+  neetcode="https://neetcode.io/problems/find-minimum-in-rotated-sorted-array/question"
+  leetcode="https://leetcode.com/problems/find-minimum-in-rotated-sorted-array/"
+>
+
+**Task:** Given a strictly ascending array `nums` of unique integers that has been right-rotated between `1` and `n` times (so it may be unrotated), return its minimum element.
+
+**Example:** `nums = [4, 5, 6, 7, 0, 1, 2]` $\to$ `0`; `[11, 13, 15, 17]` $\to$ `11`.
+
+**Constraints:** $1 \le n \le 5000$, all elements unique; must run in $O(\log n)$ time.
+
+</ProblemBrief>
 
 ```python
 def find_min(nums: list[int]) -> int:
@@ -373,7 +438,23 @@ L=4 (0), R=6 (2), mid=5 (1): left half [0..1] sorted, 0 in [0..1)     -> R=4
 L=4 (0), R=4 (0), mid=4 (0): nums[4] == 0 -> return 4
 ```
 
-#### Anchor: [Search in Rotated Sorted Array (LC 33)](https://leetcode.com/problems/search-in-rotated-sorted-array/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 33"
+  title="Search in Rotated Sorted Array"
+  difficulty="medium"
+  localHref="../../algorithms/33-search-in-rotated-sorted-array"
+  neetcode="https://neetcode.io/problems/find-target-in-rotated-sorted-array/question"
+  leetcode="https://leetcode.com/problems/search-in-rotated-sorted-array/"
+>
+
+**Task:** Given a distinct sorted array `nums` rotated at an unknown pivot and an integer `target`, return `target`'s index in `nums`, or `-1` if not found.
+
+**Example:** `nums = [4, 5, 6, 7, 0, 1, 2], target = 0` $\to$ `4`; `target = 3` $\to$ `-1`.
+
+**Constraints:** $1 \le n \le 5000$, all values unique; must run in $O(\log n)$ time.
+
+</ProblemBrief>
 
 ```python
 def search_rotated(nums: list[int], target: int) -> int:
@@ -455,7 +536,22 @@ get(timestamp=3):
   L=1, R=1 -> mid=1 (ts 4 > 3):  R=0 -> loop ends -> return "bar"
 ```
 
-#### Anchor: [Time Based Key-Value Store (LC 981)](https://leetcode.com/problems/time-based-key-value-store/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 981"
+  title="Time Based Key-Value Store"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/time-based-key-value-store/question"
+  leetcode="https://leetcode.com/problems/time-based-key-value-store/"
+>
+
+**Task:** Design a `TimeMap` supporting `set(key, value, timestamp)` and `get(key, timestamp)`, which returns the value saved for `key` with the largest `timestamp_prev <= timestamp`, or `""` if none exists.
+
+**Example:** `set("foo", "bar", 1) -> get("foo", 1) == "bar" -> get("foo", 3) == "bar" -> set("foo", "bar2", 4) -> get("foo", 4) == "bar2"`.
+
+**Constraints:** Up to $2 \cdot 10^5$ calls; all `timestamp` values passed to `set` are **strictly increasing**.
+
+</ProblemBrief>
 
 ```python
 from collections import defaultdict
@@ -549,7 +645,22 @@ i=2 -> j = 3 - 2 = 1
   3 <= 4 and 2 <= +inf -> valid! odd total -> max(3, 2) = 3.0
 ```
 
-#### Anchor: [Median of Two Sorted Arrays (LC 4)](https://leetcode.com/problems/median-of-two-sorted-arrays/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 4"
+  title="Median of Two Sorted Arrays"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/median-of-two-sorted-arrays/question"
+  leetcode="https://leetcode.com/problems/median-of-two-sorted-arrays/"
+>
+
+**Task:** Given two sorted integer arrays `nums1` and `nums2` of sizes `m` and `n`, return the median of the combined sorted sequence as a float.
+
+**Example:** `nums1 = [1, 3], nums2 = [2]` $\to$ `2.0`; `nums1 = [1, 2], nums2 = [3, 4]` $\to$ `2.5`.
+
+**Constraints:** $0 \le m, n \le 1000$, $1 \le m + n \le 2000$; overall runtime must be $O(\log(m + n))$.
+
+</ProblemBrief>
 
 ```python
 def find_median_sorted_arrays(nums1: list[int], nums2: list[int]) -> float:
@@ -657,7 +768,22 @@ upper_bound(8): L=0, R=6 -> mid=3 (8<=8 -> L=4) -> mid=5 (10>8 -> R=5) -> mid=4 
 nums[3] == 8 -> return [3, 5 - 1] = [3, 4]
 ```
 
-#### Anchor: [Find First and Last Position of Element in Sorted Array (LC 34)](https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 34"
+  title="Find First and Last Position of Element in Sorted Array"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/find-first-and-last-position-of-element-in-sorted-array/question"
+  leetcode="https://leetcode.com/problems/find-first-and-last-position-of-element-in-sorted-array/"
+>
+
+**Task:** Given a non-decreasing integer array `nums` and an integer `target`, return `[first, last]`—the starting and ending indices of `target`—or `[-1, -1]` if `target` is absent.
+
+**Example:** `nums = [5, 7, 7, 8, 8, 10], target = 8` $\to$ `[3, 4]`; `target = 6` $\to$ `[-1, -1]`.
+
+**Constraints:** $0 \le n \le 10^5$; must run in $O(\log n)$ time even when all elements are equal.
+
+</ProblemBrief>
 
 ```python
 def search_range(nums: list[int], target: int) -> list[int]:
@@ -742,7 +868,22 @@ L=4, R=5 -> mid=4 (5 < 6): rising right  -> L=5
 L=5 == R=5 -> return 5 (value 6)
 ```
 
-#### Anchor: [Find Peak Element (LC 162)](https://leetcode.com/problems/find-peak-element/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 162"
+  title="Find Peak Element"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/find-peak-element/question"
+  leetcode="https://leetcode.com/problems/find-peak-element/"
+>
+
+**Task:** Given an integer array `nums` where adjacent elements are unequal and out-of-bounds neighbors are $-\infty$, return the index of **any** peak element (`nums[i] > nums[i - 1]` and `nums[i] > nums[i + 1]`).
+
+**Example:** `nums = [1, 2, 1, 3, 5, 6, 4]` $\to$ `5` (value `6`; index `1` is also valid).
+
+**Constraints:** $1 \le n \le 1000$, `nums[i] != nums[i + 1]` for all valid `i`; must run in $O(\log n)$ time.
+
+</ProblemBrief>
 
 ```python
 def find_peak_element(nums: list[int]) -> int:
@@ -814,7 +955,22 @@ cap=12 -> [1..4]=10, [5,6]=11, [7]=7, [8]=8, [9]=9, [10]=10 -> 6 days > 5 (False
 cap=14 -> 6 days > 5 (False) -> L=15 == R=15 -> return 15
 ```
 
-#### Anchor: [Capacity To Ship Packages Within D Days (LC 1011)](https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 1011"
+  title="Capacity To Ship Packages Within D Days"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/capacity-to-ship-packages-within-d-days/question"
+  leetcode="https://leetcode.com/problems/capacity-to-ship-packages-within-d-days/"
+>
+
+**Task:** Packages with given `weights` must be loaded onto a conveyor belt **in order** over at most `days` days. Return the least daily weight capacity that ships all packages within `days` days.
+
+**Example:** `weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], days = 5` $\to$ `15`.
+
+**Constraints:** $1 \le \text{days} \le n \le 5 \cdot 10^4$, $1 \le \text{weights}[i] \le 500$; package order cannot be rearranged.
+
+</ProblemBrief>
 
 ```python
 def ship_within_days(weights: list[int], days: int) -> int:
@@ -894,7 +1050,22 @@ L=1 (0), R=3 (1), mid=2 (1): nums[left] (0) <= nums[mid] (1), 0 in [0..1) -> R=1
 L=1 (0), R=1 (0), mid=1 (0): nums[1] == 0 -> return True
 ```
 
-#### Anchor: [Search in Rotated Sorted Array II (LC 81)](https://leetcode.com/problems/search-in-rotated-sorted-array-ii/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 81"
+  title="Search in Rotated Sorted Array II"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/search-in-rotated-sorted-array-ii/question"
+  leetcode="https://leetcode.com/problems/search-in-rotated-sorted-array-ii/"
+>
+
+**Task:** Given a non-decreasing array `nums` (which **may contain duplicates**) rotated at an unknown pivot and an integer `target`, return `True` if `target` is in `nums`, else `False`.
+
+**Example:** `nums = [2, 5, 6, 0, 0, 1, 2], target = 0` $\to$ `True`; `target = 3` $\to$ `False`.
+
+**Constraints:** $1 \le n \le 5000$; duplicates break strict $O(\log n)$ worst-case halving ($O(\log n)$ average, $O(n)$ worst case).
+
+</ProblemBrief>
 
 ```python
 def search_rotated_with_dups(nums: list[int], target: int) -> bool:

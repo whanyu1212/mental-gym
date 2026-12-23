@@ -34,7 +34,7 @@ Point the user to these instead of re-explaining everything:
 - **Concept exercises** go in a scratch package outside the repo, as in
   `rust-start-here.md`: `cargo new --vcs none /tmp/<name>`, choosing a new name if it exists.
 - **Problem and data-structure work** goes in the repo's two crates, following the
-  repo's CLAUDE.md/AGENTS.md: register the file in its topic's `rust/mod.rs`, keep
+  repo's AGENTS.md: register the file in its topic's `rust/mod.rs`, keep
   unit tests in the same file, and leave the body as `todo!()` for the user to write.
   - `src/leetcode/`: problem solutions.
   - `src/dsa_from_scratch/`: data structures and algorithms from scratch; clean build output afterwards.
