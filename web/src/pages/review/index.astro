@@ -253,6 +253,7 @@ const deckJson = serializeReviewDeck(
 			let allRecords: ReviewRecord[] = [];
 			let session: ReviewSessionState = createReviewSession([]);
 			const sessionDismissedKeys = new Set<string>();
+			const sessionRequeuedKeys = new Set<string>();
 			let revealed = false;
 			let isRating = false;
 			let isSpreading = false;
@@ -344,7 +345,7 @@ const deckJson = serializeReviewDeck(
 						if (session.backlogCount > 0) {
 							progressEl.textContent = `Batch done · ${session.backlogCount} in backlog`;
 						} else if (dismissedCount > 0) {
-							progressEl.textContent = `Batch paused · ${dismissedCount} missed still due today`;
+							progressEl.textContent = `Batch done · ${dismissedCount} missed scheduled for tomorrow`;
 						} else {
 							progressEl.textContent = "All due cards complete";
 						}
@@ -358,7 +359,7 @@ const deckJson = serializeReviewDeck(
 						if (session.backlogCount > 0) {
 							parts.push(`${session.backlogCount} remaining in backlog`);
 						} else if (dismissedCount > 0) {
-							parts.push(`${dismissedCount} missed ${dismissedCount === 1 ? "card" : "cards"} still due today`);
+							parts.push(`${dismissedCount} missed ${dismissedCount === 1 ? "card" : "cards"} scheduled for tomorrow`);
 						}
 						completeSummaryEl.textContent = `${parts.join(" · ")}.`;
 						moreBtn.hidden = session.backlogCount === 0;
@@ -450,12 +451,15 @@ const deckJson = serializeReviewDeck(
 				showNoteStatus("");
 				syncNoteDirty();
 
+				const isRequeued = session.requeuedKeys.includes(current.problemKey);
 				const now = new Date();
 				for (const btn of ratingButtons) {
 					const q = Number(btn.dataset.quality) as ReviewQuality;
 					const preview = btn.querySelector<HTMLElement>("[data-preview]");
 					if (preview) {
-						preview.textContent = formatIntervalPreview(current, q, now);
+						preview.textContent = formatIntervalPreview(current, q, now, {
+							requeued: isRequeued,
+						});
 					}
 					btn.disabled = false;
 				}
@@ -575,7 +579,8 @@ const deckJson = serializeReviewDeck(
 
 					const now = new Date();
 					const today = localDateISO(now);
-					const updated = schedule(latestRecord, quality, { now });
+					const requeued = session.requeuedKeys.includes(currentKey);
+					const updated = schedule(latestRecord, quality, { now, requeued });
 					await putReviewAndEvent(updated, {
 						reviewedAt: now.toISOString(),
 						reviewDate: today,
@@ -590,6 +595,11 @@ const deckJson = serializeReviewDeck(
 						r.problemKey === updated.problemKey ? updated : r
 					);
 					const nextSession = advanceSession(session, updated, quality);
+					if (quality === 0 && !requeued) {
+						sessionRequeuedKeys.add(currentKey);
+					} else {
+						sessionRequeuedKeys.delete(currentKey);
+					}
 					for (const key of nextSession.dismissedKeys) {
 						sessionDismissedKeys.add(key);
 					}
@@ -617,6 +627,7 @@ const deckJson = serializeReviewDeck(
 						today: todayISO(),
 						cap,
 						excludeKeys: [...sessionDismissedKeys],
+						requeuedKeys: [...sessionRequeuedKeys],
 					});
 					renderCurrent();
 				} catch {

@@ -29,7 +29,12 @@ export function countOverdue(records: ReviewRecord[], today = todayISO()): numbe
 
 export function createReviewSession(
   allRecords: ReviewRecord[],
-  options: { today?: string; cap?: number; excludeKeys?: readonly string[] } = {}
+  options: {
+    today?: string;
+    cap?: number;
+    excludeKeys?: readonly string[];
+    requeuedKeys?: readonly string[];
+  } = {}
 ): ReviewSessionState {
   const today = options.today ?? todayISO();
   const cap = options.cap ?? DEFAULT_DAILY_CAP;
@@ -44,9 +49,16 @@ export function createReviewSession(
     cap,
   });
 
+  const queuedKeys = new Set(session.map((r) => r.problemKey));
+  const preservedRequeued = [
+    ...new Set(
+      (options.requeuedKeys ?? []).filter((key) => queuedKeys.has(key))
+    ),
+  ];
+
   return {
     queue: session,
-    requeuedKeys: [],
+    requeuedKeys: preservedRequeued,
     dismissedKeys: [...excluded],
     completedCount: 0,
     againCount: 0,
@@ -97,9 +109,15 @@ export function shouldOfferOverdueSpread(
 export function formatIntervalPreview(
   record: ReviewRecord,
   quality: ReviewQuality,
-  now?: Date
+  now?: Date,
+  options?: { requeued?: boolean; maxInterval?: number }
 ): string {
-  const { interval } = schedule(record, quality, { now, fuzz: false });
+  const { interval } = schedule(record, quality, {
+    now,
+    fuzz: false,
+    requeued: options?.requeued,
+    maxInterval: options?.maxInterval,
+  });
   if (interval === 0) return "Today";
   if (interval === 1) return "1d";
   return `${interval}d`;
