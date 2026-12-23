@@ -7,8 +7,10 @@ import {
   daysUntilDue,
   diffDaysISO,
   fuzzInterval,
+  interleaveByTopic,
   isWeakSpot,
   localDateISO,
+  MAX_INTERVAL_DAYS,
   schedule,
   selectDailySession,
   sortReviewQueue,
@@ -435,4 +437,234 @@ test("first-review Easy fuzzed upward still uses the 6-day second learning step"
   });
   assert.equal(secondEasyMax.repetitions, 2);
   assert.equal(secondEasyMax.interval, 7);
+});
+
+test("Good gradually recovers easeFactor at rep 3+ without overshooting or lowering high ease", () => {
+  const depressed = makeRecord({
+    repetitions: 0,
+    interval: 0,
+    easeFactor: 1.3,
+    lastReviewDate: "2026-11-26",
+  });
+
+  // Rep 1 and Rep 2 do not recover ease yet
+  const rep1 = schedule(depressed, 2, { now: NOW, fuzz: false });
+  assert.equal(rep1.repetitions, 1);
+  assert.equal(rep1.easeFactor, 1.3);
+
+  const rep2 = schedule(rep1, 2, { now: new Date(2026, 10, 28, 10, 0, 0), fuzz: false });
+  assert.equal(rep2.repetitions, 2);
+  assert.equal(rep2.easeFactor, 1.3);
+
+  // Rep 3+ recovers by +0.05
+  const rep3 = schedule(rep2, 2, { now: new Date(2026, 11, 1, 10, 0, 0), fuzz: false });
+  assert.equal(rep3.repetitions, 3);
+  assert.equal(rep3.easeFactor, 1.35);
+
+  // Caps at 2.5 when just below baseline
+  const nearBaseline = makeRecord({
+    repetitions: 3,
+    interval: 8,
+    easeFactor: 2.48,
+    lastReviewDate: "2026-11-19",
+  });
+  assert.equal(schedule(nearBaseline, 2, { now: NOW, fuzz: false }).easeFactor, 2.5);
+
+  // Leaves ease above 2.5 untouched
+  const highEase = makeRecord({
+    repetitions: 3,
+    interval: 8,
+    easeFactor: 2.8,
+    lastReviewDate: "2026-11-19",
+  });
+  assert.equal(schedule(highEase, 2, { now: NOW, fuzz: false }).easeFactor, 2.8);
+});
+
+test("requeued Again sets tomorrow due date without double-penalizing lapses or easeFactor", () => {
+  const initial = makeRecord({
+    repetitions: 3,
+    interval: 10,
+    easeFactor: 2.5,
+    lastReviewDate: "2026-11-17",
+    lapses: 0,
+  });
+
+  const firstMiss = schedule(initial, 0, { now: NOW, fuzz: false });
+  assert.equal(firstMiss.lapses, 1);
+  assert.equal(firstMiss.easeFactor, 2.3);
+  assert.equal(firstMiss.interval, 0);
+  assert.equal(firstMiss.dueDate, TODAY);
+
+  const secondMiss = schedule(firstMiss, 0, {
+    now: NOW,
+    fuzz: false,
+    requeued: true,
+  });
+  assert.equal(secondMiss.repetitions, 0);
+  assert.equal(secondMiss.lapses, 1);
+  assert.equal(secondMiss.easeFactor, 2.3);
+  assert.equal(secondMiss.interval, 1);
+  assert.equal(secondMiss.dueDate, addDaysISO(TODAY, 1));
+  assert.equal(secondMiss.lastReviewDate, TODAY);
+  assert.equal(secondMiss.lastRating, 0);
+
+  // Passing a requeued card with Good still behaves normally
+  const recovered = schedule(firstMiss, 2, {
+    now: NOW,
+    fuzz: false,
+    requeued: true,
+  });
+  assert.equal(recovered.repetitions, 1);
+  assert.equal(recovered.interval, 1);
+  assert.equal(recovered.dueDate, addDaysISO(TODAY, 1));
+  assert.equal(recovered.easeFactor, 2.3);
+});
+
+test("schedule caps intervals at MAX_INTERVAL_DAYS across fuzzing and supports custom maxInterval", () => {
+  const mature = makeRecord({
+    repetitions: 4,
+    interval: 60,
+    easeFactor: 2.5,
+    lastReviewDate: "2026-09-28",
+  });
+
+  assert.equal(
+    schedule(mature, 2, { now: NOW, fuzz: false }).interval,
+    MAX_INTERVAL_DAYS
+  );
+  assert.equal(
+    schedule(mature, 3, { now: NOW, random: () => 0.999999 }).interval,
+    MAX_INTERVAL_DAYS
+  );
+
+  // Card already at cap never exceeds cap or shrinks on min/max fuzz
+  const atCap = makeRecord({
+    repetitions: 5,
+    interval: MAX_INTERVAL_DAYS,
+    easeFactor: 2.5,
+    lastReviewDate: "2026-08-29",
+  });
+  assert.equal(
+    schedule(atCap, 2, { now: NOW, random: () => 0 }).interval,
+    MAX_INTERVAL_DAYS
+  );
+  assert.equal(
+    schedule(atCap, 2, { now: NOW, random: () => 0.999999 }).interval,
+    MAX_INTERVAL_DAYS
+  );
+
+  // Custom maxInterval override and NaN fallback
+  assert.equal(
+    schedule(mature, 2, { now: NOW, fuzz: false, maxInterval: 30 }).interval,
+    30
+  );
+  assert.equal(
+    schedule(makeRecord(), 3, { now: NOW, fuzz: false, maxInterval: 3 }).interval,
+    3
+  );
+  assert.equal(
+    schedule(mature, 2, { now: NOW, fuzz: false, maxInterval: Number.NaN }).interval,
+    MAX_INTERVAL_DAYS
+  );
+});
+
+test("interleaveByTopic separates same-topic cards and preserves urgency order within buckets", () => {
+  const cards: ReviewRecord[] = [
+    makeRecord({ problemKey: "algorithms:ll-1", group: "Linked List", interval: 1 }),
+    makeRecord({ problemKey: "algorithms:ll-2", group: "Linked List", interval: 1 }),
+    makeRecord({ problemKey: "algorithms:ll-3", group: "Linked List", interval: 2 }),
+    makeRecord({ problemKey: "algorithms:bs-1", group: "Binary Search", interval: 2 }),
+    makeRecord({ problemKey: "algorithms:sw-1", group: "Sliding Window", interval: 3 }),
+  ];
+
+  const snapshot = cards.map((c) => c.problemKey);
+  const interleaved = interleaveByTopic(cards);
+
+  assert.deepEqual(
+    interleaved.map((c) => c.problemKey),
+    [
+      "algorithms:ll-1",
+      "algorithms:bs-1",
+      "algorithms:ll-2",
+      "algorithms:sw-1",
+      "algorithms:ll-3",
+    ]
+  );
+  // Does not mutate input
+  assert.deepEqual(
+    cards.map((c) => c.problemKey),
+    snapshot
+  );
+
+  // Same group name across different domains counts as distinct topics
+  const crossDomain: ReviewRecord[] = [
+    makeRecord({ problemKey: "algorithms:a1", domain: "algorithms", group: "Core" }),
+    makeRecord({ problemKey: "algorithms:a2", domain: "algorithms", group: "Core" }),
+    makeRecord({ problemKey: "ml:m1", domain: "ml", group: "Core" }),
+  ];
+  assert.deepEqual(
+    interleaveByTopic(crossDomain).map((c) => c.problemKey),
+    ["algorithms:a1", "ml:m1", "algorithms:a2"]
+  );
+});
+
+test("selectDailySession selects top cap urgent cards first and interleaves topics within the batch", () => {
+  const records: ReviewRecord[] = [
+    makeRecord({
+      problemKey: "algorithms:ll-1",
+      title: "LL 1",
+      group: "Linked List",
+      lastReviewDate: "2026-11-26",
+      dueDate: TODAY,
+      interval: 1,
+    }),
+    makeRecord({
+      problemKey: "algorithms:ll-2",
+      title: "LL 2",
+      group: "Linked List",
+      lastReviewDate: "2026-11-26",
+      dueDate: TODAY,
+      interval: 1,
+    }),
+    makeRecord({
+      problemKey: "algorithms:bs-1",
+      title: "BS 1",
+      group: "Binary Search",
+      lastReviewDate: "2026-11-25",
+      dueDate: TODAY,
+      interval: 2,
+    }),
+    makeRecord({
+      problemKey: "algorithms:sw-1",
+      title: "SW 1",
+      group: "Sliding Window",
+      lastReviewDate: "2026-11-24",
+      dueDate: TODAY,
+      interval: 3,
+    }),
+    makeRecord({
+      problemKey: "algorithms:dp-1",
+      title: "DP 1",
+      group: "DP",
+      lastReviewDate: "2026-11-10",
+      dueDate: "2026-11-20",
+      interval: 10,
+    }),
+  ];
+
+  const { session, backlogCount } = selectDailySession(records, {
+    today: TODAY,
+    cap: 4,
+  });
+  assert.equal(backlogCount, 1);
+  // Most urgent 4 selected (dp-1 excluded to backlog), then interleaved so ll-1 and ll-2 are separated
+  assert.deepEqual(
+    session.map((r) => r.problemKey),
+    [
+      "algorithms:ll-1",
+      "algorithms:bs-1",
+      "algorithms:ll-2",
+      "algorithms:sw-1",
+    ]
+  );
 });
