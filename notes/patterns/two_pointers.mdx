@@ -14,6 +14,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import PalindromeCheckViz from '../../web/src/components/notes/PalindromeCheckViz.astro';
@@ -77,7 +78,23 @@ step 2: skip R past ' ' and ':' -> R=3 ('b')
 step 3: L == R -> loop exits, return True
 ```
 
-#### Anchor Problem: [Valid Palindrome](../../algorithms/125-valid-palindrome)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 125"
+  title="Valid Palindrome"
+  difficulty="easy"
+  localHref="../../algorithms/125-valid-palindrome"
+  neetcode="https://neetcode.io/problems/is-palindrome/question"
+  leetcode="https://leetcode.com/problems/valid-palindrome/"
+>
+
+**Task:** Given a string `s`, return `True` if it reads the same forward and backward after converting uppercase letters to lowercase and ignoring all non-alphanumeric characters.
+
+**Example:** `s = "A man, a plan, a canal: Panama"` $\to$ `True`; `s = "race a car"` $\to$ `False`.
+
+**Constraints:** $1 \le |s| \le 2 \cdot 10^5$, printable ASCII characters; aim for $O(1)$ extra space.
+
+</ProblemBrief>
 
 ```python
 def is_palindrome(s: str) -> bool:
@@ -166,7 +183,23 @@ L=1 (3),  R=3 (6)  -> 3 +  6 =  9 < 10  (eliminate  3 -> L=2)
 L=2 (4),  R=3 (6)  -> 4 +  6 = 10 == 10 (return 1-indexed [3, 4])
 ```
 
-#### Anchor Problem: [Two Sum II - Input Array Is Sorted](../../algorithms/167-two-sum-ii-input-array-is-sorted)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 167"
+  title="Two Sum II - Input Array Is Sorted"
+  difficulty="medium"
+  localHref="../../algorithms/167-two-sum-ii-input-array-is-sorted"
+  neetcode="https://neetcode.io/problems/two-integer-sum-ii/question"
+  leetcode="https://leetcode.com/problems/two-sum-ii-input-array-is-sorted/"
+>
+
+**Task:** Given a **1-indexed** array `numbers` sorted in non-decreasing order and an integer `target`, return the 1-indexed pair `[index1, index2]` ($1 \le \text{index1} < \text{index2} \le n$) summing to `target`.
+
+**Example:** `numbers = [2, 7, 11, 15], target = 9` $\to$ `[1, 2]`.
+
+**Constraints:** $2 \le n \le 3 \cdot 10^4$, exactly one solution exists, cannot reuse the same element, must use **$O(1)$ extra space**.
+
+</ProblemBrief>
 
 Note the **1-indexed** return contract: `[left + 1, right + 1]`.
 
@@ -262,7 +295,23 @@ L=1 (8), R=7 (3): min(8, 3) * 6 = 18, best = 49  (3 < 8 -> R=6)
 L=1 (8), R=6 (8): min(8, 8) * 5 = 40, best = 49  (equal -> R=5)
 ```
 
-#### Anchor Problem: [Container With Most Water](../../algorithms/11-container-with-most-water)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 11"
+  title="Container With Most Water"
+  difficulty="medium"
+  localHref="../../algorithms/11-container-with-most-water"
+  neetcode="https://neetcode.io/problems/max-water-container/question"
+  leetcode="https://leetcode.com/problems/container-with-most-water/"
+>
+
+**Task:** Given an integer array `height` of $n$ vertical lines at positions `0..n-1`, pick two lines that together with the x-axis hold the maximum area of water (`min(height[l], height[r]) * (r - l)`).
+
+**Example:** `height = [1, 8, 6, 2, 5, 4, 8, 3, 7]` $\to$ `49` (indices `1` and `8`).
+
+**Constraints:** $2 \le n \le 10^5$, $0 \le \text{height}[i] \le 10^4$; container may not be slanted.
+
+</ProblemBrief>
 
 ```python
 def max_area(height: list[int]) -> int:
@@ -369,7 +418,23 @@ i=2 (-1): nums[2] == nums[1]        -> skip duplicate anchor
 i=4  (1): nums[4] > 0               -> break (sorted positives can't sum to 0)
 ```
 
-#### Anchor Problem: [3Sum](../../algorithms/15-3sum)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 15"
+  title="3Sum"
+  difficulty="medium"
+  localHref="../../algorithms/15-3sum"
+  neetcode="https://neetcode.io/problems/three-integer-sum/question"
+  leetcode="https://leetcode.com/problems/3sum/"
+>
+
+**Task:** Given an integer array `nums`, return all **unique** triplets `[nums[i], nums[j], nums[k]]` with distinct indices (`i != j`, `i != k`, `j != k`) that sum to `0`.
+
+**Example:** `nums = [-1, 0, 1, 2, -1, -4]` $\to$ `[[-1, -1, 2], [-1, 0, 1]]`.
+
+**Constraints:** $3 \le n \le 3000$, $-10^5 \le \text{nums}[i] \le 10^5$; output must not contain duplicate triplets.
+
+</ProblemBrief>
 
 ```python
 def three_sum(nums: list[int]) -> list[list[int]]:
@@ -471,7 +536,23 @@ L=2, R=10, lmax=1, rmax=1: lmax<=rmax -> settle L=2 (h=0): lmax=1, +1 (total 1)
 ...after all 12 columns -> total = 6
 ```
 
-#### Anchor Problem: [Trapping Rain Water](../../algorithms/42-trapping-rain-water)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 42"
+  title="Trapping Rain Water"
+  difficulty="hard"
+  localHref="../../algorithms/42-trapping-rain-water"
+  neetcode="https://neetcode.io/problems/trapping-rain-water/question"
+  leetcode="https://leetcode.com/problems/trapping-rain-water/"
+>
+
+**Task:** Given `n` non-negative integers `height` representing an elevation map where each bar has width `1`, compute the total units of rain water trapped after raining.
+
+**Example:** `height = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]` $\to$ `6`.
+
+**Constraints:** $1 \le n \le 2 \cdot 10^4$, $0 \le \text{height}[i] \le 10^5$; optimal two-pointer solution uses $O(n)$ time and $O(1)$ space.
+
+</ProblemBrief>
 
 ```python
 def trap(height: list[int]) -> int:
@@ -580,7 +661,23 @@ Gentle warmups and NeetCode 250 breadth: in-place reversal & rotation, one-delet
   <ReverseRotateViz />
 </PatternVizModal>
 
-#### Warmup: [Reverse String](../../algorithms/344-reverse-string)
+<ProblemBrief
+  kicker="Warmup"
+  id="LC 344"
+  title="Reverse String"
+  difficulty="easy"
+  localHref="../../algorithms/344-reverse-string"
+  neetcode="https://neetcode.io/problems/reverse-string/question"
+  leetcode="https://leetcode.com/problems/reverse-string/"
+>
+
+**Task:** Reverse an input character array `s` **in place** without returning a new array.
+
+**Example:** `s = ["h", "e", "l", "l", "o"]` $\to$ `["o", "l", "l", "e", "h"]`.
+
+**Constraints:** $1 \le |s| \le 10^5$, printable ASCII characters; must use **$O(1)$ extra memory**.
+
+</ProblemBrief>
 
 ```python
 def reverse_string(s: list[str]) -> None:
@@ -591,7 +688,23 @@ def reverse_string(s: list[str]) -> None:
         right -= 1
 ```
 
-#### Deepen 1: [Rotate Array](../../algorithms/189-rotate-array)
+<ProblemBrief
+  kicker="Deepen 1"
+  id="LC 189"
+  title="Rotate Array"
+  difficulty="medium"
+  localHref="../../algorithms/189-rotate-array"
+  neetcode="https://neetcode.io/problems/rotate-array/question"
+  leetcode="https://leetcode.com/problems/rotate-array/"
+>
+
+**Task:** Given an integer array `nums`, rotate the array to the **right** by `k` steps in place.
+
+**Example:** `nums = [1, 2, 3, 4, 5, 6, 7], k = 3` $\to$ `[5, 6, 7, 1, 2, 3, 4]`.
+
+**Constraints:** $1 \le n \le 10^5$, $0 \le k \le 10^5$ (`k` may exceed `n`). Follow-up asks for **$O(1)$ extra space**.
+
+</ProblemBrief>
 
 Using $(XY)^R = Y^R X^R$, three in-place reversals rotate right by `k` in $O(1)$ space:
 
@@ -619,7 +732,23 @@ def rotate(nums: list[int], k: int) -> None:
     reverse_range(k, len(nums) - 1)
 ```
 
-#### Deepen 2: [Valid Palindrome II](../../algorithms/680-valid-palindrome-ii)
+<ProblemBrief
+  kicker="Deepen 2"
+  id="LC 680"
+  title="Valid Palindrome II"
+  difficulty="easy"
+  localHref="../../algorithms/680-valid-palindrome-ii"
+  neetcode="https://neetcode.io/problems/valid-palindrome-ii/question"
+  leetcode="https://leetcode.com/problems/valid-palindrome-ii/"
+>
+
+**Task:** Given a string `s`, return `True` if `s` can become a palindrome after deleting **at most one** character.
+
+**Example:** `s = "abca"` $\to$ `True` (delete `'c'` or `'b'`); `s = "abc"` $\to$ `False`.
+
+**Constraints:** $1 \le |s| \le 10^5$, lowercase English letters.
+
+</ProblemBrief>
 
 At the first mismatch (`s[left] != s[right]`), test skipping `left` OR skipping `right` using index bounds (no string slicing, keeping $O(1)$ space):
 
@@ -702,7 +831,23 @@ L=0 (1), R=2 (2): 1 + 2 = 3 <= 3 -> pair (1, 2)  (boats=2, L=1, R=1)
 L=1 (2), R=1 (2): single person  -> 2 goes alone (boats=3, L=1, R=0)
 ```
 
-#### Anchor Problem: [Boats to Save People](../../algorithms/881-boats-to-save-people)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 881"
+  title="Boats to Save People"
+  difficulty="medium"
+  localHref="../../algorithms/881-boats-to-save-people"
+  neetcode="https://neetcode.io/problems/boats-to-save-people/question"
+  leetcode="https://leetcode.com/problems/boats-to-save-people/"
+>
+
+**Task:** Given `people[i]` weights and a boat weight `limit`, return the minimum number of boats needed when each boat carries **at most 2 people** with combined weight `<= limit`.
+
+**Example:** `people = [3, 2, 2, 1], limit = 3` $\to$ `3` (`(1, 2)`, `(2)`, `(3)`).
+
+**Constraints:** $1 \le n \le 5 \cdot 10^4$, $1 \le \text{people}[i] \le \text{limit} \le 3 \cdot 10^4$.
+
+</ProblemBrief>
 
 ```python
 def num_rescue_boats(people: list[int], limit: int) -> int:
@@ -784,7 +929,41 @@ R=3 (3): 3 != nums[1]=2 -> keep    nums[2]=3, W=3
 R=4 (3): 3 == nums[2]=3 -> skip    W=3 -> return 3
 ```
 
-#### Anchor: [Remove Duplicates from Sorted Array](../../algorithms/26-remove-duplicates-from-sorted-array) & [II](../../algorithms/80-remove-duplicates-from-sorted-array-ii)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 26"
+  title="Remove Duplicates from Sorted Array"
+  difficulty="easy"
+  localHref="../../algorithms/26-remove-duplicates-from-sorted-array"
+  neetcode="https://neetcode.io/problems/remove-duplicates-from-sorted-array/question"
+  leetcode="https://leetcode.com/problems/remove-duplicates-from-sorted-array/"
+>
+
+**Task:** Given a non-decreasing integer array `nums`, remove duplicates **in place** so each unique value appears once (preserving order), and return the count `k` of unique elements in `nums[:k]`.
+
+**Example:** `nums = [0, 0, 1, 1, 1, 2, 2, 3, 3, 4]` $\to$ `k = 5`, `nums[:5] = [0, 1, 2, 3, 4]`.
+
+**Constraints:** $1 \le n \le 3 \cdot 10^4$, $O(1)$ extra space; entries after index `k - 1` are ignored.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Deepen"
+  id="LC 80"
+  title="Remove Duplicates from Sorted Array II"
+  difficulty="medium"
+  localHref="../../algorithms/80-remove-duplicates-from-sorted-array-ii"
+  neetcode="https://neetcode.io/problems/remove-duplicates-from-sorted-array-ii/question"
+  leetcode="https://leetcode.com/problems/remove-duplicates-from-sorted-array-ii/"
+>
+
+**Task:** Given a non-decreasing integer array `nums`, remove excess duplicates **in place** so each unique element appears **at most twice**, and return the new length `k` for `nums[:k]`.
+
+**Example:** `nums = [1, 1, 1, 2, 2, 3]` $\to$ `k = 5`, `nums[:5] = [1, 1, 2, 2, 3]`.
+
+**Constraints:** $1 \le n \le 3 \cdot 10^4$, must use **$O(1)$ extra memory**; entries beyond `nums[:k]` are ignored.
+
+</ProblemBrief>
 
 ```python
 # Generalized for at most k copies (k=1 is LC 26, k=2 is LC 80)
@@ -854,7 +1033,23 @@ At `write = 0` and `write = 1`, `nums[write - 2]` wraps around to `nums[-2]` and
   <MergeTwoViz />
 </PatternVizModal>
 
-#### Deepen: [Merge Sorted Array](../../algorithms/88-merge-sorted-array)
+<ProblemBrief
+  kicker="Deepen"
+  id="LC 88"
+  title="Merge Sorted Array"
+  difficulty="easy"
+  localHref="../../algorithms/88-merge-sorted-array"
+  neetcode="https://neetcode.io/problems/merge-sorted-array/question"
+  leetcode="https://leetcode.com/problems/merge-sorted-array/"
+>
+
+**Task:** Merge non-decreasing arrays `nums1` (first `m` valid elements followed by `n` trailing zeros) and `nums2` (`n` elements) into `nums1` **in place** in non-decreasing order.
+
+**Example:** `nums1 = [1, 2, 3, 0, 0, 0], m = 3, nums2 = [2, 5, 6], n = 3` $\to$ `nums1 = [1, 2, 2, 3, 5, 6]`.
+
+**Constraints:** $0 \le m, n \le 200$, $1 \le m + n \le 200$; follow-up requires **$O(m + n)$ time and $O(1)$ extra space**.
+
+</ProblemBrief>
 
 **Worked trace (`nums1 = [1, 2, 3, _, _, _], nums2 = [2, 5, 6]`):**
 
@@ -885,10 +1080,25 @@ def merge(nums1: list[int], m: int, nums2: list[int], n: int) -> None:
         write -= 1
 ```
 
-<details>
-<summary>Warmup: Merge Strings Alternately (LC 1768)</summary>
+<ProblemBrief
+  kicker="Warmup"
+  id="LC 1768"
+  title="Merge Strings Alternately"
+  difficulty="easy"
+  localHref="../../algorithms/1768-merge-strings-alternately"
+  neetcode="https://neetcode.io/problems/merge-strings-alternately/question"
+  leetcode="https://leetcode.com/problems/merge-strings-alternately/"
+>
 
-[Merge Strings Alternately](../../algorithms/1768-merge-strings-alternately) advances `i` and `j` in lockstep, then appends remaining tails:
+**Task:** Given two strings `word1` and `word2`, merge them by alternating characters starting with `word1`, then append any leftover tail from the longer string.
+
+**Example:** `word1 = "ab", word2 = "pqrs"` $\to$ `"apbqrs"`.
+
+**Constraints:** $1 \le |\text{word1}|, |\text{word2}| \le 100$, lowercase English letters.
+
+</ProblemBrief>
+
+Advance `i` and `j` in lockstep, then append the remaining tails:
 
 ```python
 def merge_alternately(word1: str, word2: str) -> str:
@@ -903,8 +1113,6 @@ def merge_alternately(word1: str, word2: str) -> str:
     result.append(word2[j:])
     return "".join(result)
 ```
-
-</details>
 
 #### Check Yourself
 
@@ -955,7 +1163,23 @@ At every step `write - p1 = p2 + 1`. While `p2 >= 0`, `write` stays strictly ahe
 >
 > **Signals:** "all unique quadruplets summing to target"
 
-#### Anchor Problem: [4Sum](../../algorithms/18-4sum)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 18"
+  title="4Sum"
+  difficulty="medium"
+  localHref="../../algorithms/18-4sum"
+  neetcode="https://neetcode.io/problems/4sum/question"
+  leetcode="https://leetcode.com/problems/4sum/"
+>
+
+**Task:** Given an integer array `nums` and an integer `target`, return all **unique** quadruplets `[nums[a], nums[b], nums[c], nums[d]]` with distinct indices summing to `target`.
+
+**Example:** `nums = [1, 0, -1, 0, -2, 2], target = 0` $\to$ `[[-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]`.
+
+**Constraints:** $1 \le n \le 200$, $-10^9 \le \text{nums}[i], \text{target} \le 10^9$ (`target` can be negative; 4-sums can overflow 32-bit ints).
+
+</ProblemBrief>
 
 ```python
 def four_sum(nums: list[int], target: int) -> list[list[int]]:

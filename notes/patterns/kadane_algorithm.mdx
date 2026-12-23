@@ -16,6 +16,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 
 # Kadane's Algorithm
@@ -102,7 +103,23 @@ best = max(best, current)
 current = max(current, 0) + x
 ```
 
-#### Canonical Implementation — [Maximum Subarray](../../algorithms/53-maximum-subarray/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 53"
+  title="Maximum Subarray"
+  difficulty="medium"
+  localHref="../../algorithms/53-maximum-subarray"
+  neetcode="https://neetcode.io/problems/maximum-subarray/question"
+  leetcode="https://leetcode.com/problems/maximum-subarray/"
+>
+
+**Task:** Given an integer array `nums`, find the non-empty contiguous subarray with the largest sum and return its sum.
+
+**Example:** `nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]` $\to$ `6` (subarray `[4, -1, 2, 1]`).
+
+**Constraints:** $1 \le n \le 10^5$, $-10^4 \le \text{nums}[i] \le 10^4$. Array may contain all negative values.
+
+</ProblemBrief>
 
 ```python
 def max_subarray_sum(nums: list[int]) -> int:
@@ -258,7 +275,23 @@ Once you own the "best ending here" state definition, these four extensions show
 >
 > **Signals:** "circular array", "wraps around end to start", "minimum subarray sum"
 
-#### Anchor: [Maximum Sum Circular Subarray](../../algorithms/918-maximum-sum-circular-subarray/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 918"
+  title="Maximum Sum Circular Subarray"
+  difficulty="medium"
+  localHref="../../algorithms/918-maximum-sum-circular-subarray"
+  neetcode="https://neetcode.io/problems/maximum-sum-circular-subarray/question"
+  leetcode="https://leetcode.com/problems/maximum-sum-circular-subarray/"
+>
+
+**Task:** Given a circular integer array `nums` where the end connects back to the start, return the maximum possible sum of a non-empty subarray (each index may be included at most once).
+
+**Example:** `nums = [5, -3, 5]` $\to$ `10` (wrapped `[5, 5]`); `nums = [-3, -2, -3]` $\to$ `-2`.
+
+**Constraints:** $1 \le n \le 3 \cdot 10^4$, $-3 \cdot 10^4 \le \text{nums}[i] \le 3 \cdot 10^4$.
+
+</ProblemBrief>
 
 Every non-empty subarray in a circular array is either:
 - **Case 1 (normal / non-wrapping):** Solved directly by standard Kadane (`max_sum`).
@@ -322,6 +355,23 @@ It flips `max` to `min`: `cur_min = min(cur_min + x, x)` keeps a prior prefix on
 | **Maximum Sum Rectangle** | Fix top/bottom rows `(r1, r2)`, sum each column into 1D array, run Kadane | Reduces a 2D matrix optimization to 1D Kadane |
 | **Stock-price differences** | Convert `prices` to `prices[i] - prices[i - 1]` deltas and run Kadane | Equivalent to [Best Time to Buy and Sell Stock](../../algorithms/121-best-time-to-buy-and-sell-stock/) |
 | **Divide-and-Conquer Max Subarray** | Combine `(left_best, right_best, best_prefix, best_suffix, total)` | Alternative $O(n \log n)$ / Segment-Tree view of subarray state |
+
+<ProblemBrief
+  kicker="Variant"
+  id="LC 152"
+  title="Maximum Product Subarray"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/maximum-product-subarray/question"
+  leetcode="https://leetcode.com/problems/maximum-product-subarray/"
+>
+
+**Task:** Given an integer array `nums`, find the non-empty contiguous subarray with the largest product and return that product.
+
+**Example:** `nums = [2, 3, -2, 4]` $\to$ `6` (`[2, 3]`); `nums = [-2, 0, -1]` $\to$ `0`.
+
+**Constraints:** $1 \le n \le 2 \cdot 10^4$, $-10 \le \text{nums}[i] \le 10$; the answer fits in a 32-bit signed integer.
+
+</ProblemBrief>
 
 #### Check Yourself
 

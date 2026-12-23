@@ -14,6 +14,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import MergeTwoSortedListsAnimation from '../../web/src/components/MergeTwoSortedListsAnimation.astro';
@@ -66,7 +67,23 @@ step 2: nxt=3  | 2 -> 1    | prev=2, curr=3 -> None
 step 3: nxt=None | 3 -> 2  | prev=3, curr=None -> return prev (3 -> 2 -> 1)
 ```
 
-#### Anchor: [Reverse Linked List (LC 206)](https://leetcode.com/problems/reverse-linked-list/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 206"
+  title="Reverse Linked List"
+  difficulty="easy"
+  localHref="../../algorithms/206-reverse-linked-list"
+  neetcode="https://neetcode.io/problems/reverse-a-linked-list/question"
+  leetcode="https://leetcode.com/problems/reverse-linked-list/"
+>
+
+**Task:** Given the `head` of a singly linked list, reverse the list and return the new head.
+
+**Example:** `1 -> 2 -> 3 -> 4 -> 5` $\to$ `5 -> 4 -> 3 -> 2 -> 1` (and `[]` $\to$ `[]`).
+
+**Constraints:** $0 \le n \le 5000$. Follow-up asks for both iterative ($O(1)$ space) and recursive solutions.
+
+</ProblemBrief>
 
 *(Also implemented locally in `linked_list_patterns.py` under `src/dsa_from_scratch/linked_list/python/`.)*
 
@@ -151,7 +168,23 @@ dummy -> None, tail=dummy
 tail.next = l2 (4) -> return dummy.next: 1 -> 1 -> 2 -> 3 -> 4 -> 4
 ```
 
-#### Anchor: [Merge Two Sorted Lists (LC 21)](../../algorithms/21-merge-two-sorted-lists)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 21"
+  title="Merge Two Sorted Lists"
+  difficulty="easy"
+  localHref="../../algorithms/21-merge-two-sorted-lists"
+  neetcode="https://neetcode.io/problems/merge-two-sorted-linked-lists/question"
+  leetcode="https://leetcode.com/problems/merge-two-sorted-lists/"
+>
+
+**Task:** Merge two sorted singly linked lists `list1` and `list2` into one sorted list by splicing together their existing nodes, and return its head.
+
+**Example:** `list1 = [1, 2, 4]`, `list2 = [1, 3, 4]` $\to$ `[1, 1, 2, 3, 4, 4]`.
+
+**Constraints:** Each list has $0 \le n \le 50$ nodes in non-decreasing order. Either or both inputs can be `None`.
+
+</ProblemBrief>
 
 ```python
 def merge_two_lists(
@@ -173,7 +206,24 @@ def merge_two_lists(
     return dummy.next
 ```
 
-#### Scaling to $k$ lists — [Merge k Sorted Lists (LC 23 · Hard)](https://leetcode.com/problems/merge-k-sorted-lists/)
+#### Scaling to $k$ lists
+
+<ProblemBrief
+  kicker="Scale-up"
+  id="LC 23"
+  title="Merge k Sorted Lists"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/merge-k-sorted-linked-lists/question"
+  leetcode="https://leetcode.com/problems/merge-k-sorted-lists/"
+>
+
+**Task:** Given an array `lists` of $k$ sorted singly linked lists, merge all of them into one sorted linked list and return its head.
+
+**Example:** `lists = [[1, 4, 5], [1, 3, 4], [2, 6]]` $\to$ `[1, 1, 2, 3, 4, 4, 5, 6]`.
+
+**Constraints:** $0 \le k \le 10^4$, total nodes $N \le 10^4$; `lists` or any entry inside it may be empty.
+
+</ProblemBrief>
 
 Merging lists one-by-one into an accumulator repeats work across earlier nodes and degrades to $O(N \cdot k)$. Two clean $O(N \log k)$ upgrades:
 
@@ -259,7 +309,22 @@ Phase 2 (find cycle entry, both step by 1):
   s1: p1=2, p2=2          -> entry is node 2
 ```
 
-#### Anchor: [Linked List Cycle (LC 141)](https://leetcode.com/problems/linked-list-cycle/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 141"
+  title="Linked List Cycle"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/linked-list-cycle-detection/question"
+  leetcode="https://leetcode.com/problems/linked-list-cycle/"
+>
+
+**Task:** Given `head`, return `True` if some node can be reached again by continuously following `.next` pointers, else `False`.
+
+**Example:** `3 -> 2 -> 0 -> -4 -> (back to 2)` $\to$ `True`.
+
+**Constraints:** $0 \le n \le 10^4$. Follow-up requires $O(1)$ extra memory.
+
+</ProblemBrief>
 
 *(Also implemented locally in `linked_list_patterns.py` under `src/dsa_from_scratch/linked_list/python/`.)*
 
@@ -276,7 +341,24 @@ def has_cycle(head: ListNode | None) -> bool:
     return False
 ```
 
-#### One-Pass Midpoint — [Middle of the Linked List (LC 876)](https://leetcode.com/problems/middle-of-the-linked-list/)
+#### One-Pass Midpoint
+
+<ProblemBrief
+  kicker="Midpoint"
+  id="LC 876"
+  title="Middle of the Linked List"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/middle-of-the-linked-list/question"
+  leetcode="https://leetcode.com/problems/middle-of-the-linked-list/"
+>
+
+**Task:** Given a non-empty singly linked list `head`, return its middle node. If there are two middle nodes (even length), return the **second** middle node.
+
+**Example:** `[1, 2, 3, 4, 5]` $\to$ node `3`; `[1, 2, 3, 4, 5, 6]` $\to$ node `4`.
+
+**Constraints:** $1 \le n \le 100$.
+
+</ProblemBrief>
 
 When the list has no cycle, `fast` reaches the end in $\lfloor n / 2 \rfloor$ iterations, leaving `slow` at the midpoint (`findMiddle` in `linked_list_patterns.py`):
 
@@ -289,7 +371,41 @@ def middle_node(head: ListNode | None) -> ListNode | None:
     return slow
 ```
 
-#### Floyd's Phase 2 — [Linked List Cycle II (LC 142)](https://leetcode.com/problems/linked-list-cycle-ii/) & [Find the Duplicate Number (LC 287 · Medium)](https://leetcode.com/problems/find-the-duplicate-number/)
+#### Floyd's Phase 2 — Cycle Entry & Implicit Graph
+
+<ProblemBrief
+  kicker="Phase 2"
+  id="LC 142"
+  title="Linked List Cycle II"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/linked-list-cycle-ii/question"
+  leetcode="https://leetcode.com/problems/linked-list-cycle-ii/"
+>
+
+**Task:** Given `head`, return the **exact node where the cycle begins**, or `None` if there is no cycle. Do not modify the linked list.
+
+**Example:** `3 -> 2 -> 0 -> -4 -> (back to 2)` $\to$ node `2`.
+
+**Constraints:** $0 \le n \le 10^4$; $O(1)$ extra memory follow-up.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Phase 2"
+  id="LC 287"
+  title="Find the Duplicate Number"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/find-duplicate-integer/question"
+  leetcode="https://leetcode.com/problems/find-the-duplicate-number/"
+>
+
+**Task:** Given `nums` containing $n + 1$ integers where every value is in `[1, n]`, return the single repeated number (it may repeat two or more times).
+
+**Example:** `nums = [1, 3, 4, 2, 2]` $\to$ `2`.
+
+**Constraints:** $1 \le n \le 10^5$. **Do not modify `nums`** and use only **$O(1)$ extra space**.
+
+</ProblemBrief>
 
 - **Explicit list ([LC 142](https://leetcode.com/problems/linked-list-cycle-ii/)):** Run Phase 1 (`while fast and fast.next`); if `slow is fast` never triggers, return `None`. Otherwise reset `p1 = head` and advance `p1 = p1.next`, `slow = slow.next` until `p1 is slow`—returning the cycle entry node.
 - **Implicit index graph ([LC 287](https://leetcode.com/problems/find-the-duplicate-number/)):** Treat `nums` (length $n + 1$, values in `1..n`) as `i -> nums[i]`. By the Pigeonhole Principle a cycle always exists; index `0` is never pointed to (values are $\ge 1$) so `0` sits outside the cycle, and the duplicated value has in-degree $\ge 2$—making it the **exact cycle entry**!
@@ -382,7 +498,22 @@ Two distinct nodes in an acyclic list can hold the same integer value. Cycle det
    done -> 1 -> 5 -> 2 -> 4 -> 3 -> None
 ```
 
-#### Anchor: [Reorder List (LC 143)](https://leetcode.com/problems/reorder-list/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 143"
+  title="Reorder List"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/reorder-linked-list/question"
+  leetcode="https://leetcode.com/problems/reorder-list/"
+>
+
+**Task:** Given $L_0 \to L_1 \to \dots \to L_{n-1} \to L_n$, reorder the nodes **in place** to $L_0 \to L_n \to L_1 \to L_{n-1} \to L_2 \to L_{n-2} \to \dots$
+
+**Example:** `1 -> 2 -> 3 -> 4 -> 5` $\to$ `1 -> 5 -> 2 -> 4 -> 3`.
+
+**Constraints:** $1 \le n \le 5 \cdot 10^4$. Rewire pointers directly—do not modify node `.val` fields.
+
+</ProblemBrief>
 
 ```python
 def reorder_list(head: ListNode | None) -> None:
@@ -472,7 +603,22 @@ unlink: slow.next = slow.next.next  (3 -> 5, skipping 4)
 return dummy.next
 ```
 
-#### Anchor: [Remove Nth Node From End of List (LC 19)](https://leetcode.com/problems/remove-nth-node-from-end-of-list/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 19"
+  title="Remove Nth Node From End of List"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/remove-node-from-end-of-linked-list/question"
+  leetcode="https://leetcode.com/problems/remove-nth-node-from-end-of-list/"
+>
+
+**Task:** Given `head` and an integer `n`, remove the $n$-th node from the **end** of the list and return its head.
+
+**Example:** `head = [1, 2, 3, 4, 5], n = 2` $\to$ `[1, 2, 3, 5]`; `head = [1], n = 1` $\to$ `[]`.
+
+**Constraints:** $1 \le \text{len} \le 30$, $1 \le n \le \text{len}$. Follow-up asks for a **single pass**.
+
+</ProblemBrief>
 
 ```python
 def remove_nth_from_end(head: ListNode | None, n: int) -> ListNode | None:
@@ -547,7 +693,22 @@ step 3: 3 + 4 + 1 = 8  -> digit 8, carry 0 | res: 7 -> 0 -> 8
 l1=None, l2=None, carry=0 -> return dummy.next (807)
 ```
 
-#### Anchor: [Add Two Numbers (LC 2)](https://leetcode.com/problems/add-two-numbers/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 2"
+  title="Add Two Numbers"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/add-two-numbers/question"
+  leetcode="https://leetcode.com/problems/add-two-numbers/"
+>
+
+**Task:** Two non-empty linked lists represent non-negative integers with digits stored in **reverse order** (1 digit per node). Add the two numbers and return the sum as a linked list in the same reverse order.
+
+**Example:** `[2, 4, 3] + [5, 6, 4]` ($342 + 465$) $\to$ `[7, 0, 8]` ($807$).
+
+**Constraints:** $1 \le \text{len} \le 100$ nodes per list; no leading zeros except the number `0` itself.
+
+</ProblemBrief>
 
 ```python
 def add_two_numbers(
@@ -636,7 +797,22 @@ Pass 2 (wire):
 return clones[A]
 ```
 
-#### Anchor: [Copy List with Random Pointer (LC 138)](https://leetcode.com/problems/copy-list-with-random-pointer/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 138"
+  title="Copy List with Random Pointer"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/copy-linked-list-with-random-pointer/question"
+  leetcode="https://leetcode.com/problems/copy-list-with-random-pointer/"
+>
+
+**Task:** Construct a **deep copy** of a linked list where each node has both `.next` and a `.random` pointer (pointing to any node in the list or `None`).
+
+**Example:** `[[7, null], [13, 0], [11, 4], [10, 2], [1, 0]]` $\to$ brand-new nodes with identical structure.
+
+**Constraints:** $0 \le n \le 1000$. No pointer in the copied list may reference any node from the original list, and values are not unique.
+
+</ProblemBrief>
 
 ```python
 class Node:
@@ -727,7 +903,22 @@ cache = { 1: node(1,1), 2: node(2,2) }
 evict on overflow -> _remove(self.left.next) and del cache[lru.key]
 ```
 
-#### Anchor: [LRU Cache (LC 146)](https://leetcode.com/problems/lru-cache/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 146"
+  title="LRU Cache"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/lru-cache/question"
+  leetcode="https://leetcode.com/problems/lru-cache/"
+>
+
+**Task:** Design `LRUCache(capacity)` supporting `get(key)` (return value or `-1`, marking key most recently used) and `put(key, value)` (insert or update; if over capacity, evict the **least recently used** key).
+
+**Example:** `cap=2`: `put(1,1), put(2,2), get(1)->1, put(3,3)` evicts key `2`, so `get(2)->-1`.
+
+**Constraints:** $1 \le \text{capacity} \le 3000$, up to $2 \cdot 10^5$ calls. Both `get` and `put` must run in **$O(1)$ average time**.
+
+</ProblemBrief>
 
 ```python
 class _DNode:
@@ -841,7 +1032,22 @@ group 3: probe 2 steps from 3 -> hits None (only [5]) -> stop!
 result: 2 -> 1 -> 4 -> 3 -> 5
 ```
 
-#### Anchor: [Reverse Nodes in k-Group (LC 25)](https://leetcode.com/problems/reverse-nodes-in-k-group/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 25"
+  title="Reverse Nodes in k-Group"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/reverse-nodes-in-k-group/question"
+  leetcode="https://leetcode.com/problems/reverse-nodes-in-k-group/"
+>
+
+**Task:** Given `head` and integer `k`, reverse the nodes of the list `k` at a time and return the modified head.
+
+**Example:** `head = [1, 2, 3, 4, 5], k = 2` $\to$ `[2, 1, 4, 3, 5]`; with `k = 3` $\to$ `[3, 2, 1, 4, 5]`.
+
+**Constraints:** $1 \le k \le n \le 5000$. Leave any trailing group with fewer than `k` nodes unchanged; rewire nodes directly (don't swap values) in **$O(1)$ extra memory**.
+
+</ProblemBrief>
 
 ```python
 def reverse_k_group(head: ListNode | None, k: int) -> ListNode | None:
@@ -945,7 +1151,22 @@ move 4 after 1: 1 -> 4 -> 3 -> [2] -> 5
 return dummy.next
 ```
 
-#### Anchor: [Reverse Linked List II (LC 92)](https://leetcode.com/problems/reverse-linked-list-ii/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 92"
+  title="Reverse Linked List II"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/reverse-linked-list-ii/question"
+  leetcode="https://leetcode.com/problems/reverse-linked-list-ii/"
+>
+
+**Task:** Given `head` and 1-indexed integers `left <= right`, reverse only the nodes from position `left` to `right` and return the list head.
+
+**Example:** `head = [1, 2, 3, 4, 5], left = 2, right = 4` $\to$ `[1, 4, 3, 2, 5]`.
+
+**Constraints:** $1 \le \text{left} \le \text{right} \le n \le 500$. Follow-up asks to do it in **one pass** and $O(1)$ extra space.
+
+</ProblemBrief>
 
 ```python
 def reverse_between(
@@ -1020,7 +1241,22 @@ b path: 5 -> 6 -> 1 -> 8 -> 4 -> None -> 4 -> 1 -> 8  (step 8)
 a is b -> return node 8!  (If disjoint, both hit None together after len(A)+len(B) steps.)
 ```
 
-#### Anchors: [Palindrome Linked List (LC 234)](https://leetcode.com/problems/palindrome-linked-list/) & [Intersection of Two Linked Lists (LC 160)](https://leetcode.com/problems/intersection-of-two-linked-lists/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 160"
+  title="Intersection of Two Linked Lists"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/intersection-of-two-linked-lists/question"
+  leetcode="https://leetcode.com/problems/intersection-of-two-linked-lists/"
+>
+
+**Task:** Given heads `headA` and `headB` of two acyclic singly linked lists, return the **shared node** where they intersect (by reference), or `None` if disjoint.
+
+**Example:** `A = 4 -> 1 -> [8 -> 4 -> 5]`, `B = 5 -> 6 -> 1 -> [8 -> 4 -> 5]` $\to$ node `8`.
+
+**Constraints:** Lists must retain their original structure. Follow-up requires $O(m + n)$ time and **$O(1)$ space**.
+
+</ProblemBrief>
 
 ```python
 def get_intersection_node(
@@ -1032,6 +1268,23 @@ def get_intersection_node(
         b = b.next if b else headA
     return a
 ```
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 234"
+  title="Palindrome Linked List"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/palindrome-linked-list/question"
+  leetcode="https://leetcode.com/problems/palindrome-linked-list/"
+>
+
+**Task:** Given `head` of a singly linked list, return `True` if its node values read the same forward and backward, else `False`.
+
+**Example:** `[1, 2, 2, 1]` $\to$ `True`; `[1, 2]` $\to$ `False`.
+
+**Constraints:** $1 \le n \le 10^5$. Follow-up requires $O(n)$ time and **$O(1)$ extra space**.
+
+</ProblemBrief>
 
 ```python
 def is_palindrome(head: ListNode | None) -> bool:
@@ -1107,7 +1360,22 @@ Reversing the second half alters the caller's list in place. If the caller reuse
 - `src/dsa_from_scratch/linked_list/python/singly_linked_list.py` — Raw `head: ListNode | None` without a dummy (notice how every insert/delete needs an `if position == 0:` branch).
 - `src/dsa_from_scratch/linked_list/python/doubly_linked_list.py` — Bidirectional list with `head`/`tail` and half-distance `access()` from whichever end is closer.
 
-#### Anchor: [Design Linked List (LC 707)](https://leetcode.com/problems/design-linked-list/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 707"
+  title="Design Linked List"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/design-linked-list/question"
+  leetcode="https://leetcode.com/problems/design-linked-list/"
+>
+
+**Task:** Implement `MyLinkedList` (0-indexed) with `get(index)` (return `-1` if invalid), `addAtHead(val)`, `addAtTail(val)`, `addAtIndex(index, val)` (no-op if `index > size`; append if `index == size`), and `deleteAtIndex(index)`.
+
+**Example:** `addAtHead(1) -> addAtTail(3) -> addAtIndex(1, 2) -> get(1) == 2 -> deleteAtIndex(1) -> get(1) == 3`.
+
+**Constraints:** Up to $2000$ method calls; avoid using built-in `LinkedList` libraries.
+
+</ProblemBrief>
 
 ```python
 class _Node:
@@ -1212,7 +1480,22 @@ sort:   [2 -> 4]  and  [1 -> 3]
 merge:  1 -> 2 -> 3 -> 4           (exact Sprint 2 helper)
 ```
 
-#### Anchor: [Sort List (LC 148)](https://leetcode.com/problems/sort-list/)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 148"
+  title="Sort List"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/sort-list/question"
+  leetcode="https://leetcode.com/problems/sort-list/"
+>
+
+**Task:** Given `head` of a singly linked list, return the list sorted in ascending order.
+
+**Example:** `4 -> 2 -> 1 -> 3` $\to$ `1 -> 2 -> 3 -> 4`.
+
+**Constraints:** $0 \le n \le 5 \cdot 10^4$. Follow-up requires **$O(n \log n)$ time** and $O(1)$ extra space (bottom-up merge sort).
+
+</ProblemBrief>
 
 ```python
 def sort_list(head: ListNode | None) -> ListNode | None:
@@ -1234,7 +1517,24 @@ def sort_list(head: ListNode | None) -> ListNode | None:
     return merge_two_lists(left, right)
 ```
 
-**Companion architecture — [LFU Cache (LC 460 · Hard)](https://leetcode.com/problems/lfu-cache/):** Maintain `key_to_node` (`key -> (val, freq, prev, next)`), `freq_to_dll` (`freq -> sentinel DLL` in MRU-to-LRU order), and an integer `min_freq`. Touching a key unlinks it from `freq_to_dll[f]`, inserts it at the MRU end of `freq_to_dll[f + 1]`, and increments `min_freq` if `freq_to_dll[min_freq]` just became empty. Eviction pops the LRU tail of `freq_to_dll[min_freq]` in $O(1)$.
+<ProblemBrief
+  kicker="Companion"
+  id="LC 460"
+  title="LFU Cache"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/lfu-cache/question"
+  leetcode="https://leetcode.com/problems/lfu-cache/"
+>
+
+**Task:** Design `LFUCache(capacity)` with `get(key)` and `put(key, value)`. When full, evict the **least frequently used** key; break frequency ties by evicting the **least recently used** key.
+
+**Example:** `cap=2`: `put(1,1), put(2,2), get(1)->1` (freqs `1:2, 2:1`), `put(3,3)` evicts `2`; `get(3)->3` (both at freq `2`), `put(4,4)` evicts `1` (LRU tie-break).
+
+**Constraints:** $1 \le \text{capacity} \le 10^4$, up to $2 \cdot 10^5$ calls. Both `get` and `put` must run in **$O(1)$ average time**.
+
+</ProblemBrief>
+
+Maintain `key_to_node` (`key -> (val, freq, prev, next)`), `freq_to_dll` (`freq -> sentinel DLL` in MRU-to-LRU order), and an integer `min_freq`. Touching a key unlinks it from `freq_to_dll[f]`, inserts it at the MRU end of `freq_to_dll[f + 1]`, and increments `min_freq` if `freq_to_dll[min_freq]` just became empty. Eviction pops the LRU tail of `freq_to_dll[min_freq]` in $O(1)$.
 
 #### Check Yourself
 

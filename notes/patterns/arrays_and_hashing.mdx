@@ -14,6 +14,7 @@ tags:
 import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
 import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
 import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
 import ComplementLookupViz from '../../web/src/components/notes/ComplementLookupViz.astro';
@@ -72,7 +73,23 @@ Complete all 7 sprints below to cover all **9 NeetCode 150 Arrays & Hashing** pr
   <SetMembershipViz />
 </PatternVizModal>
 
-#### Anchor: [Contains Duplicate](../../algorithms/217-contains-duplicate)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 217"
+  title="Contains Duplicate"
+  difficulty="easy"
+  localHref="../../algorithms/217-contains-duplicate"
+  neetcode="https://neetcode.io/problems/duplicate-integer/question"
+  leetcode="https://leetcode.com/problems/contains-duplicate/"
+>
+
+**Task:** Given an integer array `nums`, return `True` if any value appears at least twice, and `False` if every element is distinct.
+
+**Example:** `nums = [1, 2, 3, 1]` $\to$ `True`; `nums = [1, 2, 3, 4]` $\to$ `False`.
+
+**Constraints:** $1 \le n \le 10^5$, $-10^9 \le \text{nums}[i] \le 10^9$.
+
+</ProblemBrief>
 
 Remember what you have already seen so each lookup takes $O(1)$ instead of rescanning the prefix in $O(n)$:
 
@@ -88,7 +105,23 @@ def contains_duplicate(nums: list[int]) -> bool:
 
 **Why a loop instead of `len(set(nums)) < len(nums)`?** Both are $O(n)$ worst-case, but the loop **exits early** on the first duplicate instead of hashing every element first.
 
-#### Deepen: [Longest Consecutive Sequence](../../algorithms/128-longest-consecutive-sequence)
+<ProblemBrief
+  kicker="Deepen"
+  id="LC 128"
+  title="Longest Consecutive Sequence"
+  difficulty="medium"
+  localHref="../../algorithms/128-longest-consecutive-sequence"
+  neetcode="https://neetcode.io/problems/longest-consecutive-sequence/question"
+  leetcode="https://leetcode.com/problems/longest-consecutive-sequence/"
+>
+
+**Task:** Given an unsorted array of integers `nums`, return the length of the longest sequence of consecutive integers (elements need not be adjacent in `nums`).
+
+**Example:** `nums = [100, 4, 200, 1, 3, 2]` $\to$ `4` (`[1, 2, 3, 4]`).
+
+**Constraints:** $0 \le n \le 10^5$, $-10^9 \le \text{nums}[i] \le 10^9$; must run in **$O(n)$ time**.
+
+</ProblemBrief>
 
 **Worked trace (`nums = [100, 4, 200, 1, 3, 2]`):**
 
@@ -174,7 +207,23 @@ An input with many copies of the root of a long streak—for example `[1] * 50_0
   <FrequencyCountingViz />
 </PatternVizModal>
 
-#### Anchor: [Valid Anagram](../../algorithms/242-valid-anagram)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 242"
+  title="Valid Anagram"
+  difficulty="easy"
+  localHref="../../algorithms/242-valid-anagram"
+  neetcode="https://neetcode.io/problems/is-anagram/question"
+  leetcode="https://leetcode.com/problems/valid-anagram/"
+>
+
+**Task:** Given two strings `s` and `t`, return `True` if `t` is an anagram of `s` (same character counts), else `False`.
+
+**Example:** `s = "anagram", t = "nagaram"` $\to$ `True`; `s = "rat", t = "car"` $\to$ `False`.
+
+**Constraints:** $1 \le |s|, |t| \le 5 \cdot 10^4$, lowercase English letters (follow-up asks about arbitrary Unicode).
+
+</ProblemBrief>
 
 Check `len(s) != len(t)` first for an $O(1)$ exit, then pick the counter structure that fits the alphabet:
 
@@ -196,7 +245,23 @@ def is_anagram_unicode(s: str, t: str) -> bool:
     return len(s) == len(t) and Counter(s) == Counter(t)
 ```
 
-#### Deepen: [Top K Frequent Elements](../../algorithms/347-top-k-frequent-elements)
+<ProblemBrief
+  kicker="Deepen"
+  id="LC 347"
+  title="Top K Frequent Elements"
+  difficulty="medium"
+  localHref="../../algorithms/347-top-k-frequent-elements"
+  neetcode="https://neetcode.io/problems/top-k-elements-in-list/question"
+  leetcode="https://leetcode.com/problems/top-k-frequent-elements/"
+>
+
+**Task:** Given an integer array `nums` and an integer `k`, return the `k` most frequent elements in any order.
+
+**Example:** `nums = [1, 1, 1, 2, 2, 3], k = 2` $\to$ `[1, 2]`.
+
+**Constraints:** $1 \le n \le 10^5$, $1 \le k \le \text{unique count}$, unique answer guaranteed; follow-up requires time **better than $O(n \log n)$**.
+
+</ProblemBrief>
 
 No value can appear more than `n = len(nums)` times, so use **frequency as the array index** (`buckets[count]`):
 
@@ -282,7 +347,23 @@ When $k \ll n$ (say top 5 out of millions of unique items) so you avoid scanning
   <ComplementLookupViz />
 </PatternVizModal>
 
-#### Anchor: [Two Sum](../../algorithms/1-two-sum)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 1"
+  title="Two Sum"
+  difficulty="easy"
+  localHref="../../algorithms/1-two-sum"
+  neetcode="https://neetcode.io/problems/two-integer-sum/question"
+  leetcode="https://leetcode.com/problems/two-sum/"
+>
+
+**Task:** Given an integer array `nums` and an integer `target`, return the indices of the two distinct elements that add up to `target` (in any order).
+
+**Example:** `nums = [2, 7, 11, 15], target = 9` $\to$ `[0, 1]`; `nums = [3, 3], target = 6` $\to$ `[0, 1]`.
+
+**Constraints:** $2 \le n \le 10^4$, exactly one valid pair exists, cannot reuse the same index; follow-up asks for time **better than $O(n^2)$**.
+
+</ProblemBrief>
 
 **Worked trace (`nums = [3, 3], target = 6`):**
 
@@ -365,7 +446,23 @@ The problem asks for **indices**, not just a boolean. A `set` only answers exist
   <CanonicalKeyViz />
 </PatternVizModal>
 
-#### Anchor: [Group Anagrams](../../algorithms/49-group-anagrams)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 49"
+  title="Group Anagrams"
+  difficulty="medium"
+  localHref="../../algorithms/49-group-anagrams"
+  neetcode="https://neetcode.io/problems/anagram-groups/question"
+  leetcode="https://leetcode.com/problems/group-anagrams/"
+>
+
+**Task:** Given an array of strings `strs`, group all anagrams together and return the list of groups in any order.
+
+**Example:** `strs = ["eat", "tea", "tan", "ate", "nat", "bat"]` $\to$ `[["bat"], ["nat", "tan"], ["ate", "eat", "tea"]]`.
+
+**Constraints:** $1 \le n \le 10^4$, $0 \le |\text{strs}[i]| \le 100$, lowercase English letters.
+
+</ProblemBrief>
 
 **Worked trace (`strs = ["eat", "tea", "tan", "ate"]`):**
 
@@ -445,7 +542,23 @@ For `"ba"`, `ord('a') - ord('b') = -1`. In Python, `-1 % 26 == 25`, matching `or
   <LengthPrefixViz />
 </PatternVizModal>
 
-#### Anchor: [Encode and Decode Strings](../../algorithms/271-encode-and-decode-strings)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 271"
+  title="Encode and Decode Strings"
+  difficulty="medium"
+  localHref="../../algorithms/271-encode-and-decode-strings"
+  neetcode="https://neetcode.io/problems/string-encode-and-decode/question"
+  leetcode="https://leetcode.com/problems/encode-and-decode-strings/"
+>
+
+**Task:** Design `encode(strs)` to serialize a list of strings into a single string, and `decode(s)` to reconstruct the exact original list without sharing state.
+
+**Example:** `["neet", "co#de", ""]` $\to$ `"4#neet5#co#de0#"` $\to$ `["neet", "co#de", ""]`.
+
+**Constraints:** $0 \le n \le 200$, strings may be empty and can contain **any** ASCII/Unicode character (including `#`, digits, spaces).
+
+</ProblemBrief>
 
 Any lone separator (`"#"`, `","`) breaks when a string contains it. Prefixing each string with its length eliminates escaping bugs completely:
 
@@ -521,7 +634,23 @@ $O(N)$ for both `encode` and `decode`. Each header digit and payload character i
   <PrefixSuffixViz />
 </PatternVizModal>
 
-#### Anchor: [Product of Array Except Self](../../algorithms/238-product-of-array-except-self)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 238"
+  title="Product of Array Except Self"
+  difficulty="medium"
+  localHref="../../algorithms/238-product-of-array-except-self"
+  neetcode="https://neetcode.io/problems/products-of-array-discluding-self/question"
+  leetcode="https://leetcode.com/problems/product-of-array-except-self/"
+>
+
+**Task:** Given an integer array `nums`, return an array `answer` where `answer[i]` is the product of all elements of `nums` except `nums[i]`.
+
+**Example:** `nums = [1, 2, 3, 4]` $\to$ `[24, 12, 8, 6]`; `nums = [-1, 1, 0, -3, 3]` $\to$ `[0, 0, 9, 0, 0]`.
+
+**Constraints:** $2 \le n \le 10^5$, $-30 \le \text{nums}[i] \le 30$. Must run in **$O(n)$ time without division**; follow-up asks for $O(1)$ extra space (excluding `answer`).
+
+</ProblemBrief>
 
 **Worked trace (`nums = [1, 2, 3, 4]`):**
 
@@ -602,7 +731,23 @@ If `nums` contains a `0`, dividing by `nums[z]` raises `ZeroDivisionError`, and 
   <MultiConstraintViz />
 </PatternVizModal>
 
-#### Anchor: [Valid Sudoku](../../algorithms/36-valid-sudoku)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 36"
+  title="Valid Sudoku"
+  difficulty="medium"
+  localHref="../../algorithms/36-valid-sudoku"
+  neetcode="https://neetcode.io/problems/valid-sudoku/question"
+  leetcode="https://leetcode.com/problems/valid-sudoku/"
+>
+
+**Task:** Determine whether a partially filled $9 \times 9$ Sudoku `board` is valid—every row, column, and $3 \times 3$ sub-box must contain digits `'1'`–`'9'` with no repeats.
+
+**Example:** A $9 \times 9$ grid with unique filled digits per row/column/box $\to$ `True`; duplicating `'8'` in the top-left $3 \times 3$ box $\to$ `False`.
+
+**Constraints:** Fixed $9 \times 9$ grid; cells are `'1'`–`'9'` or `'.'`. Only validate filled cells—do **not** test solvability.
+
+</ProblemBrief>
 
 **Box mapping trace:**
 
@@ -693,7 +838,41 @@ Everything below extends the topic for **NeetCode 250**—hash table design, $O(
 
 ### Hash Table Internals
 
-> **Anchor problems:** [Design HashSet](../../algorithms/705-design-hashset), [Design HashMap](../../algorithms/706-design-hashmap)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 705"
+  title="Design HashSet"
+  difficulty="easy"
+  localHref="../../algorithms/705-design-hashset"
+  neetcode="https://neetcode.io/problems/design-hashset/question"
+  leetcode="https://leetcode.com/problems/design-hashset/"
+>
+
+**Task:** Implement `MyHashSet` supporting `add(key)`, `remove(key)` (no-op if absent), and `contains(key)` without built-in hash table libraries.
+
+**Example:** `add(1), add(2), contains(1) -> True, contains(3) -> False, remove(2), contains(2) -> False`.
+
+**Constraints:** $0 \le \text{key} \le 10^6$, at most $10^4$ operations.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 706"
+  title="Design HashMap"
+  difficulty="easy"
+  localHref="../../algorithms/706-design-hashmap"
+  neetcode="https://neetcode.io/problems/design-hashmap/question"
+  leetcode="https://leetcode.com/problems/design-hashmap/"
+>
+
+**Task:** Implement `MyHashMap` supporting `put(key, value)` (insert or overwrite), `get(key)` (return value or `-1`), and `remove(key)` without built-in hash table libraries.
+
+**Example:** `put(1, 1), put(2, 2), get(1) -> 1, put(2, 1), get(2) -> 1, remove(2), get(2) -> -1`.
+
+**Constraints:** $0 \le \text{key}, \text{value} \le 10^6$, at most $10^4$ operations.
+
+</ProblemBrief>
 
 When building a hash table from scratch, four design choices matter:
 
@@ -763,7 +942,23 @@ Rehashing takes $O(n)$ on the occasional resize (amortized to $O(1)$ per insert 
   <BoyerMooreViz />
 </PatternVizModal>
 
-#### [Majority Element](../../algorithms/169-majority-element) ($> n/2$)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 169"
+  title="Majority Element"
+  difficulty="easy"
+  localHref="../../algorithms/169-majority-element"
+  neetcode="https://neetcode.io/problems/majority-element/question"
+  leetcode="https://leetcode.com/problems/majority-element/"
+>
+
+**Task:** Given an array `nums` of size $n$, return the majority element—the value appearing strictly more than $\lfloor n / 2 \rfloor$ times.
+
+**Example:** `nums = [2, 2, 1, 1, 1, 2, 2]` $\to$ `2`.
+
+**Constraints:** $1 \le n \le 5 \cdot 10^4$; a majority element is guaranteed to exist. Follow-up requires $O(n)$ time and **$O(1)$ extra space**.
+
+</ProblemBrief>
 
 ```python
 def majority_element(nums: list[int]) -> int:
@@ -778,7 +973,23 @@ def majority_element(nums: list[int]) -> int:
 
 *(If existence is not guaranteed, add a second pass to verify `nums.count(candidate) > len(nums) // 2`.)*
 
-#### [Majority Element II](../../algorithms/229-majority-element-ii) ($> n/3$)
+<ProblemBrief
+  kicker="Deepen"
+  id="LC 229"
+  title="Majority Element II"
+  difficulty="medium"
+  localHref="../../algorithms/229-majority-element-ii"
+  neetcode="https://neetcode.io/problems/majority-element-ii/question"
+  leetcode="https://leetcode.com/problems/majority-element-ii/"
+>
+
+**Task:** Given an integer array `nums` of size $n$, return all elements that appear strictly more than $\lfloor n / 3 \rfloor$ times.
+
+**Example:** `nums = [3, 2, 3]` $\to$ `[3]`; `nums = [1, 2]` $\to$ `[1, 2]`.
+
+**Constraints:** $1 \le n \le 5 \cdot 10^4$, $-10^9 \le \text{nums}[i] \le 10^9$; existence is **not** guaranteed. Follow-up requires $O(n)$ time and **$O(1)$ extra space**.
+
+</ProblemBrief>
 
 At most **2** elements can exceed $n/3$. Track two candidates and cancel groups of **3 distinct** values:
 
@@ -854,6 +1065,23 @@ At most $k - 1$ elements. Generalizing Boyer-Moore tracks up to $k - 1$ candidat
 
 Covered in full depth in [Two Pointers — Read/Write Compaction](../two_pointers/#8-readwrite-compaction):
 
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 27"
+  title="Remove Element"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/remove-element/question"
+  leetcode="https://leetcode.com/problems/remove-element/"
+>
+
+**Task:** Given an integer array `nums` and an integer `val`, remove all occurrences of `val` **in place** and return the count `k` of remaining elements (placed in `nums[:k]` in any order).
+
+**Example:** `nums = [3, 2, 2, 3], val = 3` $\to$ `k = 2` with `nums[:2] = [2, 2]`.
+
+**Constraints:** $0 \le n \le 100$, $0 \le \text{nums}[i] \le 50$, $O(1)$ extra space; values beyond `nums[:k]` are ignored.
+
+</ProblemBrief>
+
 ```python
 def remove_element(nums: list[int], val: int) -> int:
     write = 0
@@ -907,7 +1135,23 @@ def remove_element(nums: list[int], val: int) -> int:
   <ColumnwiseViz />
 </PatternVizModal>
 
-#### Anchor: [Longest Common Prefix](../../algorithms/14-longest-common-prefix)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 14"
+  title="Longest Common Prefix"
+  difficulty="easy"
+  localHref="../../algorithms/14-longest-common-prefix"
+  neetcode="https://neetcode.io/problems/longest-common-prefix/question"
+  leetcode="https://leetcode.com/problems/longest-common-prefix/"
+>
+
+**Task:** Given an array of strings `strs`, return the longest common prefix shared by every string, or `""` if none exists.
+
+**Example:** `strs = ["flower", "flow", "flight"]` $\to$ `"fl"`; `["dog", "racecar", "car"]` $\to$ `""`.
+
+**Constraints:** $1 \le |\text{strs}| \le 200$, $0 \le |\text{strs}[i]| \le 200$, lowercase English letters.
+
+</ProblemBrief>
 
 ```python
 def longest_common_prefix(strs: list[str]) -> str:
@@ -995,6 +1239,23 @@ def lcp_horizontal(strs: list[str]) -> str:
 
 *(For single-transaction Stock I, see [Sliding Window](../sliding_window/#1-forward-pair-scan-best-time-to-buy-and-sell-stock).)*
 
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 122"
+  title="Best Time to Buy and Sell Stock II"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/best-time-to-buy-and-sell-stock-ii/question"
+  leetcode="https://leetcode.com/problems/best-time-to-buy-and-sell-stock-ii/"
+>
+
+**Task:** Given `prices[i]` (stock price on day `i`), return the maximum profit achievable when you may buy and sell as many times as you like, holding at most one share at a time.
+
+**Example:** `prices = [7, 1, 5, 3, 6, 4]` $\to$ `7` (buy `1` $\to$ sell `5`, buy `3` $\to$ sell `6`).
+
+**Constraints:** $1 \le n \le 3 \cdot 10^4$, $0 \le \text{prices}[i] \le 10^4$; you may buy and sell on the same day.
+
+</ProblemBrief>
+
 ```python
 def max_profit_unlimited(prices: list[int]) -> int:
     profit = 0
@@ -1043,7 +1304,22 @@ By telescoping: $(p_2 - p_1) + (p_3 - p_2) = p_3 - p_1$. Every rising run sums t
   <IndexAsHashViz />
 </PatternVizModal>
 
-#### Phase 1 & 2 — Cyclic Sort (*First Missing Positive*, LC 41)
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 41"
+  title="First Missing Positive"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/first-missing-positive/question"
+  leetcode="https://leetcode.com/problems/first-missing-positive/"
+>
+
+**Task:** Given an unsorted integer array `nums`, return the smallest positive integer (`>= 1`) that does not appear in `nums`.
+
+**Example:** `nums = [3, 4, -1, 1]` $\to$ `2`; `nums = [1, 2, 0]` $\to$ `3`.
+
+**Constraints:** $1 \le n \le 10^5$, $-2^{31} \le \text{nums}[i] \le 2^{31} - 1$. Must run in **$O(n)$ time and $O(1)$ auxiliary space**.
+
+</ProblemBrief>
 
 ```python
 def first_missing_positive(nums: list[int]) -> int:
@@ -1121,7 +1397,26 @@ Every swap moves at least one element into its permanent home `v - 1`, and the g
 Two special-purpose sorting patterns appear in NeetCode 250 Arrays & Hashing:
 
 #### Counting Sort
-> **Anchor:** [Sort an Array](../../algorithms/912-sort-an-array) — $O(n + k)$ time, $O(k)$ space where $k = \max - \min + 1$
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 912"
+  title="Sort an Array"
+  difficulty="medium"
+  localHref="../../algorithms/912-sort-an-array"
+  neetcode="https://neetcode.io/problems/sort-an-array/question"
+  leetcode="https://leetcode.com/problems/sort-an-array/"
+>
+
+**Task:** Given an integer array `nums`, return it sorted in ascending order without using any built-in sort functions.
+
+**Example:** `nums = [5, 2, 3, 1]` $\to$ `[1, 2, 3, 5]`.
+
+**Constraints:** $1 \le n \le 5 \cdot 10^4$, $-5 \cdot 10^4 \le \text{nums}[i] \le 5 \cdot 10^4$; target $O(n \log n)$ general time (or $O(n + k)$ counting sort for this bounded range).
+
+</ProblemBrief>
+
+**Complexity:** $O(n + k)$ time, $O(k)$ space where $k = \max - \min + 1$.
 
 ```python
 def counting_sort(nums: list[int]) -> list[int]:
@@ -1145,7 +1440,24 @@ def counting_sort(nums: list[int]) -> list[int]:
 **Bounded-range caveat:** Counting Sort fits LC 912 only because values are bounded in `[-50000, 50000]`. For arbitrary $10^9$ integers, use an $O(n \log n)$ comparison sort (Merge Sort, Heap Sort, or randomized Quick Sort).
 
 #### Dutch National Flag
-> **Anchor:** [Sort Colors](../../algorithms/75-sort-colors) — $O(n)$ time, $O(1)$ space
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 75"
+  title="Sort Colors"
+  difficulty="medium"
+  localHref="../../algorithms/75-sort-colors"
+  neetcode="https://neetcode.io/problems/sort-colors/question"
+  leetcode="https://leetcode.com/problems/sort-colors/"
+>
+
+**Task:** Given an array `nums` containing only `0`, `1`, and `2` (red, white, blue), sort it **in place** without using a library sort.
+
+**Example:** `nums = [2, 0, 2, 1, 1, 0]` $\to$ `[0, 0, 1, 1, 2, 2]`.
+
+**Constraints:** $1 \le n \le 300$, each `nums[i]` is `0`, `1`, or `2`. Follow-up asks for a **one-pass $O(1)$-space** algorithm.
+
+</ProblemBrief>
 
 ```text
 Invariant:
