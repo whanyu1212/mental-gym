@@ -1,11 +1,21 @@
 import type { ReviewDomain, ReviewRecord, ReviewQuality, ReviewStatus } from "./sr-types";
 
 const MS_PER_DAY = 86_400_000;
+const DEFAULT_EASE_FACTOR = 2.5;
+const MIN_EASE_FACTOR = 1.3;
+const GOOD_EASE_RECOVERY_STEP = 0.05;
+const GOOD_EASE_RECOVERY_MIN_REPS = 3;
+
+export const MAX_INTERVAL_DAYS = 90;
 
 export interface ScheduleOptions {
   now?: Date;
   random?: () => number;
   fuzz?: boolean;
+  /** True when rating a card already re-queued via Again in the same sitting. */
+  requeued?: boolean;
+  /** Upper bound on scheduled interval in days (defaults to MAX_INTERVAL_DAYS). */
+  maxInterval?: number;
 }
 
 export interface DailySession {
@@ -108,16 +118,27 @@ export function schedule(
       ? Math.max(0, diffDaysISO(record.dueDate, todayStr))
       : 0;
 
+  const rawMaxInterval = options.maxInterval ?? MAX_INTERVAL_DAYS;
+  const maxInterval = Number.isFinite(rawMaxInterval)
+    ? Math.max(1, Math.floor(rawMaxInterval))
+    : MAX_INTERVAL_DAYS;
+
   let { easeFactor, interval, repetitions } = record;
   let lapses = record.lapses ?? 0;
   let minFuzzedInterval = 2;
 
   if (quality === 0) {
-    // Again: reset streak, increment lapses, re-queue same day without fuzz
     repetitions = 0;
-    lapses += 1;
-    interval = 0;
-    easeFactor = Math.max(1.3, easeFactor - 0.2);
+    if (options.requeued) {
+      // Same-session requeue miss: dismiss until tomorrow without double-penalizing ease/lapses
+      interval = 1;
+      easeFactor = Math.max(MIN_EASE_FACTOR, easeFactor);
+    } else {
+      // Again: reset streak, increment lapses, re-queue same day without fuzz
+      lapses += 1;
+      interval = 0;
+      easeFactor = Math.max(MIN_EASE_FACTOR, easeFactor - 0.2);
+    }
   } else if (quality === 1) {
     // Hard: keep existing streak on established cards and step interval gently
     if (repetitions === 0) {
@@ -128,7 +149,7 @@ export function schedule(
       minFuzzedInterval = Math.max(2, interval);
       interval = Math.max(1, Math.round(base * 1.2));
     }
-    easeFactor = Math.max(1.3, easeFactor - 0.15);
+    easeFactor = Math.max(MIN_EASE_FACTOR, easeFactor - 0.15);
   } else if (quality === 2) {
     // Good: standard ladder, crediting half of any overdue survival window
     repetitions += 1;
@@ -140,6 +161,15 @@ export function schedule(
       minFuzzedInterval = interval + 1;
       const effective = interval + Math.floor(overdueDays / 2);
       interval = Math.max(minFuzzedInterval, Math.round(effective * easeFactor));
+    }
+    if (
+      repetitions >= GOOD_EASE_RECOVERY_MIN_REPS &&
+      easeFactor < DEFAULT_EASE_FACTOR
+    ) {
+      easeFactor = Math.min(
+        DEFAULT_EASE_FACTOR,
+        easeFactor + GOOD_EASE_RECOVERY_STEP
+      );
     }
   } else {
     // Easy: jump past rep-1 tomorrow and credit full overdue survival window
@@ -157,13 +187,20 @@ export function schedule(
         Math.round(effective * easeFactor * 1.3)
       );
     }
-    easeFactor = Math.max(1.3, easeFactor + 0.15);
+    easeFactor = Math.max(MIN_EASE_FACTOR, easeFactor + 0.15);
   }
 
   easeFactor = Math.round(easeFactor * 100) / 100;
 
-  if (options.fuzz !== false && quality !== 0) {
-    interval = fuzzInterval(interval, options.random, minFuzzedInterval);
+  if (quality !== 0) {
+    interval = Math.min(interval, maxInterval);
+    if (options.fuzz !== false) {
+      const clampedMinFuzz = Math.min(minFuzzedInterval, maxInterval);
+      interval = Math.min(
+        maxInterval,
+        fuzzInterval(interval, options.random, clampedMinFuzz)
+      );
+    }
   }
 
   return {
@@ -202,6 +239,67 @@ export function sortReviewQueue(records: ReviewRecord[]): ReviewRecord[] {
   );
 }
 
+interface TopicBucket {
+  key: string;
+  items: ReviewRecord[];
+  index: number;
+}
+
+function pickNextBucket(
+  buckets: TopicBucket[],
+  lastKey: string | null
+): TopicBucket | null {
+  let best: TopicBucket | null = null;
+  let bestRemaining = 0;
+  let fallback: TopicBucket | null = null;
+
+  for (const bucket of buckets) {
+    const remaining = bucket.items.length - bucket.index;
+    if (remaining === 0) continue;
+    if (!fallback) fallback = bucket;
+    if (bucket.key !== lastKey && remaining > bestRemaining) {
+      best = bucket;
+      bestRemaining = remaining;
+    }
+  }
+
+  return best ?? fallback;
+}
+
+/** Interleave prioritized cards across `(domain, group)` buckets to avoid adjacent same-topic reps. */
+export function interleaveByTopic(records: ReviewRecord[]): ReviewRecord[] {
+  if (records.length <= 2) return [...records];
+
+  const buckets: TopicBucket[] = [];
+  const byKey = new Map<string, TopicBucket>();
+
+  for (const record of records) {
+    const key = `${record.domain}:${record.group}`;
+    let bucket = byKey.get(key);
+    if (!bucket) {
+      bucket = { key, items: [], index: 0 };
+      byKey.set(key, bucket);
+      buckets.push(bucket);
+    }
+    bucket.items.push(record);
+  }
+
+  if (buckets.length <= 1) return [...records];
+
+  const result: ReviewRecord[] = [];
+  let lastKey: string | null = null;
+
+  while (result.length < records.length) {
+    const chosen = pickNextBucket(buckets, lastKey);
+    if (!chosen) break;
+    result.push(chosen.items[chosen.index]);
+    chosen.index += 1;
+    lastKey = chosen.key;
+  }
+
+  return result;
+}
+
 /** Select up to `cap` reviewed due/overdue cards for today's session and report remaining backlog. */
 export function selectDailySession(
   records: ReviewRecord[],
@@ -213,7 +311,7 @@ export function selectDailySession(
   const due = sortReviewQueue(
     records.filter((r) => r.lastReviewDate !== null && r.dueDate <= t)
   );
-  const session = due.slice(0, cap);
+  const session = interleaveByTopic(due.slice(0, cap));
   return {
     session,
     backlogCount: due.length - session.length,
