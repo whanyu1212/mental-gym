@@ -94,5 +94,6 @@ export const sharedFoundations = [
   { noteId: "stack", purpose: "Track unfinished work and recognize last-in, first-out patterns." },
   { noteId: "binary_search", purpose: "Turn sorted order and monotonic predicates into O(log n) search." },
   { noteId: "linked_list", purpose: "Rewire pointers safely with dummy sentinels, fast/slow pointers, and doubly linked lists." },
+  { noteId: "trees", purpose: "Trace what moves down a tree, what children return, and when to visit a whole level." },
   { noteId: "prefix_sum_pattern", purpose: "Reuse accumulated work to answer range queries." },
 ];
