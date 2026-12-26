@@ -10,6 +10,7 @@ class ListNode:
 
 class Solution:
     def reorderList(self, head: Optional[ListNode]) -> None:
+        """Interleave the front and back of the list in place."""
         if head is None:
             return
 
@@ -38,3 +39,24 @@ class Solution:
             first.next = second
             second.next = tmp1
             first, second = tmp1, tmp2
+
+
+if __name__ == "__main__":
+
+    def run_case(values: list[int]) -> list[int]:
+        head = None
+        for value in reversed(values):
+            head = ListNode(value, head)
+
+        Solution().reorderList(head)
+        result = []
+        while head:
+            result.append(head.val)
+            head = head.next
+        return result
+
+    # Expected: [1, 4, 2, 3]
+    print(run_case([1, 2, 3, 4]))
+
+    # Expected: [1, 5, 2, 4, 3]
+    print(run_case([1, 2, 3, 4, 5]))

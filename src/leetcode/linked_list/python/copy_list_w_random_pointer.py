@@ -11,6 +11,7 @@ class Node:
 
 
 def copy_random_list(head: Node | None) -> Node | None:
+    """Clone a list while preserving each random pointer's target."""
     # Map original Node -> cloned Node for O(1) lookup by object identity (not
     # .val, since values can repeat) instead of scanning the list in O(n) per node.
     # Seeding {None: None} removes every `if curr.next:` / `if curr.random:` guard.
@@ -34,3 +35,18 @@ def copy_random_list(head: Node | None) -> Node | None:
 
     # All clones are now linked; return the cloned head and discard the dict.
     return clones[head]
+
+
+if __name__ == "__main__":
+    first, second = Node(7), Node(13)
+    first.next = second
+    second.random = first
+    clone = copy_random_list(first)
+    assert clone is not None and clone.next is not None
+
+    # The backward link should lead to the cloned head.
+    # Expected: True
+    print(clone.next.random is clone and clone is not first)
+
+    # Expected: None
+    print(copy_random_list(None))

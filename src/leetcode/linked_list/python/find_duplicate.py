@@ -3,6 +3,7 @@ from typing import List
 
 class Solution:
     def findDuplicate(self, nums: List[int]) -> int:
+        """Find the duplicate without modifying the array."""
         # Floyd's Tortoise and Hare (implicit linked list).
         # Time: O(n), Space: O(1) — does not modify `nums` (rules out sort / hash set).
         #
@@ -109,3 +110,13 @@ class Solution:
 #        else:
 #            low = mid + 1
 #    return low
+
+
+if __name__ == "__main__":
+    solution = Solution()
+
+    # Expected: 2
+    print(solution.findDuplicate([1, 3, 4, 2, 2]))
+
+    # Expected: 3
+    print(solution.findDuplicate([3, 3, 3, 3, 3]))

@@ -12,6 +12,7 @@ class Solution:
     def mergeTwoLists(
         self, list1: Optional[ListNode], list2: Optional[ListNode]
     ) -> Optional[ListNode]:
+        """Merge two sorted lists by relinking their existing nodes."""
         # Sentinel (dummy) + tail-cursor merge.
         # Time: O(m + n), Space: O(1) — reuses existing nodes in place.
         if not list1:
@@ -40,3 +41,20 @@ class Solution:
 
         # Skip the placeholder sentinel and return the head of the merged list.
         return dummy.next
+
+
+if __name__ == "__main__":
+    solution = Solution()
+    left = ListNode(1, ListNode(4))
+    right = ListNode(1, ListNode(3))
+    merged = solution.mergeTwoLists(left, right)
+    values = []
+    while merged:
+        values.append(merged.val)
+        merged = merged.next
+
+    # Expected: [1, 1, 3, 4]
+    print(values)
+
+    # Expected: None
+    print(solution.mergeTwoLists(None, None))

@@ -10,6 +10,7 @@ class ListNode:
 
 class Solution:
     def hasCycle(self, head: Optional[ListNode]) -> bool:
+        """Check whether following next pointers revisits a node."""
         slow = head
         fast = head
         while slow and fast and fast.next:
@@ -19,3 +20,17 @@ class Solution:
                 return True
 
         return False
+
+
+if __name__ == "__main__":
+    solution = Solution()
+    tail = ListNode(3)
+    middle = ListNode(2, tail)
+    head = ListNode(1, middle)
+
+    # Expected: False
+    print(solution.hasCycle(head))
+
+    tail.next = middle  # 1 → 2 → 3 → 2 → ...
+    # Expected: True
+    print(solution.hasCycle(head))

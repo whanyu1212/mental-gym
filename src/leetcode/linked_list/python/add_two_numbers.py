@@ -12,6 +12,7 @@ class Solution:
     def addTwoNumbers(
         self, l1: Optional[ListNode], l2: Optional[ListNode]
     ) -> Optional[ListNode]:
+        """Add two numbers stored least significant digit first."""
         dummy = curr = ListNode(0)
         carry = 0
 
@@ -27,3 +28,23 @@ class Solution:
             l2 = l2.next if l2 else None
 
         return dummy.next
+
+
+if __name__ == "__main__":
+
+    def digits(node: ListNode | None) -> list[int]:
+        result = []
+        while node:
+            result.append(node.val)
+            node = node.next
+        return result
+
+    solution = Solution()
+    left = ListNode(2, ListNode(4, ListNode(3)))  # 342
+    right = ListNode(5, ListNode(6, ListNode(4)))  # 465
+
+    # Expected: [7, 0, 8]
+    print(digits(solution.addTwoNumbers(left, right)))
+
+    # Expected: [0, 0, 1]
+    print(digits(solution.addTwoNumbers(ListNode(9, ListNode(9)), ListNode(1))))
