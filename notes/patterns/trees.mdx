@@ -1,0 +1,1351 @@
+---
+title: Trees
+slug: trees
+description: Trace what a binary tree passes down, what its children return, and when to work one level at a time. Practise DFS, BFS, BSTs, reconstruction, and path problems.
+category: Patterns
+order: 8
+status: stable
+tags:
+  - dsa
+  - trees
+  - dfs
+  - bfs
+  - bst
+---
+
+import NoteLaunchpad from '../../web/src/components/notes/NoteLaunchpad.astro';
+import StudySection from '../../web/src/components/notes/StudySection.astro';
+import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
+import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
+import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
+
+# Trees
+
+> **What does one call know?** A node can inherit facts about its ancestors, ask its children for answers, or do both. Write down what crosses each edge before choosing a traversal.
+
+<NoteLaunchpad
+  coreCount={10}
+  extCount={5}
+  sprintTime="~4–7 min each"
+  extSub="Traversals, updates and tree DP →"
+  prerequisites={[
+    { label: "Trace a call and its return value", linkText: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
+    { label: "Keep unfinished work on a stack", linkText: "Stack", href: "../stack/" },
+    { label: "Count live frames and queued nodes", linkText: "Space Complexity", href: "../space-complexity/" },
+  ]}
+  readyIf="you can draw a node with only a right child and explain why it is still an internal node."
+/>
+
+<StudySection tab="core" label="Core 150" badge="10 sprints">
+
+## Part 1. Core patterns
+
+Use this tree for the first pass through the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) tree problems. Cover the answers and predict the next node visited in each order.
+
+```text
+        5
+       / \
+      3   8
+       \   \
+        4   9
+```
+
+| Order | When do you use the node? | Visit order |
+|---|---|---|
+| Preorder | Before the children | 5, 3, 4, 8, 9 |
+| Inorder | Between left and right | 3, 4, 5, 8, 9 |
+| Postorder | After both children | 4, 3, 9, 8, 5 |
+| Level order | With its neighbours at the same depth | 5 / 3, 8 / 4, 9 |
+
+The input `[5,3,8,null,4,null,9]` lists child slots in level order. Each `null` records a missing child. The tree also happens to be a **binary search tree** (BST). Only the BST problems promise that ordering.
+
+Let $n$ be the number of nodes, $h$ the number of **nodes** on the longest root-to-leaf path, and $w$ the maximum width of a level. Space bounds exclude the requested output. The Python examples use this node type.
+
+```python
+class TreeNode:
+    def __init__(self, val: int):
+        self.val = val
+        self.left: TreeNode | None = None
+        self.right: TreeNode | None = None
+```
+
+**Deep inputs.** A chain can have $h = n$. Recursive examples make the return values visible, but a long chain can exceed Python's recursion limit. For iterative postorder, [save a return visit on the stack](../recursion-and-iteration/#4-postorder-visited-flag--iterative-dfs-nuances).
+
+The briefs use LeetCode's input limits. When you open a NeetCode version, check its limits before choosing a recursive implementation.
+
+<PatternSprint
+  id="trees-depth"
+  tab="core"
+  num="1 / 10"
+  title="Height and inversion"
+  problem="LC 104 · LC 226"
+  difficulty="easy"
+  complexity="O(n) time · O(h) space"
+  minutes="4m"
+>
+
+### 1. What does an empty child return?
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 104"
+  title="Maximum Depth of Binary Tree"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/depth-of-binary-tree/question"
+  leetcode="https://leetcode.com/problems/maximum-depth-of-binary-tree/"
+>
+
+**Task:** Return the number of nodes on the longest path from the root to a leaf.
+
+**Example:** `[5,3,8,null,4,null,9]` gives `3`. An empty tree gives `0`.
+
+**Constraints:** $0 \le n \le 10^4$. Count the root when present.
+
+</ProblemBrief>
+
+**Trace from the leaves.** At node 3, the left child contributes 0 and the right child contributes 1. The longer path wins, and node 3 adds one. At node 5, both children return 2, so the answer is 3.
+
+```python
+def max_depth(node: TreeNode | None) -> int:
+    if node is None:
+        return 0
+    return 1 + max(max_depth(node.left), max_depth(node.right))
+```
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 226"
+  title="Invert Binary Tree"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/invert-a-binary-tree/question"
+  leetcode="https://leetcode.com/problems/invert-binary-tree/"
+>
+
+**Task:** Reflect a binary tree and return its root. Swap the children at every node.
+
+**Example:** `[5,3,8,null,4,null,9]` becomes `[5,8,3,9,null,4]`.
+
+**Constraints:** $0 \le n \le 100$. Values may repeat.
+
+</ProblemBrief>
+
+Here the caller needs the **root of the reflected subtree**. An empty child returns `None`. A leaf returns itself. Python evaluates both calls on the right before assigning either child.
+
+```python
+def invert(node: TreeNode | None) -> TreeNode | None:
+    if node is None:
+        return None
+    node.left, node.right = invert(node.right), invert(node.left)
+    return node
+```
+
+<details>
+<summary>What goes wrong with two successive assignments?</summary>
+
+After `node.left = invert(node.right)`, the old left subtree is unreachable through `node`. Reading `node.left` again would revisit the right subtree. Test with just one left child, then invert twice and check that the original links return.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-compare"
+  tab="core"
+  num="2 / 10"
+  title="Equality and subtree matches"
+  problem="LC 100 · LC 572"
+  difficulty="easy"
+  complexity="O(n) · O(nm) worst case"
+  minutes="5m"
+>
+
+### 2. Where can a match start?
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 100"
+  title="Same Tree"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/same-binary-tree/question"
+  leetcode="https://leetcode.com/problems/same-tree/"
+>
+
+**Task:** Decide whether two roots describe exactly the same shape and values.
+
+**Example:** `[1,2]` and `[1,null,2]` give `False` despite matching value sequences.
+
+**Constraints:** Each tree has 0 to 100 nodes. Left and right positions matter.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 572"
+  title="Subtree of Another Tree"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/subtree-of-a-binary-tree/question"
+  leetcode="https://leetcode.com/problems/subtree-of-another-tree/"
+>
+
+**Task:** Find a node whose entire subtree equals the candidate, including all missing children.
+
+**Example:** `[3,3,4]` contains `[3]` at the left leaf, even though the first 3 has children.
+
+**Constraints:** The host has $1 \le n \le 2000$ nodes and the candidate has $1 \le m \le 1000$.
+
+</ProblemBrief>
+
+**Separate the two questions.** Once a match starts, both calls have to move together. While searching for a starting point, move only the host root.
+
+```python
+def same(a: TreeNode | None, b: TreeNode | None) -> bool:
+    if a is None or b is None:
+        return a is b
+    return a.val == b.val and same(a.left, b.left) and same(a.right, b.right)
+
+
+def contains(root: TreeNode | None, candidate: TreeNode) -> bool:
+    if root is None:
+        return False
+    return (
+        same(root, candidate)
+        or contains(root.left, candidate)
+        or contains(root.right, candidate)
+    )
+```
+
+**Trace.** At the first 3, the candidate runs out on the left while the host still has a node. Equality fails. Restart at the left 3 with the **original** candidate. Now both pairs of child slots are empty.
+
+<details>
+<summary>When does the search repeat the most work?</summary>
+
+Try a chain of ones and a shorter chain of ones ending in a two. Many candidate starts survive almost $m$ comparisons. The search can take $O(nm)$ time. Its live calls still follow one host path, using $O(h)$ space.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-height"
+  tab="core"
+  num="3 / 10"
+  title="Diameter and balance"
+  problem="LC 543 · LC 110"
+  difficulty="easy"
+  complexity="O(n) time · O(h) space"
+  minutes="6m"
+>
+
+### 3. Return height once
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 543"
+  title="Diameter of Binary Tree"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/binary-tree-diameter/question"
+  leetcode="https://leetcode.com/problems/diameter-of-binary-tree/"
+>
+
+**Task:** Find the longest simple path anywhere in the tree and report its length in edges.
+
+**Example:** `[5,3,8,null,4,null,9]` gives `4` along `4 → 3 → 5 → 8 → 9`.
+
+**Constraints:** $1 \le n \le 10^4$. Either endpoint can be anywhere.
+
+</ProblemBrief>
+
+Computing depth from scratch at every node visits suffixes of a chain again and again, costing $O(n^2)$. Instead, let each child return its height once.
+
+| Node | Left height | Right height | Edges through node | Height returned |
+|---|---|---|---|---|
+| 4 or 9 | 0 | 0 | 0 | 1 |
+| 3 or 8 | 0 | 1 | 1 | 2 |
+| 5 | 2 | 2 | 4 | 3 |
+
+The two nodes below 5 on the left give two edges **from 5**. This is why adding child heights in nodes gives a path length in edges.
+
+```python
+def diameter(root: TreeNode) -> int:
+    best = 0
+
+    def height(node: TreeNode | None) -> int:
+        nonlocal best
+        if node is None:
+            return 0
+        left, right = height(node.left), height(node.right)
+        best = max(best, left + right)
+        return 1 + max(left, right)
+
+    height(root)
+    return best
+```
+
+Every path has one highest node. We consider both arms there. A parent can extend only one arm without branching.
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 110"
+  title="Balanced Binary Tree"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/balanced-binary-tree/question"
+  leetcode="https://leetcode.com/problems/balanced-binary-tree/"
+>
+
+**Task:** Check whether the two child heights differ by at most one at every node.
+
+**Example:** `[1,2,null,3]` gives `False` because the root sees heights 2 and 0.
+
+**Constraints:** $0 \le n \le 5000$. The empty tree is balanced.
+
+</ProblemBrief>
+
+A height is always nonnegative, so reserve `-1` for a subtree that has already failed. Propagate it before using either height in arithmetic.
+
+```python
+def balanced(root: TreeNode | None) -> bool:
+    def height(node: TreeNode | None) -> int:
+        if node is None:
+            return 0
+        left = height(node.left)
+        if left == -1:
+            return -1
+        right = height(node.right)
+        if right == -1 or abs(left - right) > 1:
+            return -1
+        return 1 + max(left, right)
+
+    return height(root) != -1
+```
+
+<details>
+<summary>Can the root look balanced while the tree fails?</summary>
+
+Give the root two children, each heading a three-node chain. The root sees equal heights, but each child sees a gap of two. The failure must travel all the way up.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Check the return value"
+  body="Draw a leaf. Predict its depth, diameter and balance before running any code. Then add a single child and repeat."
+  problems={[
+    { label: "LC 104 Maximum Depth of Binary Tree", href: "https://leetcode.com/problems/maximum-depth-of-binary-tree/" },
+    { label: "LC 543 Diameter of Binary Tree", href: "https://leetcode.com/problems/diameter-of-binary-tree/" },
+    { label: "LC 110 Balanced Binary Tree", href: "https://leetcode.com/problems/balanced-binary-tree/" },
+  ]}
+/>
+
+<PatternSprint
+  id="trees-ancestors"
+  tab="core"
+  num="4 / 10"
+  title="Path state"
+  problem="LC 1448"
+  difficulty="medium"
+  complexity="O(n) time · O(h) space"
+  minutes="4m"
+>
+
+### 4. Which ancestors count?
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 1448"
+  title="Count Good Nodes in Binary Tree"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/count-good-nodes-in-binary-tree/question"
+  leetcode="https://leetcode.com/problems/count-good-nodes-in-binary-tree/"
+>
+
+**Task:** Count nodes whose value is at least as large as every earlier value on their root path.
+
+**Example:** `[5,9,6,9,1]` gives `4`. Both nines qualify, and 6 sees only 5 above it.
+
+**Constraints:** $1 \le n \le 10^5$. Negative values and ties are possible.
+
+</ProblemBrief>
+
+**Signal.** The prompt mentions ancestors. Carry the maximum along the current path. Each pending node gets its own copy of that number, so a large value in the left branch cannot disqualify a right sibling.
+
+```python
+def good_nodes(root: TreeNode) -> int:
+    stack = [(root, root.val)]
+    total = 0
+    while stack:
+        node, peak = stack.pop()
+        if node.val >= peak:
+            total += 1
+        peak = max(peak, node.val)
+        if node.right:
+            stack.append((node.right, peak))
+        if node.left:
+            stack.append((node.left, peak))
+    return total
+```
+
+**Trace.** After visiting 5 the stack is `[(6, 5), (9, 5)]` with the top on the right. Visiting 9 pushes its children with peak 9. When 6 finally pops, its saved peak is still 5.
+
+<details>
+<summary>Why seed the stack with the root value?</summary>
+
+The root always qualifies. Starting with zero would reject a negative root. The explicit stack also handles a chain of 100,000 nodes without recursive calls.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-levels"
+  tab="core"
+  num="5 / 10"
+  title="Level order and right view"
+  problem="LC 102 · LC 199"
+  difficulty="medium"
+  complexity="O(n) time · O(w) space"
+  minutes="5m"
+>
+
+### 5. Freeze the level boundary
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 102"
+  title="Binary Tree Level Order Traversal"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/level-order-traversal-of-binary-tree/question"
+  leetcode="https://leetcode.com/problems/binary-tree-level-order-traversal/"
+>
+
+**Task:** Group values by depth, in left-to-right order within each group.
+
+**Example:** `[5,3,8,null,4,null,9]` gives `[[5],[3,8],[4,9]]`.
+
+**Constraints:** $0 \le n \le 2000$. An empty tree gives an empty list.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 199"
+  title="Binary Tree Right Side View"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/binary-tree-right-side-view/question"
+  leetcode="https://leetcode.com/problems/binary-tree-right-side-view/"
+>
+
+**Task:** Report the rightmost visible node at each depth from top to bottom.
+
+**Example:** `[5,3,8,null,4]` gives `[5,8,4]`. Node 4 is visible below the shorter right branch.
+
+**Constraints:** $0 \le n \le 100$. A visible node can be a left child.
+
+</ProblemBrief>
+
+Use one breadth-first traversal for both tasks. Yield one row at a time so a caller that only needs the last element can discard the rest.
+
+```python
+from collections import deque
+from collections.abc import Iterator
+
+
+def levels(root: TreeNode | None) -> Iterator[list[int]]:
+    if root is None:
+        return
+    queue = deque([root])
+    while queue:
+        row = []
+        for _ in range(len(queue)):
+            node = queue.popleft()
+            row.append(node.val)
+            if node.left:
+                queue.append(node.left)
+            if node.right:
+                queue.append(node.right)
+        yield row
+
+
+def level_order(root: TreeNode | None) -> list[list[int]]:
+    return list(levels(root))
+
+
+def right_view(root: TreeNode | None) -> list[int]:
+    return [row[-1] for row in levels(root)]
+```
+
+**Trace.** Start a row with `[3,8]`. After popping 3 and adding 4, the queue is `[8,4]`. Only 8 belongs to the current row. Python evaluated `len(queue)` once, so 4 waits for the next round.
+
+<details>
+<summary>Could DFS also produce the right view?</summary>
+
+Visit the right subtree first. Record a value only when its zero-based depth equals the number of values already recorded. The first visit at each depth wins. This uses $O(h)$ stack space, which is attractive on a wide tree.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-split"
+  tab="core"
+  num="6 / 10"
+  title="Lowest common ancestor"
+  problem="LC 235"
+  difficulty="medium"
+  complexity="O(h) time · O(1) space"
+  minutes="4m"
+>
+
+### 6. Find the first split
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 235"
+  title="Lowest Common Ancestor of a Binary Search Tree"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/lowest-common-ancestor-in-binary-search-tree/question"
+  leetcode="https://leetcode.com/problems/lowest-common-ancestor-of-a-binary-search-tree/"
+>
+
+**Task:** Return the deepest node whose subtree contains both target nodes, counting the node itself.
+
+**Example:** In `[5,3,8,null,4,null,9]`, the LCA of 3 and 4 is 3. For 4 and 9 it is 5.
+
+**Constraints:** $2 \le n \le 10^5$. Keys are unique, and the two distinct targets are present.
+
+</ProblemBrief>
+
+**Invariant.** Both targets lie in the current subtree. When both keys are smaller, the left child still contains both. The same argument works on the right. Otherwise the targets split or the current node is a target. No child can contain both.
+
+```python
+def bst_lca(root: TreeNode, p: TreeNode, q: TreeNode) -> TreeNode:
+    lo, hi = sorted((p.val, q.val))
+    node: TreeNode | None = root
+    while node:
+        if hi < node.val:
+            node = node.left
+        elif lo > node.val:
+            node = node.right
+        else:
+            return node
+    raise ValueError("Expected both targets in the BST")
+```
+
+**Trace.** For 3 and 4, the larger key 4 is below 5. Move left to 3. Equality with the smaller key ends the search. On a chain this walk can take $n$ steps.
+
+<details>
+<summary>Would the split prove both targets exist?</summary>
+
+No. Searching for 1 and 7 could stop at 5 even if neither exists. If presence is uncertain, search for each key first. In an unordered tree, use postorder and ask each side which targets it found.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-order"
+  tab="core"
+  num="7 / 10"
+  title="BST bounds and rank"
+  problem="LC 98 · LC 230"
+  difficulty="medium"
+  complexity="O(n) validation · O(h + k) selection"
+  minutes="6m"
+>
+
+### 7. Prove order or use it
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 98"
+  title="Validate Binary Search Tree"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/valid-binary-search-tree/question"
+  leetcode="https://leetcode.com/problems/validate-binary-search-tree/"
+>
+
+**Task:** Decide whether all left descendants are strictly smaller and all right descendants strictly larger at every node.
+
+**Example:** `[5,3,8,null,null,4,9]` gives `False`. The 4 is left of 8 but also right of 5.
+
+**Constraints:** $1 \le n \le 10^4$. Keys may span the signed 32-bit range. Equality violates the rule.
+
+</ProblemBrief>
+
+**Trace the failing branch.** At 5 there are no bounds. Taking the right edge sets a lower bound of 5. Turning left at 8 adds an upper bound of 8. The 4 fails the inherited interval $(5,8)$.
+
+```python
+def valid_bst(root: TreeNode) -> bool:
+    stack = [(root, -float("inf"), float("inf"))]
+    while stack:
+        node, lo, hi = stack.pop()
+        if not lo < node.val < hi:
+            return False
+        if node.left:
+            stack.append((node.left, lo, node.val))
+        if node.right:
+            stack.append((node.right, node.val, hi))
+    return True
+```
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 230"
+  title="Kth Smallest Element in a BST"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/kth-smallest-integer-in-bst/question"
+  leetcode="https://leetcode.com/problems/kth-smallest-element-in-a-bst/"
+>
+
+**Task:** Return the value of the node at one-based rank `k` in a valid BST.
+
+**Example:** For `[5,3,8,null,4,null,9]` and `k = 3`, visit 3, 4, then 5. Return `5`.
+
+**Constraints:** $1 \le k \le n \le 10^4$. The input already satisfies BST ordering.
+
+</ProblemBrief>
+
+In a BST, inorder visits every smaller key before the current key. **Count pops.** A push only records a node to visit once its left subtree is exhausted.
+
+```python
+def kth_smallest(root: TreeNode, k: int) -> int:
+    stack: list[TreeNode] = []
+    node: TreeNode | None = root
+    while stack or node:
+        while node:
+            stack.append(node)
+            node = node.left
+        node = stack.pop()
+        k -= 1
+        if k == 0:
+            return node.val
+        node = node.right
+    raise ValueError("Rank outside the tree")
+```
+
+After $k$ pops, at most $h$ pushed nodes are still waiting. That accounts for the $O(h+k)$ time and $O(h)$ space. Validation also uses $O(h)$ space.
+
+<details>
+<summary>Interview follow-ups</summary>
+
+**What if you need many rank queries?** Store the size of each subtree. Compare `k` with `left_size + 1` to choose a branch, subtracting that rank when moving right. Each query takes $O(h)$ time. Insertions and deletions must update the sizes on the affected paths.
+
+**Could you use inorder to validate a BST?** Yes. Keep the last value you popped and reject any new value that is less than or equal to it. A strictly increasing traversal puts every left descendant before its root and every right descendant after it.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Try the same tree with one key changed"
+  body="Move 4 from the right of 3 to the left of 8. Predict which algorithms still work on this input and which rely on the BST guarantee."
+  problems={[
+    { label: "LC 102 Binary Tree Level Order Traversal", href: "https://leetcode.com/problems/binary-tree-level-order-traversal/" },
+    { label: "LC 98 Validate Binary Search Tree", href: "https://leetcode.com/problems/validate-binary-search-tree/" },
+    { label: "LC 230 Kth Smallest Element in a BST", href: "https://leetcode.com/problems/kth-smallest-element-in-a-bst/" },
+  ]}
+/>
+
+<PatternSprint
+  id="trees-build"
+  tab="core"
+  num="8 / 10"
+  title="Reconstruction from two orders"
+  problem="LC 105"
+  difficulty="medium"
+  complexity="O(n) time · O(n) space"
+  minutes="6m"
+>
+
+### 8. Read roots and split intervals
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 105"
+  title="Construct Binary Tree from Preorder and Inorder Traversal"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/binary-tree-from-preorder-and-inorder-traversal/question"
+  leetcode="https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/"
+>
+
+**Task:** Rebuild a tree from its preorder and inorder value sequences.
+
+**Example:** Preorder `[5,3,4,8,9]` and inorder `[3,4,5,8,9]` produce `[5,3,8,null,4,null,9]`.
+
+**Constraints:** $1 \le n \le 3000$. Both traversals describe the same tree and all keys are distinct.
+
+</ProblemBrief>
+
+Preorder tells you **who comes next**. Inorder tells you **where that subtree ends**. Use half-open inorder intervals so an empty interval consumes no preorder value.
+
+```text
+read 5    [3 4] 5 [8 9]    build [0,2), then [3,5)
+read 3    [] 3 [4]         build [0,0), then [1,2)
+read 4    [] 4 []          finish the whole left subtree
+read 8    [] 8 [9]         now the right subtree starts
+read 9    [] 9 []
+```
+
+```python
+def build_tree(preorder: list[int], inorder: list[int]) -> TreeNode | None:
+    index = {value: i for i, value in enumerate(inorder)}
+    roots = iter(preorder)
+
+    def build(lo: int, hi: int) -> TreeNode | None:
+        if lo == hi:
+            return None
+        node = TreeNode(next(roots))
+        mid = index[node.val]
+        node.left = build(lo, mid)
+        node.right = build(mid + 1, hi)
+        return node
+
+    return build(0, len(inorder))
+```
+
+**Invariant.** A call consumes exactly `hi - lo` preorder values. The root takes one, and the two smaller intervals account for the rest. A dictionary avoids a linear search for each root. Slicing a chain into smaller lists would copy $O(n^2)$ elements in total.
+
+<details>
+<summary>Why would repeated values break this code?</summary>
+
+A value could identify multiple inorder positions. For example, preorder and inorder both equal to `[1,1]` fit either a left child or a right child. Unique node identifiers would resolve the ambiguity.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-gain"
+  tab="core"
+  num="9 / 10"
+  title="Maximum path sum"
+  problem="LC 124"
+  difficulty="hard"
+  complexity="O(n) time · O(h) space"
+  minutes="6m"
+>
+
+### 9. Score two arms and return one
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 124"
+  title="Binary Tree Maximum Path Sum"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/binary-tree-maximum-path-sum/question"
+  leetcode="https://leetcode.com/problems/binary-tree-maximum-path-sum/"
+>
+
+**Task:** Maximise the sum of a nonempty path along parent-child edges. A path may start and end anywhere and cannot revisit a node.
+
+**Example:** `[-8,2,6,null,null,4,7]` gives `17` along `4 → 6 → 7`.
+
+**Constraints:** $1 \le n \le 3 \times 10^4$. Node values range from $-1000$ to $1000$.
+
+</ProblemBrief>
+
+Recall diameter. A path can turn at the current node, but the part passed to a parent must have a free endpoint at the current node. With weights, a negative arm can make the path worse.
+
+| Node | Useful left gain | Useful right gain | Score here | Return to parent |
+|---|---|---|---|---|
+| 6 | 4 | 7 | 17 | 13 |
+| −8 | 2 | 13 | 7 | 5 |
+
+Returning 17 from node 6 would let the parent use all three incident edges at 6. That would form a branch.
+
+```python
+def max_path_sum(root: TreeNode) -> int:
+    best = root.val
+
+    def gain(node: TreeNode | None) -> int:
+        nonlocal best
+        if node is None:
+            return 0
+        left = max(0, gain(node.left))
+        right = max(0, gain(node.right))
+        best = max(best, node.val + left + right)
+        return node.val + max(left, right)
+
+    gain(root)
+    return best
+```
+
+<details>
+<summary>Where is zero a legal choice?</summary>
+
+Either child arm may be omitted. The turning node must be included. For `[-8,-2,-6]` the best path is the single node −2. Initialising the answer to zero would allow an empty path.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-codec"
+  tab="core"
+  num="10 / 10"
+  title="Preorder with missing children"
+  problem="LC 297"
+  difficulty="hard"
+  complexity="O(n) time · O(n) space"
+  minutes="6m"
+>
+
+### 10. Encode the empty slots
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 297"
+  title="Serialize and Deserialize Binary Tree"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/serialize-and-deserialize-binary-tree/question"
+  leetcode="https://leetcode.com/problems/serialize-and-deserialize-binary-tree/"
+>
+
+**Task:** Design an encoder and decoder that preserve the shape and values of a binary tree after a round trip.
+
+**Example:** `[5,null,3]` encodes as `5,#,3,#,#` in this format and decodes to a right child under 5.
+
+**Constraints:** $0 \le n \le 10^4$. Integers range from $-1000$ to $1000$. You choose the wire format.
+
+</ProblemBrief>
+
+Both `[5,3]` and `[5,null,3]` have preorder values `5,3`. Put a marker in every empty position and the first difference is visible in the second token.
+
+```text
+left child only     5,3,#,#,#
+right child only    5,#,3,#,#
+empty tree          #
+```
+
+```python
+def serialize(root: TreeNode | None) -> str:
+    tokens: list[str] = []
+
+    def write(node: TreeNode | None) -> None:
+        if node is None:
+            tokens.append("#")
+            return
+        tokens.append(str(node.val))
+        write(node.left)
+        write(node.right)
+
+    write(root)
+    return ",".join(tokens)
+
+
+def deserialize(data: str) -> TreeNode | None:
+    tokens = iter(data.split(","))
+
+    def read() -> TreeNode | None:
+        token = next(tokens)
+        if token == "#":
+            return None
+        node = TreeNode(int(token))
+        node.left = read()
+        node.right = read()
+        return node
+
+    return read()
+```
+
+**Round-trip argument.** Assume the decoder receives the encoder's output. One `read()` consumes exactly one subtree. A marker finishes immediately. A value requires two complete child reads, leaving the iterator at the next sibling. Try `same(root, deserialize(serialize(root)))` with duplicate and negative values.
+
+<details>
+<summary>How many tokens does a tree with n nodes need?</summary>
+
+Start with one open root slot. A value consumes one slot and opens two, a net gain of one. Each marker closes one. After $n$ values, exactly $n+1$ markers must have closed the slots, giving $2n+1$ tokens. A valid stream first reaches zero open slots at its end.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Rebuild and compare"
+  body="Reconstruct the opening tree, encode it, then decode it. Use Same Tree to check your result. Move a right child to the left and predict the first token that changes."
+  problems={[
+    { label: "LC 105 Construct Binary Tree from Preorder and Inorder Traversal", href: "https://leetcode.com/problems/construct-binary-tree-from-preorder-and-inorder-traversal/" },
+    { label: "LC 297 Serialize and Deserialize Binary Tree", href: "https://leetcode.com/problems/serialize-and-deserialize-binary-tree/" },
+    { label: "LC 100 Same Tree", href: "https://leetcode.com/problems/same-tree/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="extensions" label="Extensions 250" badge="5 sprints">
+
+## Part 2. Eight more tree problems
+
+These [NeetCode 250](https://neetcode.io/practice/practice/neetcode250) extensions start with the mechanics of DFS. Then change what a call returns, from a replacement root to a pair of scores or a compressed region.
+
+<PatternSprint
+  id="trees-visits"
+  tab="extensions"
+  num="1 / 5"
+  title="Three iterative traversals"
+  problem="LC 144 · LC 94 · LC 145"
+  difficulty="easy"
+  complexity="O(n) time · O(h) space"
+  minutes="5m"
+>
+
+### 11. Schedule the visit
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 144"
+  title="Binary Tree Preorder Traversal"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/binary-tree-preorder-traversal/question"
+  leetcode="https://leetcode.com/problems/binary-tree-preorder-traversal/"
+>
+
+**Task:** Emit each value before traversing the left and right subtrees.
+
+**Example:** `[5,3,8,null,4]` gives `[5,3,4,8]`.
+
+**Constraints:** $0 \le n \le 100$. Try an explicit stack.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 94"
+  title="Binary Tree Inorder Traversal"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/binary-tree-inorder-traversal/question"
+  leetcode="https://leetcode.com/problems/binary-tree-inorder-traversal/"
+>
+
+**Task:** Visit left, emit the current value, then visit right.
+
+**Example:** `[5,3,8,null,4]` gives `[3,4,5,8]`.
+
+**Constraints:** $0 \le n \le 100$. The tree may be unordered.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 145"
+  title="Binary Tree Postorder Traversal"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/binary-tree-postorder-traversal/question"
+  leetcode="https://leetcode.com/problems/binary-tree-postorder-traversal/"
+>
+
+**Task:** Emit each value after completing its left and right subtrees.
+
+**Example:** `[5,3,8,null,4]` gives `[4,3,8,5]`.
+
+**Constraints:** $0 \le n \le 100$. Preserve left-before-right order.
+
+</ProblemBrief>
+
+A recursive call does three things. It visits the left subtree, visits the right subtree and emits a value. Put those jobs on a stack in reverse execution order. A flag distinguishes **expand this subtree** from **emit this node now**.
+
+```python
+from typing import Literal
+
+
+def traverse(
+    root: TreeNode | None, order: Literal["pre", "in", "post"]
+) -> list[int]:
+    result: list[int] = []
+    stack = [(root, False)]
+    while stack:
+        node, emit = stack.pop()
+        if node is None:
+            continue
+        if emit:
+            result.append(node.val)
+            continue
+        if order == "post":
+            stack.append((node, True))
+        stack.append((node.right, False))
+        if order == "in":
+            stack.append((node, True))
+        stack.append((node.left, False))
+        if order == "pre":
+            stack.append((node, True))
+    return result
+```
+
+**Inorder trace.** Expand 5 into `[expand 8, emit 5, expand 3]`. The top is on the right. All work for 3 and its child 4 finishes before `emit 5` becomes available.
+
+<details>
+<summary>What does the emit flag stand for?</summary>
+
+It marks the instruction in a suspended recursive call where the value is recorded. With postorder the parent waits below both child jobs. See the [step-by-step stack traces](../recursion-and-iteration/#3-simulating-the-stack-preorder--inorder) for the two other orders.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-update"
+  tab="extensions"
+  num="2 / 5"
+  title="BST insertion and deletion"
+  problem="LC 701 · LC 450"
+  difficulty="medium"
+  complexity="O(h) time · O(h) space"
+  minutes="7m"
+>
+
+### 12. Return the replacement root
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 701"
+  title="Insert into a Binary Search Tree"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/insert-into-a-binary-search-tree/question"
+  leetcode="https://leetcode.com/problems/insert-into-a-binary-search-tree/"
+>
+
+**Task:** Add a new value while preserving BST order and return the resulting root.
+
+**Example:** Insert 4 into `[5,3,8]`. One valid result is `[5,3,8,null,4]`.
+
+**Constraints:** $0 \le n \le 10^4$. Keys are distinct and the new value is absent.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 450"
+  title="Delete Node in a BST"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/delete-node-in-a-bst/question"
+  leetcode="https://leetcode.com/problems/delete-node-in-a-bst/"
+>
+
+**Task:** Remove the given key if present and return the resulting BST root.
+
+**Example:** Delete 5 from `[5,3,8,null,4,6,9]`. One answer is `[6,3,8,null,4,null,9]`.
+
+**Constraints:** $0 \le n \le 10^4$. Keys are unique. The key may be absent.
+
+</ProblemBrief>
+
+**Rule.** Reassign the pointer you followed. Inserting into an empty position changes `None` into a node. Deleting a leaf does the reverse. Deleting a node with one child promotes that child.
+
+```python
+def insert(node: TreeNode | None, key: int) -> TreeNode:
+    if node is None:
+        return TreeNode(key)
+    if key < node.val:
+        node.left = insert(node.left, key)
+    elif key > node.val:
+        node.right = insert(node.right, key)
+    return node
+
+
+def delete(node: TreeNode | None, key: int) -> TreeNode | None:
+    if node is None:
+        return None
+    if key < node.val:
+        node.left = delete(node.left, key)
+    elif key > node.val:
+        node.right = delete(node.right, key)
+    else:
+        if node.left is None:
+            return node.right
+        if node.right is None:
+            return node.left
+        successor = node.right
+        while successor.left:
+            successor = successor.left
+        node.val = successor.val
+        node.right = delete(node.right, successor.val)
+    return node
+```
+
+**Two-child trace.** To remove 5, walk right to 8 and then left to 6. This is the smallest key larger than 5. Copy 6 to the root, then remove its original occurrence from the right subtree. The successor has no left child, so that second deletion is simple.
+
+<details>
+<summary>What if the caller ignores the returned root?</summary>
+
+Deleting the sole node returns `None`. The original variable would still point to the old node. Always capture the outer result too, as in `root = delete(root, key)`. The same applies to insertion into an empty tree.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-prune"
+  tab="extensions"
+  num="3 / 5"
+  title="Cascading leaf removal"
+  problem="LC 1325"
+  difficulty="medium"
+  complexity="O(n) time · O(h) space"
+  minutes="4m"
+>
+
+### 13. Decide after the children change
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 1325"
+  title="Delete Leaves With a Given Value"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/delete-leaves-with-a-given-value/question"
+  leetcode="https://leetcode.com/problems/delete-leaves-with-a-given-value/"
+>
+
+**Task:** Remove matching leaves, including any new matching leaves created by the removals.
+
+**Example:** For `[1,2,3,2]` and target 2, first remove the lower 2, then its parent. The result is `[1,null,3]`.
+
+**Constraints:** $1 \le n \le 3000$. Node values and the target range from 1 to 1000.
+
+</ProblemBrief>
+
+A leaf test on entry sees the original children. The problem asks whether a node is a leaf **after pruning**, so make the test on return.
+
+```python
+def prune(node: TreeNode | None, target: int) -> TreeNode | None:
+    if node is None:
+        return None
+    node.left = prune(node.left, target)
+    node.right = prune(node.right, target)
+    if node.val == target and node.left is None and node.right is None:
+        return None
+    return node
+```
+
+**Trace.** In a chain of three matching nodes, the leaf returns `None`. Its parent loses its last child and returns `None` too. The root follows in the same pass. Repeatedly scanning from the root could take three passes here and $O(n^2)$ time on a longer chain.
+
+<details>
+<summary>Why is one pass sufficient?</summary>
+
+Both returned subtrees already contain no removable leaf. Only their parent can have acquired leaf status. Testing it once restores the same guarantee for the entire subtree.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Check what survives"
+  body="Delete the root of a one-node tree, then try a chain. Explain when a child gets promoted and when a parent disappears."
+  problems={[
+    { label: "LC 450 Delete Node in a BST", href: "https://leetcode.com/problems/delete-node-in-a-bst/" },
+    { label: "LC 1325 Delete Leaves With a Given Value", href: "https://leetcode.com/problems/delete-leaves-with-a-given-value/" },
+  ]}
+/>
+
+<PatternSprint
+  id="trees-choices"
+  tab="extensions"
+  num="4 / 5"
+  title="Tree dynamic programming"
+  problem="LC 337"
+  difficulty="medium"
+  complexity="O(n) time · O(h) space"
+  minutes="6m"
+>
+
+### 14. Return both choices
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 337"
+  title="House Robber III"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/house-robber-iii/question"
+  leetcode="https://leetcode.com/problems/house-robber-iii/"
+>
+
+**Task:** Choose nodes with the largest total value such that no parent and child are both chosen.
+
+**Example:** `[4,1,5,3,null,null,2]` gives `9` by taking the root and both grandchildren.
+
+**Constraints:** $1 \le n \le 10^4$. Values are nonnegative.
+
+</ProblemBrief>
+
+A single best score hides whether it required taking the child. A parent that wants to take itself needs the child's **skip** score. Return both possibilities from each call.
+
+| Subtree root | Take this root | Skip this root |
+|---|---|---|
+| 3 or 2 | Its own value | 0 |
+| 1 | 1 | 3 |
+| 5 | 5 | 2 |
+| 4 | $4 + 3 + 2 = 9$ | $3 + 5 = 8$ |
+
+```python
+def rob(root: TreeNode) -> int:
+    def scores(node: TreeNode | None) -> tuple[int, int]:
+        if node is None:
+            return 0, 0
+        left_take, left_skip = scores(node.left)
+        right_take, right_skip = scores(node.right)
+        take = node.val + left_skip + right_skip
+        skip = max(left_take, left_skip) + max(right_take, right_skip)
+        return take, skip
+
+    return max(scores(root))
+```
+
+<details>
+<summary>Why can the two children choose independently when the parent skips?</summary>
+
+No edge connects one child subtree to the other. Once the parent decision is fixed, a legal choice on either side imposes no extra restriction on the opposite side. Each node computes its pair once.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="trees-regions"
+  tab="extensions"
+  num="5 / 5"
+  title="Quad tree construction"
+  problem="LC 427"
+  difficulty="medium"
+  complexity="O(s²) time · O(log s) stack"
+  minutes="6m"
+>
+
+### 15. Merge uniform regions
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 427"
+  title="Construct Quad Tree"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/construct-quad-tree/question"
+  leetcode="https://leetcode.com/problems/construct-quad-tree/"
+>
+
+**Task:** Represent a binary grid with one leaf per uniform square. Split mixed squares into top-left, top-right, bottom-left and bottom-right quadrants.
+
+**Example:** `[[1,1],[0,1]]` gives a mixed root with four leaves in order `1,1,0,1`.
+
+**Constraints:** The side length $s$ is a power of two between 1 and 64. An internal node may store either Boolean value.
+
+</ProblemBrief>
+
+A full scan of every square at every depth can cost $O(s^2 \log s)$. Instead, let a child report uniformity by returning a leaf. Merge only when **all four children are leaves of the same value**.
+
+Use the judge's `Node` constructor with `val`, `isLeaf` and four optional child references. The row offset moves down and the column offset moves right.
+
+```python
+def construct(grid: list[list[int]]) -> "Node":
+    def build(row: int, col: int, size: int) -> "Node":
+        if size == 1:
+            return Node(bool(grid[row][col]), True)
+        half = size // 2
+        children = [
+            build(row, col, half),
+            build(row, col + half, half),
+            build(row + half, col, half),
+            build(row + half, col + half, half),
+        ]
+        first = children[0]
+        if all(child.isLeaf and child.val == first.val for child in children):
+            return first
+        return Node(False, False, *children)
+
+    return build(0, 0, len(grid))
+```
+
+**Trace.** For a uniform $4 \times 4$ grid, 16 cells become four uniform squares, then a single leaf. Each internal call does constant work. The total number of calls is $s^2 + s^2/4 + \dots + 1$, so time is $O(s^2)$. The output can itself occupy $O(s^2)$ space.
+
+<details>
+<summary>Why check isLeaf before comparing values?</summary>
+
+A mixed child might store `False` even when it contains ones. Four mixed children with identical root values still describe a mixed square. A leaf's value certifies every cell in its region.
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Design the return value"
+  body="Explain why a single number loses information for House Robber III and why a single leaf can summarise an entire uniform square."
+  problems={[
+    { label: "LC 337 House Robber III", href: "https://leetcode.com/problems/house-robber-iii/" },
+    { label: "LC 427 Construct Quad Tree", href: "https://leetcode.com/problems/construct-quad-tree/" },
+  ]}
+/>
+
+</StudySection>
+
+<StudySection tab="reference" label="Cheat Sheet & Debug" badge="Ref">
+
+## Pattern Map
+
+| Question | What crosses an edge? | Practise |
+|---|---|---|
+| How deep? Balanced? | Return a height or a failure signal | [Depth](#1-what-does-an-empty-child-return) · [Balance](#3-return-height-once) |
+| Does this exact shape occur? | Move two roots together for equality, one for search | [Same Tree and Subtree](#2-where-can-a-match-start) |
+| Does an ancestor affect this node? | Pass a maximum or interval down | [Good Nodes](#4-which-ancestors-count) · [Validate BST](#7-prove-order-or-use-it) |
+| One answer per level? | Queue the next row while finishing this one | [Level order and right view](#5-freeze-the-level-boundary) |
+| Can I discard a whole side? | Compare both keys with a known BST root | [Lowest common ancestor](#6-find-the-first-split) |
+| Which key has rank $k$? | Save ancestors until their left subtrees finish | [Kth smallest](#7-prove-order-or-use-it) |
+| How do I recover the shape? | Use inorder boundaries or explicit missing slots | [Reconstruction](#8-read-roots-and-split-intervals) · [Codec](#10-encode-the-empty-slots) |
+| Can the best path turn here? | Score two arms locally and return one | [Diameter](#3-return-height-once) · [Maximum sum](#9-score-two-arms-and-return-one) |
+| When should I emit a value? | Schedule a visit around the two child calls | [DFS orders](#11-schedule-the-visit) |
+| Can the subtree root change? | Return the root that belongs in the parent's slot | [BST edits](#12-return-the-replacement-root) · [Pruning](#13-decide-after-the-children-change) |
+| Does a decision constrain the children? | Return a score for each allowed choice | [House Robber III](#14-return-both-choices) |
+| Can a region collapse? | Return a leaf only for a uniform region | [Quad tree](#15-merge-uniform-regions) |
+
+## Suggested Study Route
+
+1. **Draw first.** Use the [recursion drills](../recursion-and-iteration-drills/) to practise following one call down and one return up. Trace all three DFS orders on a tree with a missing left child.
+2. **Change the question on the same input.** Compute depth, diameter and right view. Circle the exact line where each answer becomes known.
+3. **Break one assumption.** Move a small key into the right subtree. Check validation before attempting a rank query or a BST ancestor search.
+4. **Try a harder return value.** Solve maximum path sum and House Robber III. Explain why the first sends one gain to the parent and the second sends two scores.
+
+## Complexity Reference
+
+Here $h$ counts nodes on the longest root path and $w$ counts nodes on the widest level. These bounds exclude the result and include the call stack.
+
+| Technique | Time | Extra space | What controls the cost? |
+|---|---|---|---|
+| DFS summaries, path state, pruning | $O(n)$ | $O(h)$ | Each node finishes once |
+| Check equality at every candidate | $O(nm)$ | $O(h)$ | Up to $m$ comparisons at each host node |
+| BFS by level | $O(n)$ | $O(w)$ | Parts of two consecutive levels can coexist |
+| Iterative BST ancestor search | $O(h)$ | $O(1)$ | A single downward walk |
+| Recursive BST update | $O(h)$ | $O(h)$ | Search path and possible successor walk |
+| Inorder to rank $k$ | $O(h+k)$ | $O(h)$ | $k$ visits plus pending ancestors |
+| Build from traversals | $O(n)$ expected | $O(n)$ | Hash index plus stack |
+| Encode or decode | $O(n)$ | $O(n)$ | Bounded-size integers and a token buffer |
+| Quad tree over an $s$ by $s$ grid | $O(s^2)$ | $O(\log s)$ | Each split halves the side length |
+
+**Shape matters.** A complete binary tree has logarithmic height and can have a last level holding about half the nodes. A chain has height $n$ and width 1. The same linear-time traversal can therefore use very different amounts of memory.
+
+## Debugging Checklist
+
+| Small failing input | What to inspect |
+|---|---|
+| Empty root | Does the base case return the right type, such as 0, an empty list or a missing node? |
+| One node | Depth is 1 and diameter is 0. Check the unit before adding one. |
+| Only a right child | Does encoding preserve the empty left slot? Does inversion move the child exactly once? |
+| All negative values | Initialise a nonempty path score with a real node. |
+| Equal keys on one path | Good nodes allow ties. Strict BST bounds reject them. |
+| A large left sibling | Check that the right subtree inherits only its own ancestors' state. |
+| A deleted root | Assign the returned root even in the outermost call. |
+| A very long chain | Use an explicit stack or queue if recursive calls would exceed the runtime limit. |
+
+## Final Recall
+
+Sketch `[5,3,8,null,4,null,9]` in level order. Both 3 and 8 have just a right child.
+
+<details>
+<summary>What does node 3 pass up for height, diameter and maximum path sum?</summary>
+
+Its only child is 4. The height is **2 nodes**. The diameter candidate at 3 is **1 edge**, and the diameter helper returns height 2. The maximum-sum helper returns **7** along the single arm from 3 to 4.
+
+</details>
+
+<details>
+<summary>What changes if the 4 moves from the right of 3 to the left of 8?</summary>
+
+Depth stays 3. Inorder becomes `3,5,4,8,9`, so the BST guarantee fails. The longest path now has 3 edges. The right view stays `[5,8,9]`. A right view alone cannot recover the tree's shape.
+
+</details>
+
+</StudySection>
