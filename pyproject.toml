@@ -47,3 +47,20 @@ exclude = ["*.md"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib"]
 pythonpath = ["src/dsa_from_scratch", "tests/kattis", "src/kattis/python", "src/leetcode/arrays_hashing/python", "src/leetcode/two_pointers/python", "src/leetcode/sliding_window/python", "src/leetcode/stack/python", "src/leetcode/binary_search/python", "src/leetcode/linked_list/python"]
+
+[tool.basedpyright]
+typeCheckingMode = "basic"
+reportOptionalMemberAccess = "none"
+venvPath = "."
+venv = ".venv"
+extraPaths = [
+    "src/dsa_from_scratch",
+    "tests/kattis",
+    "src/kattis/python",
+    "src/leetcode/arrays_hashing/python",
+    "src/leetcode/two_pointers/python",
+    "src/leetcode/sliding_window/python",
+    "src/leetcode/stack/python",
+    "src/leetcode/binary_search/python",
+    "src/leetcode/linked_list/python",
+]
