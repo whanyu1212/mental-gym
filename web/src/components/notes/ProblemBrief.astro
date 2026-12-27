@@ -1,4 +1,7 @@
 ---
+import { extractAlgorithmSlug, getAnimationForSlug } from "../animations";
+import PatternVizModal from "./PatternVizModal.astro";
+
 interface Props {
 	id: string;
 	title: string;
@@ -7,6 +10,8 @@ interface Props {
 	leetcode?: string;
 	neetcode?: string;
 	localHref?: string;
+	animationSlug?: string;
+	hideAnimation?: boolean;
 	open?: boolean;
 }
 
@@ -18,10 +23,14 @@ const {
 	leetcode,
 	neetcode,
 	localHref,
+	animationSlug,
+	hideAnimation = false,
 	open = false,
 } = Astro.props;
 
-const hasLinks = Boolean(localHref || neetcode || leetcode);
+const resolvedSlug = animationSlug ?? extractAlgorithmSlug(localHref);
+const Animation = hideAnimation ? undefined : getAnimationForSlug(resolvedSlug);
+const hasLinks = Boolean(Animation || localHref || neetcode || leetcode);
 ---
 
 <div class="problem-brief" data-problem-brief>
@@ -36,6 +45,15 @@ const hasLinks = Boolean(localHref || neetcode || leetcode);
 
 		{hasLinks && (
 			<div class="problem-brief__links">
+				{Animation && (
+					<PatternVizModal
+						variant="pill"
+						label="Animate"
+						ariaLabel={`Animate ${title}`}
+					>
+						<Animation />
+					</PatternVizModal>
+				)}
 				{localHref && (
 					<a class="problem-brief__link problem-brief__link--local" href={localHref}>
 						Practice →
