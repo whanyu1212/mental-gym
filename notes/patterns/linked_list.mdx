@@ -1576,8 +1576,10 @@ class LFUCache:
         old_freq = node.freq
         old_bucket = self.freq_to_dll[old_freq]
         old_bucket.remove(node)
-        if old_freq == self.min_freq and old_bucket.size == 0:
-            self.min_freq += 1
+        if old_bucket.size == 0:
+            del self.freq_to_dll[old_freq]
+            if old_freq == self.min_freq:
+                self.min_freq += 1
 
         node.freq += 1
         self.freq_to_dll[node.freq].append_mru(node)
@@ -1599,7 +1601,10 @@ class LFUCache:
             return
 
         if len(self.key_to_node) == self.cap:
-            evicted = self.freq_to_dll[self.min_freq].pop_lru()
+            min_bucket = self.freq_to_dll[self.min_freq]
+            evicted = min_bucket.pop_lru()
+            if min_bucket.size == 0:
+                del self.freq_to_dll[self.min_freq]
             del self.key_to_node[evicted.key]
 
         node = _LFUNode(key, value)
