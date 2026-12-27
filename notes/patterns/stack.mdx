@@ -1,7 +1,7 @@
 ---
 title: Stack
 slug: stack
-description: A problem-first guide to stack patterns, from matching and expression evaluation to auxiliary state and monotonic stacks.
+description: Core patterns, invariants, and study route for Stack and Monotonic Stack in NeetCode 150, plus NeetCode 250 extensions.
 category: Patterns
 order: 5
 status: stable
@@ -22,35 +22,35 @@ import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.as
 > **Core invariant:** Reach for a stack when **the most recent unresolved thing is the only one that can be resolved next**—if you can name what one entry holds and why the top resolves first, the code almost writes itself.
 
 <NoteLaunchpad
-  coreCount={4}
-  extCount={2}
-  sprintTime="~3–5 min each"
+  coreCount={7}
+  extCount={5}
+  sprintTime="~4–6 min each"
   coreLabel="Core 150"
   corePrompt="First time?"
-  extLabel="Deque & Backtracking"
+  extLabel="Extensions 250"
   extPrompt="Going deeper?"
-  extSub="LC 239 · LC 22 →"
+  extSub="Collisions, decoding, design & deque →"
   refLabel="Cheat Sheet & Debug"
   refPrompt="Interview refresh?"
   refSub="60-sec scan →"
   prerequisites={[
     { label: "O(1) list append/pop vs. O(n) pop(0)", linkText: "Python DSA Toolkit", href: "../python-dsa-toolkit/" },
     { label: "Call stack vs. explicit stack conversions", linkText: "Recursion vs Iteration", href: "../recursion-and-iteration/" },
-    { label: "Hash maps for bracket pairs", linkText: "Arrays & Hashing", href: "../arrays_and_hashing/" },
+    { label: "Hash maps for bracket pairs & counts", linkText: "Arrays & Hashing", href: "../arrays_and_hashing/" },
   ]}
   readyIf="you know why pop(0) on a Python list costs O(n) while append() and pop() at the end cost O(1)."
 />
 
-<StudySection tab="core" label="Core 150" badge="4 sprints">
+<StudySection tab="core" label="Core 150" badge="7 sprints">
 
-## Part 1: Core Stack Patterns
+## Part 1: Core Patterns (NeetCode 150)
 
-Work one family at a time: check the recognition signal, name what **one stack entry** holds, state the invariant, and solve the anchor problem.
+Work one family at a time through all **7 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Stack section**: check the recognition signal, name what **one stack entry** holds, state the invariant, and solve the anchor problem.
 
 <PatternSprint
   id="stack-matching"
   tab="core"
-  num="1 / 4"
+  num="1 / 7"
   title="Matching (Valid Parentheses)"
   problem="LC 20 · Easy"
   difficulty="easy"
@@ -58,7 +58,7 @@ Work one family at a time: check the recognition signal, name what **one stack e
   minutes="3m"
 >
 
-### 1. Matching
+### 1. Matching: Valid Parentheses
 
 > **Rule:** Push unclosed openers onto the stack; every closer must match and pop the **newest** unclosed opener on top, and the stack must end empty.
 >
@@ -86,7 +86,7 @@ Work one family at a time: check the recognition signal, name what **one stack e
 ```python
 def is_valid(s: str) -> bool:
     pairs = {")": "(", "]": "[", "}": "{"}
-    stack = []
+    stack: list[str] = []
 
     for char in s:
         if char in pairs:
@@ -100,14 +100,14 @@ def is_valid(s: str) -> bool:
 
 **Two separate failure modes:**
 - **Premature or mismatched closer:** `not stack or stack.pop() != pairs[char]` fails immediately.
-- **Unclosed trailing openers:** `return not stack` fails at the end — forgetting this falsely accepts `"(("`.
+- **Unclosed trailing openers:** `return not stack` fails at the end—forgetting this falsely accepts `"(("`.
 
 #### Check Yourself
 
 <details>
 <summary>1. Why is a single integer counter enough for one bracket type, but not for three?</summary>
 
-With one bracket type `()`, every opener is interchangeable so only the depth count matters. With `()`, `[]`, and `{}`, you must know *which* opener opened most recently so `( [ ) ]` is rejected.
+With one bracket type `()`, every opener is interchangeable so only the nesting depth matters. With `()`, `[]`, and `{}`, you must know *which* opener opened most recently so `( [ ) ]` is rejected.
 
 </details>
 
@@ -118,12 +118,105 @@ After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `
 
 </details>
 
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the string has only `'('`, `')'`, and a wildcard `'*'` (LC 678)?"** A single stack cannot branch on whether `'*'` acts as `'('`, `')'`, or empty—track the feasible `[low, high]` interval of open-paren counts greedily in $O(1)$ space, or keep two index stacks (openers and stars).
+- **"What if you must return the *minimum* removals to make a string valid (LC 1249)?"** Push indices of unmatched `'('` onto the stack; mark unmatched `')'` immediately for deletion, and after the pass mark every index still left on the stack.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-min"
+  tab="core"
+  num="2 / 7"
+  title="Auxiliary State Stack (Min Stack)"
+  problem="LC 155 · Medium"
+  difficulty="medium"
+  complexity="O(1) ops · O(n) space"
+  minutes="4m"
+>
+
+### 2. Auxiliary State Stack: Min Stack
+
+> **Rule:** Store the running minimum **for each stack depth** in a parallel `min_stack` (or `(val, min_so_far)` tuple) so `pop()` restores the previous minimum in $O(1)$.
+>
+> **Signals:** "normal stack plus `getMin` / `getMax` in $O(1)$ after push and pop"
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 155"
+  title="Min Stack"
+  difficulty="medium"
+  localHref="../../algorithms/155-min-stack"
+  neetcode="https://neetcode.io/problems/minimum-stack/question"
+  leetcode="https://leetcode.com/problems/min-stack/"
+>
+
+**Task:** Design a `MinStack` supporting `push(val)`, `pop()`, `top()`, and `getMin()` (returning the minimum element currently in the stack), each in **$O(1)$ time**.
+
+**Example:** `push(-2)`, `push(0)`, `push(-3)`, `getMin()` $\to$ `-3`, `pop()`, `top()` $\to$ `0`, `getMin()` $\to$ `-2`.
+
+**Constraints:** $-2^{31} \le \text{val} \le 2^{31} - 1$; at most $3 \cdot 10^4$ calls; `pop`, `top`, and `getMin` are always called on non-empty stacks.
+
+</ProblemBrief>
+
+```python
+class MinStack:
+    def __init__(self) -> None:
+        self.stack: list[int] = []
+        self.min_stack: list[int] = []
+
+    def push(self, val: int) -> None:
+        self.stack.append(val)
+        current_min = min(val, self.min_stack[-1]) if self.min_stack else val
+        self.min_stack.append(current_min)
+
+    def pop(self) -> None:
+        self.stack.pop()
+        self.min_stack.pop()
+
+    def top(self) -> int:
+        return self.stack[-1]
+
+    def getMin(self) -> int:
+        return self.min_stack[-1]
+```
+
+**Invariant:** `len(min_stack) == len(stack)` and `min_stack[i] == min(stack[:i + 1])`. Since only the newest entry ever leaves, the minimum of what remains is already sitting one level below.
+
+#### Check Yourself
+
+<details>
+<summary>1. Push <code>{"2, 1, 1"}</code>, then pop once. Why must the minimum still be <code>{"1"}</code>?</summary>
+
+`min_stack` records `[2, 1, 1]`. Popping the top removes one `1` from both stacks, leaving `min_stack[-1] == 1`—which is why duplicate minimums must still be recorded (either per-depth or with a `(min_val, count)` pair).
+
+</details>
+
+<details>
+<summary>2. Why would a single scalar <code>{"current_min"}</code> variable fail after a <code>{"pop()"}</code>?</summary>
+
+Once the minimum element itself is popped, a single variable forgets what the second-smallest remaining value was, forcing an $O(n)$ rescan.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Can you save memory when many pushed values are larger than the current minimum?"** Only push `(val, count)` onto `min_stack` when `val < min_stack[-1]`, and increment `count` when `val == min_stack[-1]`; decrement on `pop()` when `val == min_stack[-1][0]`.
+- **"What if you also need `popMax()` (LC 716 Max Stack)?"** Removing an arbitrary non-top element breaks pure LIFO—combine a doubly linked list with a balanced tree or lazy-deletion heap for $O(\log n)$ `popMax()`.
+
+</details>
+
 </PatternSprint>
 
 <PatternSprint
   id="stack-rpn"
   tab="core"
-  num="2 / 4"
+  num="3 / 7"
   title="Operand Stack (Evaluate RPN)"
   problem="LC 150 · Medium"
   difficulty="medium"
@@ -131,7 +224,7 @@ After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `
   minutes="4m"
 >
 
-### 2. Operand Stack: Evaluate Reverse Polish Notation
+### 3. Operand Stack: Evaluate Reverse Polish Notation
 
 > **Rule:** Push evaluated numbers as operands; each operator pops `right` first, then `left`, applies `left op right`, and pushes the result back.
 >
@@ -158,13 +251,13 @@ After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `
 **Trace (`["2", "1", "+", "3", "*"]`):**
 
 ```text
-tokens:  2   1   +   3   *
+tokens:  2   1    +    3    *
 stack:  [2] [2,1] [3] [3,3] [9]
 ```
 
 ```python
 def eval_rpn(tokens: list[str]) -> int:
-    stack = []
+    stack: list[int] = []
 
     for token in tokens:
         if token in {"+", "-", "*", "/"}:
@@ -186,7 +279,7 @@ def eval_rpn(tokens: list[str]) -> int:
 
 **Two critical traps:**
 - **Operand order:** The first `pop()` is the **right** operand (`["3", "4", "-"]` is `3 - 4 = -1`, not `1`).
-- **Truncate toward zero:** Python's `//` floors (`-7 // 2 == -4`), whereas RPN requires truncation toward zero (`int(left / right) == -3`).
+- **Truncate toward zero:** Python's `//` floors toward $-\infty$ (`-7 // 2 == -4`), whereas RPN requires truncation toward zero (`int(left / right) == -3`).
 
 #### Check Yourself
 
@@ -204,112 +297,139 @@ In postfix notation, every binary operator immediately follows the two complete 
 
 </details>
 
-</PatternSprint>
-
-<PatternSprint
-  id="stack-min"
-  tab="core"
-  num="3 / 4"
-  title="Auxiliary State Stack (Min Stack)"
-  problem="LC 155 · Medium"
-  difficulty="medium"
-  complexity="O(1) ops · O(n) space"
-  minutes="4m"
->
-
-### 3. Auxiliary State Stack: Min Stack
-
-> **Rule:** Store the running minimum **for each stack depth** in a parallel `min_stack` (or `(val, min_so_far)` tuple) so `pop()` restores the previous minimum in $O(1)$.
->
-> **Signals:** "normal stack plus `getMin` / `getMax` in $O(1)$ after push and pop"
-
-<ProblemBrief
-  kicker="Anchor"
-  id="LC 155"
-  title="Min Stack"
-  difficulty="medium"
-  localHref="../../algorithms/155-min-stack"
-  neetcode="https://neetcode.io/problems/minimum-stack/question"
-  leetcode="https://leetcode.com/problems/min-stack/"
->
-
-**Task:** Design a `MinStack` supporting `push(val)`, `pop()`, `top()`, and `getMin()` (returning the minimum element currently in the stack), each in **$O(1)$ time**.
-
-**Example:** `push(-2)`, `push(0)`, `push(-3)`, `getMin()` $\to$ `-3`, `pop()`, `top()` $\to$ `0`, `getMin()` $\to$ `-2`.
-
-**Constraints:** $-2^{31} \le \text{val} \le 2^{31} - 1$; at most $3 \cdot 10^4$ calls; `pop`, `top`, and `getMin` are always called on non-empty stacks.
-
-</ProblemBrief>
-
-```python
-class MinStack:
-    def __init__(self):
-        self.stack = []
-        self.min_stack = []
-
-    def push(self, val: int) -> None:
-        self.stack.append(val)
-        current_min = min(val, self.min_stack[-1]) if self.min_stack else val
-        self.min_stack.append(current_min)
-
-    def pop(self) -> None:
-        self.stack.pop()
-        self.min_stack.pop()
-
-    def top(self) -> int:
-        return self.stack[-1]
-
-    def getMin(self) -> int:
-        return self.min_stack[-1]
-```
-
-**Invariant:** `len(min_stack) == len(stack)` and `min_stack[i] == min(stack[:i + 1])`. Since only the newest entry ever leaves, the minimum of what remains is already sitting one level below.
-
-#### Check Yourself
-
 <details>
-<summary>1. Push <code>{"2, 1, 1"}</code>, then pop once. Why must the minimum still be <code>{"1"}</code>?</summary>
+<summary>Interview follow-ups</summary>
 
-`min_stack` records `[2, 1, 1]`. Popping the top removes one `1` from both stacks, leaving `min_stack[-1] == 1` — which is why duplicate minimums must still be pushed (or counted).
-
-</details>
-
-<details>
-<summary>2. Why would a single scalar <code>{"current_min"}</code> variable fail after a <code>{"pop()"}</code>?</summary>
-
-Once the minimum element itself is popped, a single variable forgets what the second-smallest remaining value was, forcing an $O(n)$ rescan.
+- **"What if the input is *infix* with parentheses and `+`, `-`, `*`, `/` (Basic Calculator LC 224 / 227)?"** Either convert infix to postfix first with an operator-precedence stack (Shunting Yard), or push pending `(result, sign)` frames when entering `'('` and apply `*`/`/` immediately against the stack top.
+- **"Is `int(left / right)` always exact in Python?"** For 32-bit signed integers (`<= 2^31 - 1`), IEEE-754 double precision has 53 bits of significand so `left / right` is exact; for arbitrary-precision big integers, compute `abs(left) // abs(right)` and restore the sign.
 
 </details>
 
 </PatternSprint>
 
 <SprintCheckpoint
-  title="Checkpoint — Lock in Stack State (Sprints 1–3)"
-  body="Code Evaluate RPN and Min Stack before tackling Monotonic Stacks (Sprint 4) and Monotonic Deques."
+  title="Checkpoint — Matching, State, and Operands (Sprints 1–3)"
+  body="Lock in the three non-monotonic stack shapes before moving to backtracking paths and monotonic stacks."
   problems={[
-    { label: "LC 150 Evaluate RPN", href: "../../algorithms/150-evaluate-reverse-polish-notation" },
+    { label: "LC 20 Valid Parentheses", href: "https://leetcode.com/problems/valid-parentheses/" },
     { label: "LC 155 Min Stack", href: "../../algorithms/155-min-stack" },
+    { label: "LC 150 Evaluate RPN", href: "../../algorithms/150-evaluate-reverse-polish-notation" },
   ]}
 />
 
 <PatternSprint
+  id="stack-backtracking"
+  tab="core"
+  num="4 / 7"
+  title="Stack as Path (Generate Parentheses)"
+  problem="LC 22 · Medium"
+  difficulty="medium"
+  complexity="O(4ⁿ/√n) · O(n) path"
+  minutes="4m"
+>
+
+### 4. Stack as a Backtracking Path: Generate Parentheses
+
+> **Rule:** Push a valid choice onto `path`, recurse, and `pop()` on return so the explicit path stack stays synchronized with the call stack.
+>
+> **Signals:** "generate all valid sequences", constraint depends only on choices made so far
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 22"
+  title="Generate Parentheses"
+  difficulty="medium"
+  localHref="../../algorithms/22-generate-parentheses"
+  neetcode="https://neetcode.io/problems/generate-parentheses/question"
+  leetcode="https://leetcode.com/problems/generate-parentheses/"
+>
+
+**Task:** Given an integer `n`, generate and return all combinations of `n` pairs of well-formed parentheses.
+
+**Example:** `n = 3` $\to$ `["((()))", "(()())", "(())()", "()(())", "()()()"]`; `n = 1` $\to$ `["()"]`.
+
+**Constraints:** $1 \le n \le 8$.
+
+</ProblemBrief>
+
+For turning any recursion into an explicit stack, see [Recursion vs Iteration](../recursion-and-iteration/#converting-recursion-to-iteration).
+
+**Invariant:** `path` is always a valid prefix with `0 <= closed <= opened <= n`, so invalid prefixes are never generated.
+
+```text
+n = 2 decision tree (opened, closed):
+  "" (0,0)
+   └─ "(" (1,0)
+       ├─ "((" (2,0) ─ "(()" (2,1) ─ "(())" (2,2) ✓
+       └─ "()" (1,1) ─ "()(" (2,1) ─ "()()" (2,2) ✓
+```
+
+```python
+def generate_parenthesis(n: int) -> list[str]:
+    path: list[str] = []
+    result: list[str] = []
+
+    def backtrack(opened: int, closed: int) -> None:
+        if opened == closed == n:
+            result.append("".join(path))
+            return
+        if opened < n:
+            path.append("(")
+            backtrack(opened + 1, closed)
+            path.pop()
+        if closed < opened:
+            path.append(")")
+            backtrack(opened, closed + 1)
+            path.pop()
+
+    backtrack(0, 0)
+    return result
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is <code>{"closed < opened"}</code> the only guard needed before adding <code>{")"}</code>?</summary>
+
+Every `)` needs an unmatched `(` already earlier in `path`. Keeping `closed <= opened` guarantees `path` never goes negative in depth and can always be completed into a valid string.
+
+</details>
+
+<details>
+<summary>2. How many strings are generated for <code>{"n = 3"}</code> and <code>{"n = 4"}</code>?</summary>
+
+The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4 = 14$.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Why use a mutable `path` list with `append`/`pop` instead of passing `prefix + '('`?"** String concatenation allocates a new string at every internal tree node, whereas pushing/popping on one list only copies at the $C_n$ leaves via `"".join(path)`.
+- **"Can you write this iteratively without recursion?"** Yes—maintain an explicit stack of `(prefix, opened, closed)` frames (or BFS queue by length) and push the valid child states until `opened == closed == n`.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
   id="stack-monotonic"
   tab="core"
-  num="4 / 4"
-  title="Monotonic Stack (Next Greater)"
+  num="5 / 7"
+  title="Monotonic Stack (Daily Temperatures)"
   problem="LC 739 · Medium"
   difficulty="medium"
   complexity="O(n) time · O(n) space"
   minutes="5m"
 >
 
-### 4. Monotonic Stack: Next Greater Element
+### 5. Monotonic Stack: Daily Temperatures
 
 > **Rule:** Keep indices on the stack in **monotonic value order**; when a new value resolves waiting entries on top, pop and record their answers before pushing `i`.
 >
 > **Signals:** "next greater / next smaller / previous greater", "how many days until warmer", "nearest taller bar"
 
-**Invariant:** The stack holds indices still waiting for their answer, and their values never increase from bottom to top.
+**Invariant:** The stack holds indices still waiting for a strictly warmer day, and their temperatures never increase from bottom to top (`temps[stack[0]] >= temps[stack[1]] >= ...`).
 
 <ProblemBrief
   kicker="Anchor"
@@ -345,73 +465,777 @@ Once the minimum element itself is popped, a single variable forgets what the se
 
 </ProblemBrief>
 
-```python
-def next_greater(nums: list[int]) -> list[int]:
-    answer = [-1] * len(nums)
-    stack = []  # indices waiting for a greater value
+**Trace (`temperatures = [73, 74, 75, 71, 69, 72, 76, 73]`):**
 
-    for i, value in enumerate(nums):
-        while stack and nums[stack[-1]] < value:
-            answer[stack.pop()] = value
+```text
+i=0 (73): push 0                 stack=[0]
+i=1 (74): pop 0 -> ans[0]=1      stack=[1]
+i=2 (75): pop 1 -> ans[1]=1      stack=[2]
+i=3 (71): push 3                 stack=[2, 3]
+i=4 (69): push 4                 stack=[2, 3, 4]
+i=5 (72): pop 4 (ans[4]=1),
+          pop 3 (ans[3]=2)       stack=[2, 5]
+i=6 (76): pop 5 (ans[5]=1),
+          pop 2 (ans[2]=4)       stack=[6]
+i=7 (73): push 7                 stack=[6, 7]  (stay 0)
+```
+
+```python
+def daily_temperatures(temperatures: list[int]) -> list[int]:
+    answer = [0] * len(temperatures)
+    stack: list[int] = []  # indices waiting for a warmer day
+
+    for i, temp in enumerate(temperatures):
+        while stack and temperatures[stack[-1]] < temp:
+            prev = stack.pop()
+            answer[prev] = i - prev
         stack.append(i)
 
     return answer
 ```
 
-*(For Daily Temperatures LC 739, store distance instead: `answer[j] = i - j`.)*
+*(For Next Greater Element I LC 496, map `next_greater[stack.pop()] = val` during one pass over `nums2`, then look up each `x` in `nums1` in $O(1)$.)*
 
-- **Why linear ($O(n)$ amortized):** Even with a `while` inside `for`, each index is pushed **once** and popped **at most once**.
+- **Why linear ($O(n)$ amortized):** Even with a `while` inside `for`, each index is pushed **once** and popped **at most once**, giving $\le 2n$ stack operations total.
 
 **Choosing `<` vs. `<=` (decide before coding):**
 
 | Goal | Pop while | Stack values (bottom → top) |
 |---|---|---|
-| Next greater | `nums[top] < value` | never increase (equal values stay) |
-| Next greater or equal | `nums[top] <= value` | strictly decrease |
-| Next smaller | `nums[top] > value` | never decrease (equal values stay) |
+| Next strictly greater | `nums[top] < value` | non-increasing (equal values stay) |
+| Next greater or equal | `nums[top] <= value` | strictly decreasing |
+| Next strictly smaller | `nums[top] > value` | non-decreasing (equal values stay) |
+| Next smaller or equal | `nums[top] >= value` | strictly increasing |
 
 #### Check Yourself
 
 <details>
-<summary>1. For <code>{"[2, 1, 2, 4, 3]"}</code>, what indices sit on the stack after each step?</summary>
+<summary>1. For <code>{"[70, 70, 75]"}</code>, why must the pop condition be strict <code>{"<"}</code> and not <code>{"<="}</code>?</summary>
 
-- `i=0 (2)`: `[0]`
-- `i=1 (1)`: `[0, 1]`
-- `i=2 (2)`: pops `1` (`answer[1] = 2`), `2 < 2` is false $\implies$ `[0, 2]`
-- `i=3 (4)`: pops `2` (`4`), pops `0` (`4`) $\implies$ `[3]`
-- `i=4 (3)`: `[3, 4]` $\implies$ remaining `[3, 4]` keep `-1`.
+Day 1 (`70`) is not warmer than day 0 (`70`). Using `<` keeps both indices `[0, 1]` waiting until day 2 (`75`) pops both, giving `[2, 1, 0]` instead of falsely setting `answer[0] = 1`.
 
 </details>
 
 <details>
-<summary>2. Why are the indices still on the stack at the end guaranteed to have no next greater element?</summary>
+<summary>2. Why are the indices still on the stack at the end guaranteed to have answer <code>{"0"}</code>?</summary>
 
-Every later value `nums[k]` to their right failed to trigger `nums[top] < nums[k]`, meaning no element after them is strictly larger.
+Every later temperature failed to trigger `temperatures[top] < temp`, meaning no future day is strictly warmer.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if the array is circular (LC 503 Next Greater Element II)?"** Run the loop for `i in range(2 * n)` using `idx = i % n`, popping on both passes but only pushing indices during the first pass (`if i < n: stack.append(idx)`).
+- **"Can you solve Daily Temperatures in $O(1)$ extra space (excluding the output array)?"** Walk right-to-left tracking `hottest`; if `temperatures[i] < hottest`, jump forward using already-computed offsets (`days += answer[i + days]`) until you hit a strictly warmer day.
 
 </details>
 
 </PatternSprint>
 
+<PatternSprint
+  id="stack-car-fleet"
+  tab="core"
+  num="6 / 7"
+  title="Monotonic Arrival Time (Car Fleet)"
+  problem="LC 853 · Medium"
+  difficulty="medium"
+  complexity="O(n log n) time · O(n) space"
+  minutes="5m"
+>
+
+### 6. Monotonic Arrival-Time Stack: Car Fleet
+
+> **Rule:** Sort cars from **closest to `target` backward**; a trailing car merges into the fleet ahead if and only if its solo arrival time is $\le$ the lead fleet's arrival time.
+>
+> **Signals:** objects moving along a 1D track toward a finish line without passing, "how many groups arrive together"
+
+**Invariant:** The stack holds the strictly increasing arrival times of distinct fleets seen from front to back—a trailing car with `time <= stack[-1]` catches up at or before `target` and is absorbed without pushing a new fleet.
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 853"
+  title="Car Fleet"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/car-fleet/question"
+  leetcode="https://leetcode.com/problems/car-fleet/"
+>
+
+**Task:** `n` cars drive toward `target` miles away along a one-lane road, starting at `position[i]` with speed `speed[i]`. A faster car behind cannot pass a slower car ahead—it catches up and drives at the slower car's speed as one **car fleet**. Return the number of fleets that arrive at `target`.
+
+**Example:** `target = 12`, `position = [10, 8, 0, 5, 3]`, `speed = [2, 4, 1, 1, 3]` $\to$ `3` (fleets: `{10, 8}` at $t=1$, `{5, 3}` at $t=7$, `{0}` at $t=12$).
+
+**Constraints:** $1 \le n \le 10^5$, $0 < \text{target} \le 10^6$, $0 \le \text{position}[i] < \text{target}$ (all positions unique), $0 < \text{speed}[i] \le 10^6$.
+
+</ProblemBrief>
+
+**Why scan from closest to `target` backward:** The car closest to `target` has nobody blocking it, so its arrival time is final. Once we know the fleet ahead's arrival time, each car behind only needs to compare against that single bottleneck—never against cars further back.
+
+**Trace (`target = 12`, sorted by `position` descending):**
+
+```text
+(pos, speed)  solo time = (12 - pos) / speed   action                stack (fleet times)
+(10, 2)       (12 - 10) / 2 = 1.0              new fleet             [1.0]
+( 8, 4)       (12 -  8) / 4 = 1.0              1.0 <= 1.0 -> merges  [1.0]
+( 5, 1)       (12 -  5) / 1 = 7.0              7.0 >  1.0 -> new     [1.0, 7.0]
+( 3, 3)       (12 -  3) / 3 = 3.0              3.0 <= 7.0 -> merges  [1.0, 7.0]
+( 0, 1)       (12 -  0) / 1 = 12.0             12.0 > 7.0 -> new     [1.0, 7.0, 12.0]
+                                                                     => 3 fleets
+```
+
+```python
+def car_fleet(target: int, position: list[int], speed: list[int]) -> int:
+    cars = sorted(zip(position, speed), reverse=True)
+    fleets: list[float] = []  # strictly increasing arrival times of surviving fleets
+
+    for pos, spd in cars:
+        arrival = (target - pos) / spd
+        if not fleets or arrival > fleets[-1]:
+            fleets.append(arrival)
+
+    return len(fleets)
+```
+
+*(Because we only ever inspect `fleets[-1]`, you can replace the stack with two scalars `count` and `slowest_time`—the underlying invariant is still a strictly increasing monotonic stack of fleet arrival times.)*
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"arrival == fleets[-1]"}</code> merge into the existing fleet instead of creating a new one?</summary>
+
+Two cars reaching `target` at the exact same instant meet at the finish line and count as a single fleet by problem definition—so only a strictly slower car (`arrival > fleets[-1]`) starts a new fleet behind.
+
+</details>
+
+<details>
+<summary>2. What goes wrong if you sort cars in <em>ascending</em> order of position instead?</summary>
+
+A car at position `3` with speed `3` looks fast (`t = 3`), until you later discover a slower car at position `5` (`t = 7`) blocking it. If you scan ascending, you must pop all faster earlier cars whose arrival time is $\le$ the new slower car (`while stack and stack[-1] <= arrival: stack.pop()`), which works but is less direct than scanning front-to-back.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Could floating-point division `(target - pos) / spd` cause precision bugs?"** To avoid floats completely, store `(dist, spd)` on the stack and compare `dist * prev_spd > prev_dist * spd` using exact integer cross-multiplication.
+- **"What if you must return the exact *collision time* for every car (LC 1776 Car Fleet II)?"** Scan right-to-left with a monotonic stack of candidate cars ahead, popping any car ahead that is either faster (`speed[j] >= speed[i]`) or already collides with an even earlier fleet before car `i` can reach it.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-histogram"
+  tab="core"
+  num="7 / 7"
+  title="Boundary Spans (Largest Rectangle)"
+  problem="LC 84 · Hard"
+  difficulty="hard"
+  complexity="O(n) time · O(n) space"
+  minutes="6m"
+>
+
+### 7. Monotonic Increasing Stack & Boundary Spans: Largest Rectangle in Histogram
+
+> **Rule:** Keep bars in **non-decreasing height order** as `(start_index, height)`; whenever a shorter bar arrives, pop every taller bar—the current index is its **right boundary**, its stored `start_index` is its **left boundary**, and the new bar inherits the leftmost popped `start_index`.
+>
+> **Signals:** "largest rectangle / area", "minimum of subarray × length", need **both** previous strictly smaller and next strictly smaller boundaries in one pass
+
+**Invariant:** Every `(start, height)` on the stack can still extend rightward to the current index `i`, and all bars from `start` through `i - 1` have height $\ge \text{height}$.
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 84"
+  title="Largest Rectangle in Histogram"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/largest-rectangle-in-histogram/question"
+  leetcode="https://leetcode.com/problems/largest-rectangle-in-histogram/"
+>
+
+**Task:** Given an array `heights` where each bar has width `1`, return the area of the largest rectangle that fits inside the histogram.
+
+**Example:** `heights = [2, 1, 5, 6, 2, 3]` $\to$ `10` (bars of height `5` and `6` form a `5 × 2 = 10` rectangle).
+
+**Constraints:** $1 \le \text{len}(\text{heights}) \le 10^5$, $0 \le \text{heights}[i] \le 10^4$.
+
+</ProblemBrief>
+
+**Why every maximal rectangle is anchored to some bar:** If a rectangle didn't touch the top of any bar inside its span, you could raise its ceiling by 1 and get a bigger area. So for each bar `h`, we only need how far it stretches **left** and **right** before hitting a shorter bar.
+
+**Trace (`heights = [2, 1, 5, 6, 2, 3]`, appending sentinel `0` at `i = 6` to flush):**
+
+```text
+        ┌─┐
+      ┌─┤6│
+      │5│ │
+      │ │ │   ┌─┐
+  ┌─┐ │ │ │┌─┐│3│
+  │2│┌┤ │ ││2││ │
+  │ ││1 │ ││ ││ │
+  0  1  2  3  4  5
+
+i=0 (h=2): push (0, 2)                           stack=[(0,2)]             best=0
+i=1 (h=1): pop (0,2) -> area 2*(1-0)=2; start=0
+           push (0, 1)                           stack=[(0,1)]             best=2
+i=2 (h=5): push (2, 5)                           stack=[(0,1),(2,5)]       best=2
+i=3 (h=6): push (3, 6)                           stack=[(0,1),(2,5),(3,6)] best=2
+i=4 (h=2): pop (3,6) -> area 6*(4-3)=6; start=3
+           pop (2,5) -> area 5*(4-2)=10; start=2
+           push (2, 2)                           stack=[(0,1),(2,2)]       best=10
+i=5 (h=3): push (5, 3)                           stack=[(0,1),(2,2),(5,3)] best=10
+i=6 (h=0): pop (5,3) -> area 3*(6-5)=3
+           pop (2,2) -> area 2*(6-2)=8
+           pop (0,1) -> area 1*(6-0)=6           stack=[(0,0)]             best=10
+```
+
+```python
+def largest_rectangle_area(heights: list[int]) -> int:
+    stack: list[tuple[int, int]] = []  # (leftmost_start_index, height)
+    best = 0
+
+    # Trailing 0 flushes every bar still extending to the right edge.
+    for i, height in enumerate(heights + [0]):
+        start = i
+        while stack and stack[-1][1] > height:
+            prev_start, prev_height = stack.pop()
+            best = max(best, prev_height * (i - prev_start))
+            # The shorter current bar can extend left across every taller bar it popped.
+            start = prev_start
+        stack.append((start, height))
+
+    return best
+```
+
+*(Index-only alternative: push bare indices onto a monotonic increasing stack seeded with `-1` so you don't allocate `heights + [0]`; when `mid = stack.pop()`, its left smaller index is `stack[-1]` and its width is `i - stack[-1] - 1`.)*
+
+#### Check Yourself
+
+<details>
+<summary>1. At <code>{"i = 4 (height = 2)"}</code> in <code>{"[2, 1, 5, 6, 2, 3]"}</code>, why must we push <code>{"(2, 2)"}</code> instead of <code>{"(4, 2)"}</code>?</summary>
+
+Bars at indices `2` (`5`) and `3` (`6`) are both $\ge 2$, so a rectangle of height `2` can stretch backward all the way to index `2`. Pushing `(4, 2)` would forget indices `2` and `3`, computing width `2` instead of `4` at the end.
+
+</details>
+
+<details>
+<summary>2. Why does appending a single sentinel <code>{"0"}</code> flush every remaining bar cleanly?</summary>
+
+Because all input heights are $\ge 0$, any positive bar remaining on the stack satisfies `prev_height > 0` at `i = len(heights)` and gets popped with right boundary `len(heights)`—eliminating a separate post-loop cleanup pass.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How does this generalize to a 2D binary matrix of `'0'`s and `'1'`s (LC 85 Maximal Rectangle)?"** Maintain a running column-height array `heights[col] = heights[col] + 1 if cell == '1' else 0` as you scan row by row, and run LC 84 on each row in $O(R \cdot C)$ total time.
+- **"How does the monotonic stack solve Trapping Rain Water (LC 42)?"** Keep a **decreasing** stack of indices; when a taller right wall pops a valley bottom `mid`, the new `stack[-1]` is the left wall, adding `(min(left_h, right_h) - mid_h) * (i - left - 1)` horizontally layer by layer—contrast with the $O(1)$-space Two Pointers solution in [Two Pointers](../two_pointers/).
+
+</details>
+
+</PatternSprint>
+
+<SprintCheckpoint
+  title="Checkpoint — NeetCode 150 Stack Core Complete (Sprints 4–7)"
+  body="Verify you can code Generate Parentheses, Daily Temperatures, Car Fleet, and Largest Rectangle in Histogram from scratch before moving to NeetCode 250 extensions."
+  problems={[
+    { label: "LC 22 Generate Parentheses", href: "../../algorithms/22-generate-parentheses" },
+    { label: "LC 739 Daily Temperatures", href: "https://leetcode.com/problems/daily-temperatures/" },
+    { label: "LC 853 Car Fleet", href: "https://leetcode.com/problems/car-fleet/" },
+    { label: "LC 84 Largest Rectangle", href: "https://leetcode.com/problems/largest-rectangle-in-histogram/" },
+  ]}
+/>
+
 </StudySection>
 
-<StudySection tab="extensions" label="Deque & Backtracking" badge="2 sprints">
+<StudySection tab="extensions" label="Extensions 250" badge="5 sprints">
 
-## Part 2: Deques and Backtracking Paths
+## Part 2: Extensions (NeetCode 250 & Monotonic Deque)
+
+These five sprints cover the **NeetCode 250** stack additions—directional collisions, nested decoding, online monotonic spans, stack design adapters—plus the monotonic deque bridge into Sliding Window.
+
+<PatternSprint
+  id="stack-simulation"
+  tab="extensions"
+  num="1 / 5"
+  title="Simulation & Collisions (Asteroid / Path)"
+  problem="LC 735 · LC 71 · LC 682"
+  difficulty="medium"
+  complexity="O(n) time · O(n) space"
+  minutes="5m"
+>
+
+### 8. Simulation, Undo, and Directional Collisions
+
+> **Rule:** Let the stack hold **surviving items**; when an incoming item cancels or undoes the top, resolve the collision in a `while` loop (or single `pop()`) before deciding whether the incoming item survives.
+>
+> **Signals:** "adjacent items annihilate / collide", undo last operation (`C`, `..`, backspace), chain reactions with the most recent survivor
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 735"
+  title="Asteroid Collision"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/asteroid-collision/question"
+  leetcode="https://leetcode.com/problems/asteroid-collision/"
+>
+
+**Task:** Given an array `asteroids` of non-zero integers where magnitude is size and sign is direction (`+` right, `-` left), asteroids moving toward each other collide and the smaller explodes (both explode if equal). Return the surviving asteroids in order.
+
+**Example:** `[5, 10, -5]` $\to$ `[5, 10]`; `[8, -8]` $\to$ `[]`; `[10, 2, -5]` $\to$ `[10]`.
+
+**Constraints:** $2 \le \text{len}(\text{asteroids}) \le 10^4$, $-1000 \le \text{asteroids}[i] \le 1000$, $\text{asteroids}[i] \ne 0$.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 71"
+  title="Simplify Path"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/simplify-path/question"
+  leetcode="https://leetcode.com/problems/simplify-path/"
+>
+
+**Task:** Given an absolute Unix-style file path `path`, return its simplified canonical path where `.` stays in the current directory, `..` moves up one level (clamped at root `/`), multiple slashes collapse to one, and there is no trailing slash unless at root.
+
+**Example:** `"/a/./b/../../c/"` $\to$ `"/c"`; `"/../"` $\to$ `"/"`.
+
+**Constraints:** $1 \le \text{len}(\text{path}) \le 3000$; `path` starts with `'/'`.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Warmup"
+  id="LC 682"
+  title="Baseball Game"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/baseball-game/question"
+  leetcode="https://leetcode.com/problems/baseball-game/"
+>
+
+**Task:** Given a list of score operations (`int`, `"+"` sum of last two scores, `"D"` double last score, `"C"` invalidate last score), apply them in order and return the sum of all remaining scores.
+
+**Example:** `ops = ["5", "2", "C", "D", "+"]` $\to$ `30` (stack ends as `[5, 10, 15]`).
+
+**Constraints:** $1 \le \text{len}(\text{ops}) \le 1000$; all operations are guaranteed valid on the current stack.
+
+</ProblemBrief>
+
+**Key insight for Asteroid Collision:** Only a **right-moving** survivor on top (`stack[-1] > 0`) and an incoming **left-moving** asteroid (`ast < 0`) can ever collide. Left-then-right (`[-5, 10]`) are flying *away* from each other and never touch!
+
+```python
+def asteroid_collision(asteroids: list[int]) -> list[int]:
+    stack: list[int] = []
+
+    for ast in asteroids:
+        alive = True
+        while alive and stack and stack[-1] > 0 and ast < 0:
+            if stack[-1] < -ast:
+                stack.pop()  # top explodes; incoming keeps colliding leftward
+            elif stack[-1] == -ast:
+                stack.pop()  # both explode
+                alive = False
+            else:
+                alive = False  # incoming explodes; top survives
+        if alive:
+            stack.append(ast)
+
+    return stack
+```
+
+**Simplify Path (LC 71) uses the same survivor-stack model with single-step undo:**
+
+```python
+def simplify_path(path: str) -> str:
+    dirs: list[str] = []
+    for part in path.split("/"):
+        if part in {"", "."}:
+            continue
+        if part == "..":
+            if dirs:
+                dirs.pop()
+        else:
+            dirs.append(part)
+    return "/" + "/".join(dirs)
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why does <code>{"[-2, -1, 1, 2]"}</code> produce zero collisions?</summary>
+
+The negative asteroids on the left are moving left, and the positive asteroids on the right are moving right—they diverge. A collision requires `stack[-1] > 0` *and* `ast < 0`.
+
+</details>
+
+<details>
+<summary>2. In Simplify Path, what should <code>{"\"/...\""}</code> resolve to?</summary>
+
+`"/..."`—three dots is a valid directory name, not a parent-directory directive. Splitting by `"/"` and checking exact equality `part == ".."` handles `"..."` automatically.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How do you simplify `alive` in Python?"** Using `while stack and stack[-1] > 0 and ast < 0:` with `break` on mutual/incoming destruction and an `else: stack.append(ast)` clause achieves the same logic concisely (just make sure the team finds `while ... else` readable).
+- **"What about adjacent duplicate removal (LC 1047 / LC 1209 Remove All Adjacent Duplicates in String II)?"** Push `[char, run_count]` onto the stack; when `run_count == k`, pop the entire run in $O(1)$—same chain-reaction survivor invariant.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-decode-string"
+  tab="extensions"
+  num="2 / 5"
+  title="Nested Context Stack (Decode String)"
+  problem="LC 394 · Medium"
+  difficulty="medium"
+  complexity="O(output) time · O(output) space"
+  minutes="5m"
+>
+
+### 9. Nested Context Stack: Decode String
+
+> **Rule:** When entering a nested scope (`'['`), push the outer `(built_so_far, repeat_count)` frame and reset accumulators; on `']'`, pop the outer frame and stitch `prev + curr * count`.
+>
+> **Signals:** nested brackets with multipliers or outer state (`3[a2[c]]`), recursive grammar evaluated iteratively
+
+**Invariant:** `curr` holds the decoded characters of the **innermost open bracket**, while the stack holds every enclosing `(outer_chars, repeat_count)` waiting for that bracket to close.
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 394"
+  title="Decode String"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/decode-string/question"
+  leetcode="https://leetcode.com/problems/decode-string/"
+>
+
+**Task:** Given an encoded string where `k[encoded_string]` means repeating `encoded_string` exactly `k` times (possibly nested), return the decoded string.
+
+**Example:** `s = "3[a2[c]]"` $\to$ `"accaccacc"`; `s = "2[abc]3[cd]ef"` $\to$ `"abcabccdcdcdef"`.
+
+**Constraints:** $1 \le \text{len}(s) \le 30$; $1 \le k \le 300$; output length is guaranteed $\le 10^5$.
+
+</ProblemBrief>
+
+**Trace (`s = "3[a2[c]]"`):**
+
+```text
+char  action                                    stack                 curr   k
+'3'   digit -> k = 3                            []                    []     3
+'['   push ([], 3), reset                       [([], 3)]             []     0
+'a'   append 'a'                                [([], 3)]             ['a']  0
+'2'   digit -> k = 2                            [([], 3)]             ['a']  2
+'['   push (['a'], 2), reset                    [([], 3), (['a'], 2)] []     0
+'c'   append 'c'                                [([], 3), (['a'], 2)] ['c']  0
+']'   pop (['a'], 2) -> ['a'] + ['c']*2         [([], 3)]             ['a','c','c']
+']'   pop ([], 3)    -> [] + ['a','c','c']*3    []                    "accaccacc"
+```
+
+```python
+def decode_string(s: str) -> str:
+    stack: list[tuple[list[str], int]] = []
+    curr: list[str] = []
+    k = 0
+
+    for ch in s:
+        if ch.isdigit():
+            k = k * 10 + int(ch)
+        elif ch == "[":
+            stack.append((curr, k))
+            curr = []
+            k = 0
+        elif ch == "]":
+            prev, repeat = stack.pop()
+            curr = prev + curr * repeat
+        else:
+            curr.append(ch)
+
+    return "".join(curr)
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why must we parse <code>{"k = k * 10 + int(ch)"}</code> instead of <code>{"int(ch)"}</code>?</summary>
+
+Repeat counts can be multi-digit (`1 <= k <= 300`), such as `"100[leetcode]"`. Accumulating digit-by-digit and resetting `k = 0` on `'['` handles any number of digits.
+
+</details>
+
+<details>
+<summary>2. Why is the time complexity written in terms of <em>output length</em> rather than <code>{"len(s)"}</code>?</summary>
+
+Nested multipliers can grow the output exponentially relative to the encoded input (`"10[10[10[a]]]"` has length 13 but produces 1,000 characters), so any algorithm that returns the decoded string does $\Omega(\text{output})$ work.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"What if you only need the `k`-th character of a huge decoded string (LC 880)?"** Never materialize the string—compute the virtual decoded length forward, then walk backward taking `k %= size` whenever a multiplier divides the length.
+- **"How does this compare to a single character stack?"** Storing `(prev, repeat)` frames avoids scanning backward character-by-character to rediscover `'['` and digits on every `']'`, and mirrors the exact call frames of a recursive-descent parser.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-stock-span"
+  tab="extensions"
+  num="3 / 5"
+  title="Online Monotonic Stack (Stock Span)"
+  problem="LC 901 · Medium"
+  difficulty="medium"
+  complexity="O(1) amortized · O(n) space"
+  minutes="4m"
+>
+
+### 10. Online Monotonic Stack: Online Stock Span
+
+> **Rule:** Compress popped elements into **weights/counts** stored directly on the monotonic stack (`(price, span)`), so each streaming call resolves in $O(1)$ amortized without keeping the full history array.
+>
+> **Signals:** streaming / class-based `next(val)` queries asking "how many consecutive previous values were $\le$ today"
+
+**Invariant:** The stack holds strictly decreasing `(price, span)` pairs representing contiguous blocks whose maximum is `price`; every smaller/equal earlier block has already been folded into its successor's `span`.
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 901"
+  title="Online Stock Span"
+  difficulty="medium"
+  neetcode="https://neetcode.io/problems/online-stock-span/question"
+  leetcode="https://leetcode.com/problems/online-stock-span/"
+>
+
+**Task:** Design a `StockSpanner` whose `next(price)` method returns the span of today's stock price: the maximum number of consecutive days (ending today, inclusive) with price $\le$ today's price.
+
+**Example:** Calling `next` on `[100, 80, 60, 70, 60, 75, 85]` returns `[1, 1, 1, 2, 1, 4, 6]`.
+
+**Constraints:** $1 \le \text{price} \le 10^5$; at most $10^4$ calls to `next`.
+
+</ProblemBrief>
+
+**Trace (`[100, 80, 60, 70, 60, 75, 85]`):**
+
+```text
+next(100) -> span=1                      stack=[(100, 1)]
+next( 80) -> span=1                      stack=[(100, 1), (80, 1)]
+next( 60) -> span=1                      stack=[(100, 1), (80, 1), (60, 1)]
+next( 70) -> pop (60,1) -> span=1+1=2    stack=[(100, 1), (80, 1), (70, 2)]
+next( 60) -> span=1                      stack=[(100, 1), (80, 1), (70, 2), (60, 1)]
+next( 75) -> pop (60,1), (70,2) -> 4     stack=[(100, 1), (80, 1), (75, 4)]
+next( 85) -> pop (75,4), (80,1) -> 6     stack=[(100, 1), (85, 6)]
+```
+
+```python
+class StockSpanner:
+    def __init__(self) -> None:
+        self.stack: list[tuple[int, int]] = []  # strictly decreasing (price, span)
+
+    def next(self, price: int) -> int:
+        span = 1
+        while self.stack and self.stack[-1][0] <= price:
+            _, prev_span = self.stack.pop()
+            span += prev_span
+        self.stack.append((price, span))
+        return span
+```
+
+#### Check Yourself
+
+<details>
+<summary>1. Why is the loop condition <code>{"<="}</code> here, whereas Daily Temperatures uses <code>{"<"}</code>?</summary>
+
+Stock Span counts previous days with price **less than or equal to** today (`<=`), so equal earlier prices merge into today's span. Daily Temperatures asks for a **strictly** warmer future day (`<`).
+
+</details>
+
+<details>
+<summary>2. Could a single call to <code>{"next(price)"}</code> take <code>{"O(n)"}</code> time?</summary>
+
+Yes—a record-high price can pop all `n` prior entries in one call. Across `n` total calls, however, each price is pushed once and popped at most once, so the amortized cost per call is $O(1)$.
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"Could you store `(day_index, price)` instead of `(price, span)`?"** Yes—popping while `stack[-1][1] <= price` leaves the previous strictly greater day at `stack[-1][0]`, so `span = day - stack[-1][0]` (with sentinel `(-1, inf)`). Both are $O(1)$ amortized.
+- **"What is the offline cousin of this pattern?"** Sum of Subarray Minimums (LC 907) uses the exact same monotonic stack to count how many subarrays each element dominates on the left and right—just be careful to make one side strict (`<`) and the other non-strict (`<=`) so duplicate minimums aren't double-counted.
+
+</details>
+
+</PatternSprint>
+
+<PatternSprint
+  id="stack-design-extensions"
+  tab="extensions"
+  num="4 / 5"
+  title="Design Extensions (FreqStack & Adapters)"
+  problem="LC 895 · LC 232 · LC 225"
+  difficulty="hard"
+  complexity="O(1) amortized · O(n) space"
+  minutes="6m"
+>
+
+### 11. Stack Design & Adapter Extensions
+
+> **Rule:** When you need $O(1)$ priority **plus** LIFO tie-breaking, bucket elements into **one stack per frequency** (`groups[freq]`); when implementing a queue with stacks, lazily reverse `in_stack` into `out_stack` only when `out_stack` empties.
+>
+> **Signals:** "pop the most frequent element, breaking ties by most recently pushed", "implement FIFO queue using only LIFO stacks"
+
+<ProblemBrief
+  kicker="Anchor"
+  id="LC 895"
+  title="Maximum Frequency Stack"
+  difficulty="hard"
+  neetcode="https://neetcode.io/problems/maximum-frequency-stack/question"
+  leetcode="https://leetcode.com/problems/maximum-frequency-stack/"
+>
+
+**Task:** Design `FreqStack` supporting `push(val)` and `pop()`, where `pop()` removes and returns the most frequent element in the stack; if there is a tie for highest frequency, pop the element closest to the stack's top (most recently pushed).
+
+**Example:** Push `5, 7, 5, 7, 4, 5`, then pop four times $\to$ `5, 7, 5, 4`.
+
+**Constraints:** $0 \le \text{val} \le 10^9$; at most $2 \cdot 10^4$ calls; `pop()` is always called on a non-empty stack.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 232"
+  title="Implement Queue using Stacks"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/implement-queue-using-stacks/question"
+  leetcode="https://leetcode.com/problems/implement-queue-using-stacks/"
+>
+
+**Task:** Implement a FIFO queue (`push`, `pop`, `peek`, `empty`) using only two LIFO stacks with amortized $O(1)$ time per operation.
+
+**Example:** `push(1)`, `push(2)`, `peek()` $\to$ `1`, `pop()` $\to$ `1`, `empty()` $\to$ `False`.
+
+**Constraints:** $1 \le x \le 9$; at most $100$ calls; `pop` and `peek` are always valid.
+
+</ProblemBrief>
+
+<ProblemBrief
+  kicker="Companion"
+  id="LC 225"
+  title="Implement Stack using Queues"
+  difficulty="easy"
+  neetcode="https://neetcode.io/problems/implement-stack-using-queues/question"
+  leetcode="https://leetcode.com/problems/implement-stack-using-queues/"
+>
+
+**Task:** Implement a LIFO stack (`push`, `pop`, `top`, `empty`) using only standard FIFO queue operations (`append`, `popleft`, `len`).
+
+**Example:** `push(1)`, `push(2)`, `top()` $\to$ `2`, `pop()` $\to$ `2`, `empty()` $\to$ `False`.
+
+**Constraints:** $1 \le x \le 9$; at most $100$ calls; `pop` and `top` are always valid.
+
+</ProblemBrief>
+
+**Why `FreqStack` needs no heap or doubly linked list:** Every `push(val)` increases `freq[val]` by **exactly 1** and appends `val` to `groups[f]`—leaving its earlier copy inside `groups[f - 1]` untouched! When `groups[max_freq]` empties on `pop()`, the next highest frequency is guaranteed to be `max_freq - 1`.
+
+```python
+from collections import defaultdict
+
+
+class FreqStack:
+    def __init__(self) -> None:
+        self.freq: dict[int, int] = defaultdict(int)
+        self.groups: dict[int, list[int]] = defaultdict(list)
+        self.max_freq = 0
+
+    def push(self, val: int) -> None:
+        f = self.freq[val] + 1
+        self.freq[val] = f
+        if f > self.max_freq:
+            self.max_freq = f
+        self.groups[f].append(val)
+
+    def pop(self) -> int:
+        val = self.groups[self.max_freq].pop()
+        self.freq[val] -= 1
+        if not self.groups[self.max_freq]:
+            self.max_freq -= 1
+        return val
+```
+
+**Two-stack FIFO queue (LC 232) — $O(1)$ amortized via lazy reversal:**
+
+```python
+class MyQueue:
+    def __init__(self) -> None:
+        self.in_stack: list[int] = []
+        self.out_stack: list[int] = []
+
+    def push(self, x: int) -> None:
+        self.in_stack.append(x)
+
+    def _move(self) -> None:
+        if not self.out_stack:
+            while self.in_stack:
+                self.out_stack.append(self.in_stack.pop())
+
+    def pop(self) -> int:
+        self._move()
+        return self.out_stack.pop()
+
+    def peek(self) -> int:
+        self._move()
+        return self.out_stack[-1]
+
+    def empty(self) -> bool:
+        return not self.in_stack and not self.out_stack
+```
+
+*(For LC 225 Stack using One Queue: after `q.append(x)`, rotate the previous `len(q) - 1` elements from front to back so the newest element sits at `q[0]`: $O(n)$ `push`, $O(1)$ `pop`/`top`.)*
+
+#### Check Yourself
+
+<details>
+<summary>1. In <code>{"FreqStack"}</code>, why don't we remove <code>{"val"}</code> from <code>{"groups[f - 1]"}</code> when pushing its <code>{"f"}</code>-th copy?</summary>
+
+Leaving the earlier copy in `groups[f - 1]` means when the `f`-th copy is later popped, the `(f - 1)`-th occurrence is already sitting at its exact recency position in `groups[f - 1]`—giving true $O(1)$ `push` and `pop`.
+
+</details>
+
+<details>
+<summary>2. In <code>{"MyQueue"}</code>, why must <code>{"_move()"}</code> only run when <code>{"out_stack"}</code> is empty?</summary>
+
+Pouring `in_stack` on top of a non-empty `out_stack` would bury older items underneath newer ones, breaking FIFO order. Moving only when `out_stack` is empty preserves FIFO and ensures every element moves at most once (amortized $O(1)$).
+
+</details>
+
+<details>
+<summary>Interview follow-ups</summary>
+
+- **"How does `FreqStack` differ from LFU Cache (LC 460)?"** `FreqStack` only deletes from the **top** of `groups[max_freq]` (LIFO), so plain Python lists suffice. LFU Cache must also promote or evict arbitrary keys in the middle of a frequency bucket, which requires a doubly linked list per frequency (or `OrderedDict`).
+- **"Could you implement `FreqStack` with a max-heap?"** Yes—push `(-freq, -seq_num, val)` into a heap for $O(\log n)$ `push`/`pop`, which is easier to derive under pressure before optimizing to $O(1)$ frequency buckets.
+
+</details>
+
+</PatternSprint>
 
 <PatternSprint
   id="stack-deque"
   tab="extensions"
-  num="1 / 2"
-  title="Monotonic Deque (Window Max)"
+  num="5 / 5"
+  title="Monotonic Deque Bridge (Window Max)"
   problem="LC 239 · Hard"
   difficulty="hard"
   complexity="O(n) time · O(k) space"
   minutes="5m"
 >
 
-### 5. Monotonic Deque: Sliding Window Maximum
+### 12. Monotonic Deque Bridge: Sliding Window Maximum
 
-> **Rule:** Add expiry at the **front** (`popleft()`) to turn a monotonic stack into a deque, keeping only undominated indices in decreasing value order.
+> **Rule:** Add expiry at the **front** (`popleft()`) to turn a monotonic stack into a monotonic deque, keeping only undominated indices in strictly decreasing value order.
 >
 > **Signals:** "max or min of every fixed width-`k` window", monotonic domination + old-index expiry
 
@@ -440,8 +1264,8 @@ from collections import deque
 
 
 def max_sliding_window(nums: list[int], k: int) -> list[int]:
-    candidates = deque()  # indices, values decreasing front to back
-    result = []
+    candidates: deque[int] = deque()  # indices, values decreasing front to back
+    result: list[int] = []
 
     for i, value in enumerate(nums):
         # A smaller/equal value behind a newer, larger/equal one can never win.
@@ -459,6 +1283,7 @@ def max_sliding_window(nums: list[int], k: int) -> list[int]:
     return result
 ```
 
+- **Interactive trace:** Step through the front-expiry + back-domination animation in [Sliding Window — Sprint 6](../sliding_window/#6-fixed-size-extremes-monotonic-deque-sliding-window-maximum).
 - **Heap contrast:** `src/leetcode/stack/python/max_sliding_window.py` uses a max-heap `(-value, index)` with lazy expiry ($O(n \log n)$); the monotonic deque discards dominated elements immediately for $O(n)$ time and $O(k)$ space.
 
 #### Check Yourself
@@ -477,93 +1302,24 @@ Indices strictly increase from front to back, so the oldest index is always at `
 
 </details>
 
-</PatternSprint>
-
-<PatternSprint
-  id="stack-backtracking"
-  tab="extensions"
-  num="2 / 2"
-  title="Stack as Backtracking Path"
-  problem="LC 22 · Medium"
-  difficulty="medium"
-  complexity="O(4ⁿ/√n) · O(n) path"
-  minutes="4m"
->
-
-### 6. Stack As A Backtracking Path: Generate Parentheses
-
-> **Rule:** Push a valid choice onto `path`, recurse, and `pop()` on return so the explicit path stack stays synchronized with the call stack.
->
-> **Signals:** "generate all valid sequences", constraint depends only on choices made so far
-
-<ProblemBrief
-  kicker="Anchor"
-  id="LC 22"
-  title="Generate Parentheses"
-  difficulty="medium"
-  localHref="../../algorithms/22-generate-parentheses"
-  neetcode="https://neetcode.io/problems/generate-parentheses/question"
-  leetcode="https://leetcode.com/problems/generate-parentheses/"
->
-
-**Task:** Given an integer `n`, generate and return all combinations of `n` pairs of well-formed parentheses.
-
-**Example:** `n = 3` $\to$ `["((()))", "(()())", "(())()", "()(())", "()()()"]`; `n = 1` $\to$ `["()"]`.
-
-**Constraints:** $1 \le n \le 8$.
-
-</ProblemBrief>
-
-For turning any recursion into an explicit stack, see [Recursion vs Iteration](../recursion-and-iteration/#converting-recursion-to-iteration).
-
-**Invariant:** `path` is always a valid prefix with `0 <= closed <= opened <= n`, so invalid prefixes are never generated.
-
-```python
-def generate_parenthesis(n: int) -> list[str]:
-    path = []
-    result = []
-
-    def backtrack(opened: int, closed: int) -> None:
-        if opened == closed == n:
-            result.append("".join(path))
-            return
-        if opened < n:
-            path.append("(")
-            backtrack(opened + 1, closed)
-            path.pop()
-        if closed < opened:
-            path.append(")")
-            backtrack(opened, closed + 1)
-            path.pop()
-
-    backtrack(0, 0)
-    return result
-```
-
-#### Check Yourself
-
 <details>
-<summary>1. Why is <code>{"closed < opened"}</code> the only guard needed before adding <code>{")"}</code>?</summary>
+<summary>Interview follow-ups</summary>
 
-Every `)` needs an unmatched `(` already earlier in `path`. Keeping `closed <= opened` guarantees `path` can always be completed into a valid string.
-
-</details>
-
-<details>
-<summary>2. How many strings are generated for <code>{"n = 3"}</code> and <code>{"n = 4"}</code>?</summary>
-
-The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4 = 14$.
+- **"What if the window width is variable and you need `max(window) - min(window) <= limit` (LC 1438)?"** Maintain **two** monotonic deques in parallel—one decreasing for the window max and one increasing for the window min—and advance `left` whenever `max_dq[0] - min_dq[0] > limit`.
+- **"When should you reach for a heap instead of a monotonic deque?"** When elements are evicted by *value* or arbitrary deletion rather than fixed FIFO window expiry, a heap handles arbitrary orderings whereas a monotonic deque only expires from the front.
 
 </details>
 
 </PatternSprint>
 
 <SprintCheckpoint
-  title="Checkpoint — Lock in Deque & Backtracking"
-  body="Practice Sliding Window Maximum and Generate Parentheses before reviewing the Debugging Checklist."
+  title="Checkpoint — Extensions 250 Complete (Sprints 8–12)"
+  body="Try one collision/decoding rep and one design rep before reviewing the Cheat Sheet & Debugging Checklist."
   problems={[
+    { label: "LC 735 Asteroid Collision", href: "https://leetcode.com/problems/asteroid-collision/" },
+    { label: "LC 394 Decode String", href: "https://leetcode.com/problems/decode-string/" },
+    { label: "LC 895 Max Frequency Stack", href: "https://leetcode.com/problems/maximum-frequency-stack/" },
     { label: "LC 239 Sliding Window Max", href: "../../algorithms/239-sliding-window-maximum" },
-    { label: "LC 22 Generate Parentheses", href: "../../algorithms/22-generate-parentheses" },
   ]}
 />
 
@@ -573,45 +1329,89 @@ The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4
 
 ## Pattern Map
 
-| If the problem says... | Reach for... | What one entry holds | Start with |
+| If the problem says... | Scope | Reach for... | What one entry holds | Anchor |
+|---|---|---|---|---|
+| Brackets, tags, or nested openers closing in reverse order | NeetCode 150 | [Matching](#1-matching-valid-parentheses) | Unclosed opener | LC 20 |
+| `getMin` / `getMax` in $O(1)$ alongside push & pop | NeetCode 150 | [Auxiliary state stack](#2-auxiliary-state-stack-min-stack) | Running min at that depth | [LC 155](../../algorithms/155-min-stack) |
+| Postfix evaluation or operands waiting for operator | NeetCode 150 | [Operand stack](#3-operand-stack-evaluate-reverse-polish-notation) | Evaluated sub-expression | [LC 150](../../algorithms/150-evaluate-reverse-polish-notation) |
+| Build every valid sequence one choice at a time | NeetCode 150 | [Stack as path](#4-stack-as-a-backtracking-path-generate-parentheses) | One choice on active path | [LC 22](../../algorithms/22-generate-parentheses) |
+| Next greater / smaller element, "days until warmer" | NeetCode 150 | [Monotonic stack](#5-monotonic-stack-daily-temperatures) | Waiting index | LC 739 |
+| 1D moving objects that merge without passing | NeetCode 150 | [Monotonic arrival time](#6-monotonic-arrival-time-stack-car-fleet) | Lead fleet arrival time | LC 853 |
+| Largest rectangle / min-height × span width | NeetCode 150 | [Boundary spans](#7-monotonic-increasing-stack--boundary-spans-largest-rectangle-in-histogram) | `(left_start, height)` | LC 84 |
+| Directional collisions, undo (`C`, `..`), chain cancellations | NeetCode 250 | [Simulation & collisions](#8-simulation-undo-and-directional-collisions) | Surviving asteroid / dir | LC 735 |
+| Nested scopes with multipliers (`3[a2[c]]`) | NeetCode 250 | [Nested context stack](#9-nested-context-stack-decode-string) | `(outer_chars, repeat)` | LC 394 |
+| Streaming `next(x)` counting consecutive prior $\le x$ | NeetCode 250 | [Online monotonic stack](#10-online-monotonic-stack-online-stock-span) | Compressed `(price, span)` | LC 901 |
+| Most frequent with recency tie-break / FIFO from LIFO | NeetCode 250 | [Design extensions](#11-stack-design--adapter-extensions) | Bucket per frequency / reversed `out_stack` | LC 895 |
+| Max or min of every fixed width-`k` window | Bridge (150 SW) | [Monotonic deque](#12-monotonic-deque-bridge-sliding-window-maximum) | Undominated window index | [LC 239](../../algorithms/239-sliding-window-maximum) |
+
+---
+
+## Suggested Study Route (NeetCode 150 Core)
+
+| Step | Problem | Difficulty | New idea to own |
 |---|---|---|---|
-| Brackets, tags, or undo closing in reverse order | [Matching](#1-matching) | An opener still waiting for its closer | Valid Parentheses (LC 20) |
-| Evaluate postfix, or operands wait for operator | [Operand stack](#2-operand-stack-evaluate-reverse-polish-notation) | A fully evaluated sub-expression | [Evaluate Reverse Polish Notation](../../algorithms/150-evaluate-reverse-polish-notation) |
-| `getMin` / `getMax` in $O(1)$ alongside push & pop | [Auxiliary state stack](#3-auxiliary-state-stack-min-stack) | Answer for the stack at that depth | [Min Stack](../../algorithms/155-min-stack) |
-| Next greater / smaller element, "how far until" | [Monotonic stack](#4-monotonic-stack-next-greater-element) | An index still waiting for its answer | Daily Temperatures (LC 739) |
-| Max or min of every fixed window | [Monotonic deque](#5-monotonic-deque-sliding-window-maximum) | Undominated candidate index | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) |
-| Build every valid sequence one choice at a time | [Stack as path](#6-stack-as-a-backtracking-path-generate-parentheses) | One choice on the current path | [Generate Parentheses](../../algorithms/22-generate-parentheses) |
-
-*(Problems 20 and 739 are standard first reps for their families and not yet in the repo problem bank.)*
+| 1 | [Valid Parentheses (LC 20)](https://leetcode.com/problems/valid-parentheses/) | Easy | Closer must match the newest opener; check `not stack` at the end |
+| 2 | [Min Stack (LC 155)](../../algorithms/155-min-stack) | Medium | Snapshot aggregate state per depth so `pop()` restores it in $O(1)$ |
+| 3 | [Evaluate Reverse Polish Notation (LC 150)](../../algorithms/150-evaluate-reverse-polish-notation) | Medium | Operator pops `right` then `left`; truncate division toward zero |
+| 4 | [Generate Parentheses (LC 22)](../../algorithms/22-generate-parentheses) | Medium | Synchronize an explicit `path` stack with the recursion call stack |
+| 5 | [Daily Temperatures (LC 739)](https://leetcode.com/problems/daily-temperatures/) | Medium | Monotonic decreasing index stack—pop every waiting day resolved by `i` |
+| 6 | [Car Fleet (LC 853)](https://leetcode.com/problems/car-fleet/) | Medium | Sort closest-to-target first; keep strictly slower fleet arrival times |
+| 7 | [Largest Rectangle in Histogram (LC 84)](https://leetcode.com/problems/largest-rectangle-in-histogram/) | Hard | Monotonic increasing `(start, height)` stack + trailing `0` flush |
 
 ---
 
-## Suggested Study Route
+## The Stack Contract
 
-| Step | Problem | New idea to own |
+**Before every `append` or `pop`, answer three questions:**
+1. **What does one entry hold?** ("unclosed opener", "waiting index", "`(left_start, height)`", "`(outer_chars, repeat)`").
+2. **Why is the top the *only* entry that can be resolved now?** If an arbitrary middle entry must be resolved, reach for a hash map or heap instead.
+3. **What is left on the stack when the loop ends?** Unclosed openers (fail), indices with no next greater (`0` / `-1`), surviving fleets (answer = `len(stack)`), or bars extending to `n` (flush with sentinel `0`).
+
+**Two canonical monotonic stack templates:**
+
+```python
+# 1. Next Greater Distance (non-increasing stack of indices)
+ans = [0] * len(nums)
+stack: list[int] = []
+for i, val in enumerate(nums):
+    while stack and nums[stack[-1]] < val:
+        prev = stack.pop()
+        ans[prev] = i - prev
+    stack.append(i)
+
+# 2. Maximum Span Bounded by Smaller Neighbors (increasing stack + 0 flush)
+best = 0
+stack: list[tuple[int, int]] = []
+for i, h in enumerate(heights + [0]):
+    start = i
+    while stack and stack[-1][1] > h:
+        prev_start, prev_h = stack.pop()
+        best = max(best, prev_h * (i - prev_start))
+        start = prev_start
+    stack.append((start, h))
+```
+
+---
+
+## When Not To Use This
+
+| Signal | Why a plain stack loses | Reach for |
 |---|---|---|
-| 1 | Valid Parentheses (LC 20) | A closer must match the newest opener |
-| 2 | [Evaluate Reverse Polish Notation](../../algorithms/150-evaluate-reverse-polish-notation) | An operator consumes the two newest results (`right`, then `left`) |
-| 3 | [Min Stack](../../algorithms/155-min-stack) | Store the answer alongside each entry so pop restores it |
-| 4 | Daily Temperatures (LC 739) | Pop everything the new value resolves |
-| 5 | [Sliding Window Maximum](../../algorithms/239-sliding-window-maximum) | Add expiry from the front: stack becomes deque |
-| 6 | [Generate Parentheses](../../algorithms/22-generate-parentheses) | Call stack and explicit `path` stack move together |
+| Need to remove or query an **arbitrary** value, not just the newest | Searching or removing from the middle is $O(n)$ | Hash map / hash set ([Arrays & Hashing](../arrays_and_hashing/)) |
+| Need the global min/max across **unsorted** removals | LIFO order does not match value order | Priority queue / heap |
+| Oldest item expires from the **front** while newest enters the back | List `pop(0)` is $O(n)$ | `collections.deque` ([Sliding Window](../sliding_window/)) |
+| Two endpoints shrink inward with an $O(1)$ greedy proof (e.g., LC 42) | Stack works in $O(n)$ space, but two pointers does $O(1)$ space | [Two Pointers](../two_pointers/) |
 
 ---
 
-## How To Use & The Question Behind Every Move
+## Stack vs. Deque, Heap & Two Pointers
 
-**5-step study loop per family:**
-1. Read the **recognition signal** before seeing the code.
-2. Name what **one stack entry** represents, not just "the stack".
-3. State the **invariant** kept after every push/pop.
-4. Trace one example by hand, writing the stack after each token.
-5. Solve the anchor problem from scratch.
-
-**Before every `append` or `pop`, answer:**
-1. **What does one entry mean?** ("unmatched `(`", "evaluated operand", "waiting index").
-2. **Why is the top the *only* entry that can be resolved now?** If *any* entry could be resolved, reach for a hash map or heap instead.
-3. **What order/invariant does the stack guarantee after this step?**
+| Structure | Where items leave | Typical time | Reach for when... |
+|---|---|---|---|
+| **Stack** (`list`) | Top only (LIFO) | $O(1)$ amortized / op | Only the most recent unresolved item can resolve next |
+| **Monotonic Deque** (`deque`) | Both ends (domination at back, expiry at front) | $O(1)$ amortized / op | Sliding-window max/min over a bounded range (LC 239) |
+| **Heap** (`heapq`) | Minimum / maximum value anywhere | $O(\log n)$ / op | Priority is by value, not recency or window age |
+| **Two Pointers** | Left or right array boundary | $O(1)$ extra space | Opposite-end bounds determine the answer without storing history (LC 42) |
 
 ---
 
@@ -619,8 +1419,8 @@ The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4
 
 | Problem | What it really is | Where to study it |
 |---|---|---|
-| [Merge Two Sorted Lists](../../algorithms/21-merge-two-sorted-lists) | Two-input traversal on linked lists | [Two Pointers — Two-Input Traversal](../two_pointers/#9-two-input-traversal) |
-| [Permutation in String](../../algorithms/567-permutation-in-string) | Fixed-size sliding window with counts | [Sliding Window — Fixed-Size Frequency Window](../sliding_window/#4-fixed-size-frequency-window-permutation-in-string) |
+| [Merge Two Sorted Lists](../../algorithms/21-merge-two-sorted-lists) | Sentinel tail-cursor splice on linked lists | [Linked List — Dummy Head & Sorted Splice](../linked_list/#2-dummy-head--sorted-splice-merge-two--merge-k-sorted-lists) |
+| [Permutation in String](../../algorithms/567-permutation-in-string) | Fixed-size sliding window with frequency counts | [Sliding Window — Fixed-Size Frequency Window](../sliding_window/#4-fixed-size-frequency-window-permutation-in-string) |
 
 ---
 
@@ -628,35 +1428,59 @@ The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4
 
 | Symptom | Question to ask |
 |---|---|
-| Accepts `"(("` | Did I check `return not stack` at the end? |
-| Crash on `")"` | Do I check `not stack` before `stack.pop()`? |
+| Valid Parentheses accepts `"(("` | Did I check `return not stack` at the end? |
+| Crash on `")"` or empty input | Do I check `not stack` before `stack.pop()`? |
 | RPN subtraction or division is wrong | Is the first `pop()` the **right** operand, and do I use `int(left / right)` toward zero? |
-| Min Stack wrong after `pop()` | Does every push record its own running minimum? |
-| Monotonic stack is $O(n^2)$ | Is each index pushed once and popped at most once? |
-| Wrong answer with duplicates | Should equal values pop (`<=`) or stay (`<`)? |
-| Deque returns an expired maximum | Do I `popleft()` when `candidates[0] <= i - k` leaves the window? |
+| Min Stack wrong after `pop()` | Does every push record its own running minimum (including duplicate mins)? |
+| Monotonic stack returns wrong answer on ties | Should equal values pop (`<=` / `>=`, as in Stock Span) or stay (`<` / `>`, as in Daily Temps)? |
+| Car Fleet over-counts fleets | Did I sort by `position` **descending** and merge when `arrival <= fleets[-1]`? |
+| Histogram misses a wide rectangle at the end or middle | Did I backdate `start = prev_start` when popping, and flush remaining bars with a trailing `0`? |
+| Asteroid Collision explodes diverging asteroids | Did I restrict collisions strictly to `stack[-1] > 0 and ast < 0`? |
+| Decode String fails on `"10[a]"` | Am I accumulating multi-digit `k = k * 10 + int(ch)` and resetting `k = 0` on `'['`? |
+| FreqStack `pop()` crashes on empty bucket | Did I decrement `self.max_freq` only when `self.groups[self.max_freq]` becomes empty? |
+| Monotonic deque returns an expired maximum | Do I `popleft()` when `candidates[0] <= i - k` leaves the window? |
 
 ---
 
 ## Complexity Reference
 
-| Family | Time | Extra space | Main reason |
+### Core — NeetCode 150
+
+| Problem | Time | Extra space | Main reason |
 |---|---|---|---|
-| Matching | $O(n)$ | $O(n)$ | Each char pushed and popped at most once |
-| RPN evaluation | $O(n)$ | $O(n)$ | Each token pushed once, popped at most once |
-| Min Stack | $O(1)$ / op | $O(n)$ | One extra entry stored per depth |
-| Monotonic stack | $O(n)$ | $O(n)$ | Amortized: 1 push + $\le 1$ pop per index |
-| Monotonic deque | $O(n)$ | $O(k)$ | Amortized; at most `k` candidates retained |
-| Generate Parentheses | $O\!\left(\frac{4^n}{\sqrt{n}}\right)$ | $O(n)$ path | Proportional to Catalan number of outputs |
+| Valid Parentheses (LC 20) | $O(n)$ | $O(n)$ | Each bracket pushed and popped at most once |
+| Min Stack (LC 155) | $O(1)$ / op | $O(n)$ | Parallel running minimum stored per stack depth |
+| Evaluate RPN (LC 150) | $O(n)$ | $O(n)$ | Each token pushed once and consumed by one operator |
+| Generate Parentheses (LC 22) | $O\!\left(\frac{4^n}{\sqrt{n}}\right)$ | $O(n)$ path | Output size is the $n$-th Catalan number $C_n$ |
+| Daily Temperatures (LC 739) | $O(n)$ | $O(n)$ | Amortized: each index pushed once, popped $\le 1$ time |
+| Car Fleet (LC 853) | $O(n \log n)$ | $O(n)$ | Sorting cars by position dominates the $O(n)$ stack pass |
+| Largest Rectangle in Histogram (LC 84) | $O(n)$ | $O(n)$ | Each bar pushed once and popped at most once (plus sentinel `0`) |
+
+### Extensions — NeetCode 250 & Bridge
+
+| Problem | Time | Extra space | Main reason |
+|---|---|---|---|
+| Asteroid Collision (LC 735) | $O(n)$ | $O(n)$ | Each asteroid enters the stack once and explodes at most once |
+| Simplify Path (LC 71) | $O(n)$ | $O(n)$ | Single linear pass over `/`-delimited path segments |
+| Baseball Game (LC 682) | $O(n)$ | $O(n)$ | Each operation takes $O(1)$ against the stack top |
+| Decode String (LC 394) | $O(\text{output})$ | $O(\text{output})$ | Proportional to expanded output length |
+| Online Stock Span (LC 901) | $O(1)$ amortized | $O(n)$ | Compressed `(price, span)` pairs pushed once, popped $\le 1$ time |
+| Maximum Frequency Stack (LC 895) | $O(1)$ / op | $O(n)$ | Hash map of counts + stack bucket per frequency level |
+| Queue using Stacks (LC 232) | $O(1)$ amortized | $O(n)$ | Each item transfers from `in_stack` to `out_stack` once |
+| Stack using Queues (LC 225) | $O(n)$ push · $O(1)$ pop | $O(n)$ | Rotate previous $n - 1$ items behind each newly pushed element |
+| Sliding Window Maximum (LC 239) | $O(n)$ | $O(k)$ | Monotonic deque keeps at most `k` undominated indices |
 
 ---
 
 ## Final Recall
 
-1. What does **one stack entry** mean?
-2. Why is the **newest** entry the only one that can be resolved next?
-3. What **order** does the stack keep, and when do I pop to restore it?
-4. What is **left on the stack** at the end, and what does it mean?
-5. Could any element be pushed and popped more than once? If not, the loop is $O(n)$.
+Before coding any stack problem, say these answers out loud:
+
+1. **What does one stack entry represent**—an opener, an operand, an index, a `(start, height)` bar, or a saved outer frame?
+2. **Why is the top the only entry that can resolve next?**
+3. **If monotonic, which direction and strictness** (`<` vs. `<=`, `>` vs. `>=`) preserves the invariant on duplicates?
+4. **What happens to entries still on the stack after the loop**—error (`not stack`), default `0`/`-1`, or sentinel flush (`+ [0]`)?
+5. **Can any element be pushed and popped more than once?** If not, the nested `while` loop is $O(n)$ amortized.
+6. **Is a plain stack even needed**, or do front expiry (`deque`), arbitrary removal (heap/map), or two pointers beat it?
 
 </StudySection>
