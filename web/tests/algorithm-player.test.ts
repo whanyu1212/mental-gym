@@ -247,6 +247,10 @@ test("AlgorithmPlayer keeps visuals first, applies highlights after step-change,
 	assert.match(player, /if \(e\.metaKey \|\| e\.ctrlKey \|\| e\.altKey\) return;/);
 	assert.doesNotMatch(player, /player-play[^>]*aria-pressed/);
 
+	// Initial Step 0 dispatch waits for any unupgraded ancestor <*-visuals>/<*-viz> custom element.
+	assert.match(player, /customElements\.whenDefined\(/);
+	assert.match(player, /Promise\.all\(pendingHosts\.map/);
+
 	// Active pointer selector must outrank any host-scoped base rule under Astro CSS scoping.
 	const pointerPlayer = source("components/framework/PointerArrayPlayer.astro");
 	assert.match(pointerPlayer, /pointer-array-visuals \.pa-glide-ptr\[data-active="true"\]\s*\{\s*opacity:\s*1;/);

@@ -22,9 +22,7 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'phase-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
       { target: 'map-box', kind: 'focus' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -166,8 +164,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'phase-box', kind: 'focus' },
       { target: 'bucket-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -330,7 +326,6 @@ const steps: TeachingStep[] = [
       { target: 'bucket:2', kind: 'confirmed' },
       { target: 'result-box', kind: 'confirmed' },
       { target: 'result:1', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
     ],
   },
   {
@@ -349,7 +344,7 @@ const steps: TeachingStep[] = [
     action: 'confirm',
     highlights: [
       { target: 'result-box', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
+      { target: 'result-summary-box', kind: 'confirmed' },
       { target: 'phase-box', kind: 'confirmed' },
     ],
   },
@@ -365,15 +360,7 @@ const emptyBuckets = [[], [], [], [], [], [], []];
         <span class="stat-label">Phase</span>
         <span class="stat-val tkf-phase">-</span>
       </div>
-      <div class="stat-box" data-teach-target="formula-box">
-        <span class="stat-label">Formula</span>
-        <span class="stat-val tkf-formula">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val tkf-decision">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="result-box">
+      <div class="stat-box" data-teach-target="result-summary-box">
         <span class="stat-label">Top k</span>
         <span class="stat-val tkf-result-summary">[ ]</span>
       </div>
@@ -398,7 +385,7 @@ const emptyBuckets = [[], [], [], [], [], [], []];
 
       <div class="tkf-right-panel">
         <p class="anim-label">Buckets (index = frequency)</p>
-        <div class="array-row tkf-buckets">
+        <div class="array-row tkf-buckets" data-teach-target="bucket-box">
           {emptyBuckets.map((_, i) => (
             <div class="array-col tkf-bucket-col">
               <div
@@ -408,7 +395,7 @@ const emptyBuckets = [[], [], [], [], [], [], []];
               ></div>
               <span class="cell-idx tkf-bucket-idx">Idx {i}</span>
               <div class="pointers-row tkf-bucket-ptr" data-idx={i}>
-                <span class="ptr ptr-up hidden" data-teach-target={i === 0 ? "bucket-pointer" : undefined}>↑</span>
+                <span class="ptr ptr-up hidden">↑</span>
               </div>
             </div>
           ))}
@@ -429,11 +416,8 @@ const emptyBuckets = [[], [], [], [], [], [], []];
     bucketPtrs!: HTMLElement[];
     resEl!: HTMLElement | null;
     phaseEl!: HTMLElement | null;
-    formulaEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     resSummaryEl!: HTMLElement | null;
     resultBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll(".tkf-cell"));
       this.mapEl = this.querySelector(".tkf-map");
@@ -441,11 +425,8 @@ const emptyBuckets = [[], [], [], [], [], [], []];
       this.bucketPtrs = Array.from(this.querySelectorAll(".tkf-bucket-ptr"));
       this.resEl = this.querySelector(".tkf-results");
       this.phaseEl = this.querySelector(".tkf-phase");
-      this.formulaEl = this.querySelector(".tkf-formula");
-      this.decisionEl = this.querySelector(".tkf-decision");
       this.resSummaryEl = this.querySelector(".tkf-result-summary");
-      this.resultBox = this.querySelector('[data-teach-target="result-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
+      this.resultBox = this.querySelector('[data-teach-target="result-summary-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
@@ -457,27 +438,12 @@ const emptyBuckets = [[], [], [], [], [], [], []];
           else this.phaseEl.textContent = 'Done';
         }
 
-        if (this.formulaEl) this.formulaEl.textContent = step.formula ?? '-';
-
-        if (this.decisionEl) {
-          if (step.phase === 'count') {
-            this.decisionEl.textContent = 'Update count map with current number';
-          } else if (step.phase === 'bucket') {
-            this.decisionEl.textContent = 'Place number into bucket[count]';
-          } else if (step.phase === 'gather') {
-            this.decisionEl.textContent = 'Scan buckets right-to-left for top frequencies';
-          } else {
-            this.decisionEl.textContent = 'Return collected top-k results';
-          }
-        }
-
         if (this.resSummaryEl) {
           const arr = step.res ?? [];
           this.resSummaryEl.textContent = arr.length ? `[${arr.join(", ")}]` : '[ ]';
         }
 
         this.resultBox?.classList.toggle('success-box', step.phase === 'done');
-        this.decisionBox?.classList.toggle('success-box', step.phase === 'done');
 
         this.cells.forEach((cell, i) => {
           const valSpan = cell.querySelector(".cell-val");
@@ -538,7 +504,10 @@ const emptyBuckets = [[], [], [], [], [], [], []];
         this.bucketPtrs.forEach((col, i) => {
           const ptr = col.querySelector(".ptr-up");
           if (!ptr) return;
-          ptr.className = `ptr ptr-up ${step.phase === 'gather' && i === step.i ? "" : "hidden"}`;
+          const active = step.phase === 'gather' && i === step.i;
+          ptr.className = `ptr ptr-up ${active ? "" : "hidden"}`;
+          if (active) ptr.setAttribute("data-teach-target", "bucket-pointer");
+          else ptr.removeAttribute("data-teach-target");
         });
 
         if (this.resEl) {

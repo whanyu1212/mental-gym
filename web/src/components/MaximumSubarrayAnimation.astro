@@ -273,8 +273,8 @@ const steps: TeachingStep[] = [
 				{
 					nums.map((num, index) => (
 						<div class="array-col">
-							<div class="array-cell msa-cell" data-index={index} data-teach-target={`cell-${index}`}>
-								<span class="cell-val">{num}</span>
+							<div class="array-cell msa-cell" data-index={index}>
+								<span class="cell-val" data-teach-target={`cell-${index}`}>{num}</span>
 							</div>
 							<span class="cell-idx">{index}</span>
 						</div>

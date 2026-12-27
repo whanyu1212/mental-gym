@@ -18,8 +18,10 @@ const steps: TeachingStep[] = [
     reason: "Length prefix avoids ambiguity even when strings contain '#'.",
     invariant: "Encoded stream is concatenation of self-delimiting chunks.",
     formula: "chunk = len(s) + '#' + s",
-    decision: 'Start with empty payload.',
-    targets: ['phase-box', 'payload-box', 'rule-box'],
+    highlights: [
+      { target: 'phase-box', kind: 'focus' },
+      { target: 'payload-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'encode',
@@ -34,8 +36,10 @@ const steps: TeachingStep[] = [
     reason: 'Length 4 tells decoder exactly how many characters to read.',
     invariant: 'Every appended chunk is parseable independently.',
     formula: "len('lint') = 4",
-    decision: "payload += '4#lint'",
-    targets: ['in-0', 'payload-box'],
+    highlights: [
+      { target: 'in-0', kind: 'focus' },
+      { target: 'payload-box', kind: 'write' },
+    ],
   },
   {
     phase: 'encode',
@@ -50,8 +54,10 @@ const steps: TeachingStep[] = [
     reason: 'Chunk boundaries are explicit via length + delimiter.',
     invariant: 'Decoder can continue from exact next index.',
     formula: "len('code') = 4",
-    decision: "payload += '4#code'",
-    targets: ['in-1', 'payload-box'],
+    highlights: [
+      { target: 'in-1', kind: 'focus' },
+      { target: 'payload-box', kind: 'write' },
+    ],
   },
   {
     phase: 'encode',
@@ -66,8 +72,10 @@ const steps: TeachingStep[] = [
     reason: 'Same chunk format for every string.',
     invariant: 'Encoding rule is uniform across all items.',
     formula: "len('love') = 4",
-    decision: "payload += '4#love'",
-    targets: ['in-2', 'payload-box'],
+    highlights: [
+      { target: 'in-2', kind: 'focus' },
+      { target: 'payload-box', kind: 'write' },
+    ],
   },
   {
     phase: 'encode',
@@ -82,8 +90,10 @@ const steps: TeachingStep[] = [
     reason: 'Final payload now contains all chunks back-to-back.',
     invariant: 'Total payload remains fully decodable.',
     formula: "len('you') = 3",
-    decision: "payload += '3#you'",
-    targets: ['in-3', 'payload-box'],
+    highlights: [
+      { target: 'in-3', kind: 'focus' },
+      { target: 'payload-box', kind: 'write' },
+    ],
   },
 
   {
@@ -98,8 +108,10 @@ const steps: TeachingStep[] = [
     reason: "Read digits until '#', then read that many characters.",
     invariant: 'Pointer always moves to next chunk start.',
     formula: "while p < n: read len, then substring",
-    decision: 'Initialize decode pointer.',
-    targets: ['phase-box', 'payload-box', 'rule-box'],
+    highlights: [
+      { target: 'phase-box', kind: 'focus' },
+      { target: 'payload-box', kind: 'compare' },
+    ],
   },
   {
     phase: 'decode',
@@ -114,8 +126,10 @@ const steps: TeachingStep[] = [
     reason: 'Length tells exact slice width for this token.',
     invariant: 'Decoded array preserves original order.',
     formula: 'p=0 -> chunk 4#lint',
-    decision: "append 'lint'",
-    targets: ['payload-box', 'out-0'],
+    highlights: [
+      { target: 'payload-box', kind: 'compare' },
+      { target: 'out-0', kind: 'write' },
+    ],
   },
   {
     phase: 'decode',
@@ -130,8 +144,10 @@ const steps: TeachingStep[] = [
     reason: 'Pointer jumps exactly by len(length)+1+len.',
     invariant: 'No scanning ambiguity across chunks.',
     formula: 'p=6 -> chunk 4#code',
-    decision: "append 'code'",
-    targets: ['payload-box', 'out-1'],
+    highlights: [
+      { target: 'payload-box', kind: 'compare' },
+      { target: 'out-1', kind: 'write' },
+    ],
   },
   {
     phase: 'decode',
@@ -146,8 +162,10 @@ const steps: TeachingStep[] = [
     reason: 'Chunk parser repeats deterministically.',
     invariant: 'Each parsed chunk adds one decoded string.',
     formula: 'p=12 -> chunk 4#love',
-    decision: "append 'love'",
-    targets: ['payload-box', 'out-2'],
+    highlights: [
+      { target: 'payload-box', kind: 'compare' },
+      { target: 'out-2', kind: 'write' },
+    ],
   },
   {
     phase: 'decode',
@@ -162,8 +180,10 @@ const steps: TeachingStep[] = [
     reason: 'Final chunk consumed with same rule.',
     invariant: 'Decoder never needs separators between chunks beyond #.',
     formula: 'p=18 -> chunk 3#you',
-    decision: "append 'you'",
-    targets: ['payload-box', 'out-3'],
+    highlights: [
+      { target: 'payload-box', kind: 'compare' },
+      { target: 'out-3', kind: 'write' },
+    ],
   },
   {
     phase: 'done',
@@ -177,8 +197,10 @@ const steps: TeachingStep[] = [
     reason: 'Length-prefixed framing is lossless and reversible.',
     invariant: 'decode(encode(strs)) == strs',
     formula: "['lint','code','love','you']",
-    decision: 'Return decoded list.',
-    targets: ['result-box', 'payload-box'],
+    highlights: [
+      { target: 'result-box', kind: 'confirmed' },
+      { target: 'payload-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -189,10 +211,6 @@ const steps: TeachingStep[] = [
       <div class="stat-box ed-phase-box" data-teach-target="phase-box">
         <span class="stat-label">Phase</span>
         <span class="stat-val ed-phase-val">encode</span>
-      </div>
-      <div class="stat-box ed-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">len#string framing</span>
       </div>
       <div class="stat-box ed-result-box" data-teach-target="result-box">
         <span class="stat-label">Status</span>
@@ -331,20 +349,22 @@ const steps: TeachingStep[] = [
 
   .ed-layout {
     display: flex;
-    gap: 4rem;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
     justify-content: center;
     align-items: flex-start;
-    margin-bottom: 2rem;
+    margin-bottom: 1.5rem;
   }
 
   .ed-col-input,
   .ed-col-output {
-    flex: 1;
+    flex: 1 1 8rem;
     max-width: 200px;
   }
 
   .ed-col-payload {
-    flex: 2;
+    flex: 2 1 14rem;
+    min-width: 12rem;
   }
 
   .ed-input,

@@ -22,8 +22,6 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'set-box', kind: 'focus' },
-      { target: 'decision-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
     ],
   },
   {
@@ -42,7 +40,6 @@ const steps: TeachingStep[] = [
       { target: 'array-box', kind: 'focus' },
       { target: 'cell:0', kind: 'focus' },
       { target: 'set-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
     ],
   },
   {
@@ -61,7 +58,6 @@ const steps: TeachingStep[] = [
       { target: 'set-box', kind: 'write' },
       { target: 'entry:0', kind: 'write' },
       { target: 'cell:0', kind: 'write' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -79,7 +75,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'cell:1', kind: 'focus' },
       { target: 'set-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
     ],
   },
   {
@@ -115,7 +110,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'cell:2', kind: 'focus' },
       { target: 'set-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
     ],
   },
   {
@@ -152,9 +146,7 @@ const steps: TeachingStep[] = [
       { target: 'cell:3', kind: 'confirmed' },
       { target: 'set-box', kind: 'match' },
       { target: 'entry:0', kind: 'match' },
-      { target: 'decision-box', kind: 'confirmed' },
       { target: 'answer-box', kind: 'confirmed' },
-      { target: 'formula-box', kind: 'confirmed' },
     ],
   },
 ];
@@ -163,14 +155,6 @@ const steps: TeachingStep[] = [
 <contains-duplicate-visuals>
   <AlgorithmPlayer title="nums = [1, 2, 3, 1]" steps={steps}>
     <div class="stats-row cd-stats-row">
-      <div class="stat-box" data-teach-target="formula-box">
-        <span class="stat-label">Membership Check</span>
-        <span class="stat-val cd-formula">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val cd-decision">-</span>
-      </div>
       <div class="stat-box" data-teach-target="answer-box">
         <span class="stat-label">Has Duplicate?</span>
         <span class="stat-val cd-answer">unknown</span>
@@ -202,40 +186,18 @@ const steps: TeachingStep[] = [
   class ContainsDuplicateVisuals extends HTMLElement {
     cells!: HTMLElement[];
     setEl!: HTMLElement | null;
-    formulaEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     answerEl!: HTMLElement | null;
     answerBox!: HTMLElement | null;
     setBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll(".cd-cell"));
       this.setEl = this.querySelector(".cd-set");
-      this.formulaEl = this.querySelector(".cd-formula");
-      this.decisionEl = this.querySelector(".cd-decision");
       this.answerEl = this.querySelector(".cd-answer");
       this.answerBox = this.querySelector('[data-teach-target="answer-box"]');
       this.setBox = this.querySelector('[data-teach-target="set-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
-
-        if (this.formulaEl) {
-          this.formulaEl.textContent = step.formula ?? '-';
-        }
-
-        if (this.decisionEl) {
-          if (step.phase === 'start') {
-            this.decisionEl.textContent = 'Initialize empty set';
-          } else if (step.phase === 'lookup') {
-            this.decisionEl.textContent = 'Check whether current value was seen before';
-          } else if (step.phase === 'store') {
-            this.decisionEl.textContent = 'Value is new → insert into set';
-          } else {
-            this.decisionEl.textContent = 'Duplicate found → return true';
-          }
-        }
 
         if (this.answerEl) {
           this.answerEl.textContent = step.found ? 'true' : 'false so far';
@@ -243,7 +205,6 @@ const steps: TeachingStep[] = [
 
         this.answerBox?.classList.toggle('success-box', Boolean(step.found));
         this.setBox?.classList.toggle('success-box', Boolean(step.found));
-        this.decisionBox?.classList.toggle('success-box', Boolean(step.found));
 
         this.cells.forEach((cell, i) => {
           const valSpan = cell.querySelector(".cell-val");

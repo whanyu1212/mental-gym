@@ -17,13 +17,18 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'write',
+    exp: 'Start Pass 1: initialize two empty candidate slots with zero votes. Any element appearing more than floor(7 / 3) = 2 times must survive.',
     reason:
       'At most two values can appear more than n/3 times, so track two candidate slots.',
     invariant:
       'After processing any prefix, all non-candidate values can be paired away against candidate votes.',
     formula: 'candidate slots = 2, threshold = floor(n / 3) = 2',
-    decision: 'Initialize empty candidates and zero counters.',
-    targets: ['phase', 'c1-box', 'c2-box', 'threshold'],
+    highlights: [
+      { target: 'phase', kind: 'focus' },
+      { target: 'c1-box', kind: 'focus' },
+      { target: 'c2-box', kind: 'focus' },
+      { target: 'threshold', kind: 'compare' },
+    ],
   },
   {
     phase: 1,
@@ -36,12 +41,16 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'write',
+    exp: 'i = 0, value 1: slot 1 is empty (count1 = 0), so adopt 1 as candidate1 with count1 = 1.',
     reason: 'count1 is zero, so fill slot 1 with the current number.',
     invariant: 'A zero count means that slot can safely adopt a new candidate.',
     formula: 'if count1 == 0 -> candidate1 = x, count1 = 1',
-    decision: 'Set candidate1 = 1.',
     slot: 'c1',
-    targets: ['cell-0', 'c1-box', 'cnt1-box'],
+    highlights: [
+      { target: 'cell-0', kind: 'write' },
+      { target: 'c1-box', kind: 'write' },
+      { target: 'cnt1-box', kind: 'write' },
+    ],
   },
   {
     phase: 1,
@@ -54,12 +63,16 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'expand',
+    exp: 'i = 1, value 1: matches candidate1, so increment count1 to 2.',
     reason: 'Current value matches candidate1, so candidate1 gains one vote.',
     invariant: 'Matching a candidate increases only that candidate counter.',
     formula: 'x == candidate1 -> count1++',
-    decision: 'Increment count1 to 2.',
     slot: 'c1',
-    targets: ['cell-1', 'c1-box', 'cnt1-box'],
+    highlights: [
+      { target: 'cell-1', kind: 'match' },
+      { target: 'c1-box', kind: 'focus' },
+      { target: 'cnt1-box', kind: 'write' },
+    ],
   },
   {
     phase: 1,
@@ -72,12 +85,16 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'expand',
+    exp: 'i = 2, value 1: matches candidate1 again, raising count1 to 3.',
     reason: 'Another match for candidate1; continue accumulating vote balance.',
     invariant: 'Frequent elements preserve positive vote balance over time.',
     formula: 'x == candidate1 -> count1++',
-    decision: 'Increment count1 to 3.',
     slot: 'c1',
-    targets: ['cell-2', 'c1-box', 'cnt1-box'],
+    highlights: [
+      { target: 'cell-2', kind: 'match' },
+      { target: 'c1-box', kind: 'focus' },
+      { target: 'cnt1-box', kind: 'write' },
+    ],
   },
   {
     phase: 1,
@@ -90,12 +107,16 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'write',
+    exp: 'i = 3, value 2: does not match candidate1 and count2 is 0, so adopt 2 as candidate2 with count2 = 1.',
     reason: 'No match with candidate1 and count2 is zero, so fill slot 2.',
     invariant: 'Second empty slot absorbs a new potential majority candidate.',
     formula: 'if count2 == 0 -> candidate2 = x, count2 = 1',
-    decision: 'Set candidate2 = 2.',
     slot: 'c2',
-    targets: ['cell-3', 'c2-box', 'cnt2-box'],
+    highlights: [
+      { target: 'cell-3', kind: 'write' },
+      { target: 'c2-box', kind: 'write' },
+      { target: 'cnt2-box', kind: 'write' },
+    ],
   },
   {
     phase: 1,
@@ -108,12 +129,16 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'expand',
+    exp: 'i = 4, value 2: matches candidate2, so increment count2 to 2.',
     reason: 'Current value matches candidate2, so candidate2 gains a vote.',
     invariant: 'Votes for each candidate are tracked independently.',
     formula: 'x == candidate2 -> count2++',
-    decision: 'Increment count2 to 2.',
     slot: 'c2',
-    targets: ['cell-4', 'c2-box', 'cnt2-box'],
+    highlights: [
+      { target: 'cell-4', kind: 'match' },
+      { target: 'c2-box', kind: 'focus' },
+      { target: 'cnt2-box', kind: 'write' },
+    ],
   },
   {
     phase: 1,
@@ -126,12 +151,16 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'expand',
+    exp: 'i = 5, value 2: matches candidate2 again, raising count2 to 3.',
     reason: 'Another match with candidate2, strengthening its vote balance.',
     invariant: 'High-frequency numbers keep surviving cancellation pressure.',
     formula: 'x == candidate2 -> count2++',
-    decision: 'Increment count2 to 3.',
     slot: 'c2',
-    targets: ['cell-5', 'c2-box', 'cnt2-box'],
+    highlights: [
+      { target: 'cell-5', kind: 'match' },
+      { target: 'c2-box', kind: 'focus' },
+      { target: 'cnt2-box', kind: 'write' },
+    ],
   },
   {
     phase: 1,
@@ -144,14 +173,20 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'discard',
+    exp: 'i = 6, value 3: matches neither candidate (1 or 2) while both slots are non-empty, so decrement both count1 and count2 to 2.',
     reason:
       'Current value matches neither candidate and both counts are positive, so cancel one vote from each.',
     invariant:
       'A triple (candidate1, candidate2, outsider) can be removed without changing true > n/3 answers.',
     formula: 'x != c1 and x != c2 and count1>0 and count2>0 -> count1--, count2--',
-    decision: 'Decrement both counters.',
     slot: 'both',
-    targets: ['cell-6', 'c1-box', 'c2-box', 'cnt1-box', 'cnt2-box'],
+    highlights: [
+      { target: 'cell-6', kind: 'discard' },
+      { target: 'c1-box', kind: 'discard' },
+      { target: 'c2-box', kind: 'discard' },
+      { target: 'cnt1-box', kind: 'discard' },
+      { target: 'cnt2-box', kind: 'discard' },
+    ],
   },
   {
     phase: 2,
@@ -165,13 +200,18 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'compare',
+    exp: 'Start Pass 2: count the actual occurrences of surviving candidates 1 and 2 across the array.',
     reason:
       'Pass 1 only gives possible candidates; pass 2 must count real frequencies.',
     invariant:
       'Only candidate1 and candidate2 can still be valid answers after cancellation.',
     formula: 'verify count(candidate1) and count(candidate2), then compare to floor(n/3)',
-    decision: 'Start verification sweep.',
-    targets: ['phase', 'verify1-box', 'verify2-box', 'threshold'],
+    highlights: [
+      { target: 'phase', kind: 'focus' },
+      { target: 'verify1-box', kind: 'focus' },
+      { target: 'verify2-box', kind: 'focus' },
+      { target: 'threshold', kind: 'compare' },
+    ],
   },
   {
     phase: 2,
@@ -185,11 +225,14 @@ const steps: TeachingStep[] = [
     v1: 1,
     v2: 0,
     action: 'compare',
+    exp: 'Verify index 0 (value 1): matches candidate1, so verify1 becomes 1.',
     reason: 'nums[0] equals candidate1, so verification count for candidate1 increases.',
     invariant: 'Verification pass does not change candidates, only true frequencies.',
     formula: 'if x == candidate1 -> verify1++',
-    decision: 'verify1 = 1.',
-    targets: ['cell-0', 'verify1-box'],
+    highlights: [
+      { target: 'cell-0', kind: 'match' },
+      { target: 'verify1-box', kind: 'write' },
+    ],
   },
   {
     phase: 2,
@@ -203,11 +246,14 @@ const steps: TeachingStep[] = [
     v1: 2,
     v2: 0,
     action: 'compare',
+    exp: 'Verify index 1 (value 1): matches candidate1, so verify1 becomes 2.',
     reason: 'Another 1 found, so candidate1 verification count increases again.',
     invariant: 'Every exact match contributes one to the corresponding verify counter.',
     formula: 'if x == candidate1 -> verify1++',
-    decision: 'verify1 = 2.',
-    targets: ['cell-1', 'verify1-box'],
+    highlights: [
+      { target: 'cell-1', kind: 'match' },
+      { target: 'verify1-box', kind: 'write' },
+    ],
   },
   {
     phase: 2,
@@ -221,11 +267,14 @@ const steps: TeachingStep[] = [
     v1: 3,
     v2: 0,
     action: 'compare',
+    exp: 'Verify index 2 (value 1): matches candidate1, so verify1 reaches 3 (> 2).',
     reason: 'Third 1 confirms strong support for candidate1.',
     invariant: 'Verification counters track exact occurrences in full array.',
     formula: 'if x == candidate1 -> verify1++',
-    decision: 'verify1 = 3.',
-    targets: ['cell-2', 'verify1-box'],
+    highlights: [
+      { target: 'cell-2', kind: 'match' },
+      { target: 'verify1-box', kind: 'write' },
+    ],
   },
   {
     phase: 2,
@@ -239,11 +288,14 @@ const steps: TeachingStep[] = [
     v1: 3,
     v2: 1,
     action: 'compare',
+    exp: 'Verify index 3 (value 2): matches candidate2, so verify2 becomes 1.',
     reason: 'nums[3] equals candidate2, so candidate2 verification count increases.',
     invariant: 'Each candidate is validated independently in pass 2.',
     formula: 'if x == candidate2 -> verify2++',
-    decision: 'verify2 = 1.',
-    targets: ['cell-3', 'verify2-box'],
+    highlights: [
+      { target: 'cell-3', kind: 'match' },
+      { target: 'verify2-box', kind: 'write' },
+    ],
   },
   {
     phase: 2,
@@ -257,11 +309,14 @@ const steps: TeachingStep[] = [
     v1: 3,
     v2: 2,
     action: 'compare',
+    exp: 'Verify index 4 (value 2): matches candidate2, so verify2 becomes 2.',
     reason: 'Another 2 found for candidate2.',
     invariant: 'Verification counters are simple frequency counts.',
     formula: 'if x == candidate2 -> verify2++',
-    decision: 'verify2 = 2.',
-    targets: ['cell-4', 'verify2-box'],
+    highlights: [
+      { target: 'cell-4', kind: 'match' },
+      { target: 'verify2-box', kind: 'write' },
+    ],
   },
   {
     phase: 2,
@@ -275,11 +330,14 @@ const steps: TeachingStep[] = [
     v1: 3,
     v2: 3,
     action: 'compare',
+    exp: 'Verify index 5 (value 2): matches candidate2, so verify2 reaches 3 (> 2).',
     reason: 'Third 2 found, so candidate2 also reaches three occurrences.',
     invariant: 'Candidates that truly exceed n/3 survive verification.',
     formula: 'if x == candidate2 -> verify2++',
-    decision: 'verify2 = 3.',
-    targets: ['cell-5', 'verify2-box'],
+    highlights: [
+      { target: 'cell-5', kind: 'match' },
+      { target: 'verify2-box', kind: 'write' },
+    ],
   },
   {
     phase: 2,
@@ -293,11 +351,11 @@ const steps: TeachingStep[] = [
     v1: 3,
     v2: 3,
     action: 'compare',
+    exp: 'Verify index 6 (value 3): matches neither candidate, so verify1 and verify2 stay at 3.',
     reason: '3 matches neither candidate, so verification counts stay unchanged.',
     invariant: 'Non-candidate values do not contribute during verification.',
     formula: 'x not in {candidate1, candidate2} -> no change',
-    decision: 'Keep verify counters as-is.',
-    targets: ['cell-6'],
+    highlights: [{ target: 'cell-6', kind: 'discard' }],
   },
   {
     phase: 2,
@@ -311,14 +369,20 @@ const steps: TeachingStep[] = [
     v1: 3,
     v2: 3,
     action: 'confirm',
+    exp: 'Done! Both 1 (3 times) and 2 (3 times) exceed floor(7 / 3) = 2, so return [1, 2].',
     reason:
       'Both verification counts are greater than floor(n/3), so both candidates are valid answers.',
     invariant: 'Output includes exactly candidates with frequency > n/3.',
     formula: '3 > 2 and 3 > 2 -> result = [1, 2]',
-    decision: 'Confirm result [1, 2].',
     result: [1, 2],
     verified: true,
-    targets: ['verify1-box', 'verify2-box', 'result-box', 'c1-box', 'c2-box'],
+    highlights: [
+      { target: 'verify1-box', kind: 'confirmed' },
+      { target: 'verify2-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+      { target: 'c1-box', kind: 'confirmed' },
+      { target: 'c2-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -575,7 +639,7 @@ const steps: TeachingStep[] = [
 
   .me2-v1-box .stat-val,
   .me2-v2-box .stat-val {
-    color: var(--fg);
+    color: var(--text);
   }
 
   .me2-threshold-box .stat-val {

@@ -16,8 +16,10 @@ const steps: TeachingStep[] = [
     reason: 'Consecutive detection depends on fast x-1 and x+1 lookups.',
     invariant: 'Set contains every input value exactly once.',
     formula: 'set.has(x)',
-    decision: 'Initialize set and longest = 0.',
-    targets: ['set-box', 'longest-box', 'rule-box'],
+    highlights: [
+      { target: 'set-box', kind: 'focus' },
+      { target: 'longest-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -32,8 +34,7 @@ const steps: TeachingStep[] = [
     reason: 'A number starts a sequence only when x-1 does not exist.',
     invariant: 'Only starts launch counting to avoid redundant scans.',
     formula: 'if !set.has(x-1) -> start',
-    decision: 'Start counting from 100.',
-    targets: ['set-100', 'rule-box'],
+    highlights: [{ target: 'set-100', kind: 'focus' }],
   },
   {
     phase: 'count',
@@ -46,8 +47,11 @@ const steps: TeachingStep[] = [
     reason: 'No next value means sequence ends immediately.',
     invariant: 'curr equals chain length while expanding.',
     formula: 'while set.has(x+len)',
-    decision: 'Update longest to 1.',
-    targets: ['set-100', 'chain-box', 'longest-box'],
+    highlights: [
+      { target: 'set-100', kind: 'match' },
+      { target: 'chain-box', kind: 'write' },
+      { target: 'longest-box', kind: 'write' },
+    ],
   },
 
   {
@@ -62,8 +66,7 @@ const steps: TeachingStep[] = [
     reason: 'Skipping non-starts avoids recounting same sequence.',
     invariant: 'Each sequence is counted exactly once from its smallest element.',
     formula: 'if set.has(x-1) -> skip',
-    decision: 'Do not count from 4.',
-    targets: ['set-4'],
+    highlights: [{ target: 'set-4', kind: 'discard' }],
   },
 
   {
@@ -78,8 +81,7 @@ const steps: TeachingStep[] = [
     reason: 'Predecessor absence confirms start.',
     invariant: 'Starts define unique sequence entry points.',
     formula: '!set.has(199)',
-    decision: 'Start counting from 200.',
-    targets: ['set-200'],
+    highlights: [{ target: 'set-200', kind: 'focus' }],
   },
   {
     phase: 'count',
@@ -92,8 +94,10 @@ const steps: TeachingStep[] = [
     reason: 'Single element sequence.',
     invariant: 'Longest remains max(previous, curr).',
     formula: 'longest = max(longest, curr)',
-    decision: 'Longest stays 1.',
-    targets: ['set-200', 'chain-box', 'longest-box'],
+    highlights: [
+      { target: 'set-200', kind: 'match' },
+      { target: 'chain-box', kind: 'write' },
+    ],
   },
 
   {
@@ -108,8 +112,7 @@ const steps: TeachingStep[] = [
     reason: 'Potential beginning of a longer run.',
     invariant: 'Only start points trigger forward expansion.',
     formula: '!set.has(0)',
-    decision: 'Start counting from 1.',
-    targets: ['set-1'],
+    highlights: [{ target: 'set-1', kind: 'focus' }],
   },
   {
     phase: 'count',
@@ -122,8 +125,10 @@ const steps: TeachingStep[] = [
     reason: 'Consecutive successor found.',
     invariant: 'Chain stores contiguous values.',
     formula: 'set.has(1+1)',
-    decision: 'Extend chain.',
-    targets: ['set-1', 'chain-box'],
+    highlights: [
+      { target: 'set-1', kind: 'match' },
+      { target: 'chain-box', kind: 'write' },
+    ],
   },
   {
     phase: 'count',
@@ -136,8 +141,10 @@ const steps: TeachingStep[] = [
     reason: 'Still consecutive.',
     invariant: 'curr increments by 1 per successful successor.',
     formula: 'set.has(2+1)',
-    decision: 'Extend chain.',
-    targets: ['set-2', 'chain-box'],
+    highlights: [
+      { target: 'set-2', kind: 'match' },
+      { target: 'chain-box', kind: 'write' },
+    ],
   },
   {
     phase: 'count',
@@ -150,8 +157,10 @@ const steps: TeachingStep[] = [
     reason: 'Run continues through 4.',
     invariant: 'Chain remains strictly increasing by 1.',
     formula: 'set.has(3+1)',
-    decision: 'Extend chain.',
-    targets: ['set-3', 'chain-box'],
+    highlights: [
+      { target: 'set-3', kind: 'match' },
+      { target: 'chain-box', kind: 'write' },
+    ],
   },
   {
     phase: 'count',
@@ -164,8 +173,11 @@ const steps: TeachingStep[] = [
     reason: 'End of maximal consecutive chain from start 1.',
     invariant: 'longest tracks best chain length seen so far.',
     formula: 'longest = max(1, 4) = 4',
-    decision: 'Update longest to 4.',
-    targets: ['set-4', 'chain-box', 'longest-box'],
+    highlights: [
+      { target: 'set-4', kind: 'confirmed' },
+      { target: 'chain-box', kind: 'confirmed' },
+      { target: 'longest-box', kind: 'confirmed' },
+    ],
   },
 
   {
@@ -180,8 +192,7 @@ const steps: TeachingStep[] = [
     reason: 'Not a sequence start.',
     invariant: 'Non-start elements are never recounted.',
     formula: 'set.has(3-1)',
-    decision: 'Skip 3.',
-    targets: ['set-3'],
+    highlights: [{ target: 'set-3', kind: 'discard' }],
   },
   {
     phase: 'check',
@@ -195,8 +206,7 @@ const steps: TeachingStep[] = [
     reason: 'Not a sequence start.',
     invariant: 'Only minimal value of sequence can start counting.',
     formula: 'set.has(2-1)',
-    decision: 'Skip 2.',
-    targets: ['set-2'],
+    highlights: [{ target: 'set-2', kind: 'discard' }],
   },
 
   {
@@ -210,8 +220,10 @@ const steps: TeachingStep[] = [
     reason: 'Best run found was [1,2,3,4].',
     invariant: 'Result equals maximum run length among all valid starts.',
     formula: 'answer = 4',
-    decision: 'Return 4.',
-    targets: ['longest-box', 'result-box'],
+    highlights: [
+      { target: 'longest-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -219,10 +231,6 @@ const steps: TeachingStep[] = [
 <longest-consecutive-visuals>
   <AlgorithmPlayer title="nums = [100, 4, 200, 1, 3, 2]" steps={steps}>
     <div class="stats-row lcs-meta-row">
-      <div class="stat-box lcs-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Start Rule</span>
-        <span class="stat-val">start if (x-1) not in set</span>
-      </div>
       <div class="stat-box lcs-longest-box" data-teach-target="longest-box">
         <span class="stat-label">Longest Sequence</span>
         <span class="stat-val lcs-longest">0</span>

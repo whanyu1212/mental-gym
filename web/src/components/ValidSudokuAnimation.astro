@@ -30,8 +30,12 @@ const steps: TeachingStep[] = [
     reason: 'Each seen digit must be unique in its row, column, and 3x3 box.',
     invariant: 'No duplicate exists in any tracked set so far.',
     formula: 'key checks: row[r], col[c], box[Math.floor(r/3),Math.floor(c/3)]',
-    decision: "Insert '5' into all three sets.",
-    targets: ['board-box', 'row-set-box', 'col-set-box', 'box-set-box', 'cell-0-0'],
+    highlights: [
+      { target: 'cell-0-0', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 0,
@@ -48,8 +52,12 @@ const steps: TeachingStep[] = [
     reason: 'Unique value passes all three constraints.',
     invariant: 'Sets remain duplicate-free.',
     formula: "if val not in rowSet && colSet && boxSet -> insert",
-    decision: "Insert '3'.",
-    targets: ['cell-0-1', 'row-set-box', 'col-set-box', 'box-set-box'],
+    highlights: [
+      { target: 'cell-0-1', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 0,
@@ -66,8 +74,7 @@ const steps: TeachingStep[] = [
     reason: 'Only filled digits participate in validity checks.',
     invariant: 'Skipping empties does not affect set correctness.',
     formula: "if cell === '.' -> continue",
-    decision: 'Move to next cell.',
-    targets: ['cell-0-2'],
+    highlights: [{ target: 'cell-0-2', kind: 'discard' }],
   },
   {
     r: 0,
@@ -84,8 +91,12 @@ const steps: TeachingStep[] = [
     reason: 'No duplicate in row 0, column 4, or its 3x3 box.',
     invariant: 'All processed non-empty cells remain valid.',
     formula: 'box index = [0,1]',
-    decision: "Insert '7'.",
-    targets: ['cell-0-4', 'row-set-box', 'col-set-box', 'box-set-box'],
+    highlights: [
+      { target: 'cell-0-4', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 1,
@@ -102,8 +113,12 @@ const steps: TeachingStep[] = [
     reason: 'Still no repeated value in any constraint group.',
     invariant: 'Top-left box set now tracks all seen digits there.',
     formula: "row1 add '6', col0 add '6', box0 add '6'",
-    decision: "Insert '6'.",
-    targets: ['cell-1-0', 'row-set-box', 'col-set-box', 'box-set-box'],
+    highlights: [
+      { target: 'cell-1-0', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 1,
@@ -120,8 +135,12 @@ const steps: TeachingStep[] = [
     reason: 'No duplicates detected in this local check.',
     invariant: 'Board remains valid up to this inspected point.',
     formula: "candidate '5' not present before insertion",
-    decision: "Insert '5'.",
-    targets: ['cell-1-5', 'row-set-box', 'col-set-box', 'box-set-box'],
+    highlights: [
+      { target: 'cell-1-5', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 2,
@@ -138,8 +157,12 @@ const steps: TeachingStep[] = [
     reason: 'This 8 is the first 8 observed in top-left box so far.',
     invariant: 'Sets represent seen digits without repetition.',
     formula: "insert '8' if absent in all sets",
-    decision: "Insert '8'.",
-    targets: ['cell-2-2', 'row-set-box', 'col-set-box', 'box-set-box'],
+    highlights: [
+      { target: 'cell-2-2', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 2,
@@ -156,8 +179,11 @@ const steps: TeachingStep[] = [
     reason: 'Sudoku rule forbids duplicate digits inside any 3x3 box.',
     invariant: 'Any single duplicate immediately invalidates board.',
     formula: "if val in boxSet -> invalid",
-    decision: 'Return invalid (demonstration conflict).',
-    targets: ['cell-2-2', 'box-set-box', 'status-box'],
+    highlights: [
+      { target: 'cell-2-2', kind: 'region-subtract' },
+      { target: 'box-set-box', kind: 'region-subtract' },
+      { target: 'status-box', kind: 'region-subtract' },
+    ],
   },
 ];
 ---
@@ -320,25 +346,25 @@ const steps: TeachingStep[] = [
     display: grid;
     grid-template-columns: repeat(9, 1.8rem);
     grid-template-rows: repeat(9, 1.8rem);
-    border: 2px solid #555;
-    background: #000;
+    border: 2px solid var(--muted);
+    background: var(--border);
     gap: 1px;
     width: fit-content;
   }
 
   .sudoku-cell {
-    background: #151515;
+    background: var(--surface-base);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: var(--fs-sm);
     font-family: var(--font-mono);
-    color: var(--muted);
-    transition: all 0.2s;
+    color: var(--text);
+    transition: background-color 0.2s, color 0.2s;
   }
 
   .sudoku-cell:nth-child(3n) {
-    border-right: 2px solid #555;
+    border-right: 2px solid var(--muted);
   }
 
   .sudoku-cell:nth-child(9n) {
@@ -347,19 +373,19 @@ const steps: TeachingStep[] = [
 
   .sudoku-grid > :nth-child(n + 19):nth-child(-n + 27),
   .sudoku-grid > :nth-child(n + 46):nth-child(-n + 54) {
-    border-bottom: 2px solid #555;
+    border-bottom: 2px solid var(--muted);
   }
 
   .sudoku-cell.hl-row {
-    background: color-mix(in srgb, var(--status-info) 10%, transparent);
+    background: color-mix(in srgb, var(--status-info) 12%, var(--surface-base));
   }
 
   .sudoku-cell.hl-col {
-    background: color-mix(in srgb, var(--status-info) 10%, transparent);
+    background: color-mix(in srgb, var(--status-info) 12%, var(--surface-base));
   }
 
   .sudoku-cell.hl-box {
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface-base));
     color: var(--accent);
   }
 
@@ -374,7 +400,7 @@ const steps: TeachingStep[] = [
   .sudoku-cell.conflict {
     background: var(--status-hard);
     box-shadow: 0 0 10px var(--status-hard);
-    color: #000;
+    color: var(--bg);
   }
 
   .sets-col {

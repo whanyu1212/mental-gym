@@ -286,8 +286,8 @@ const steps: TeachingStep[] = [
                 <span class="cell-idx">{i}</span>
               </div>
               <div class="pointers-row cr-ptr-col" data-idx={i}>
-                <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? "pointer:l" : undefined}>L</span>
-                <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? "pointer:r" : undefined}>R</span>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-r hidden">R</span>
               </div>
             </div>
           ))}
@@ -394,8 +394,14 @@ const steps: TeachingStep[] = [
           const lPtr = col.querySelector(".ptr-l");
           const rPtr = col.querySelector(".ptr-r");
 
-          lPtr?.classList.toggle("hidden", i !== step.l);
-          rPtr?.classList.toggle("hidden", i !== step.r);
+          const lActive = i === step.l;
+          const rActive = i === step.r;
+          lPtr?.classList.toggle("hidden", !lActive);
+          rPtr?.classList.toggle("hidden", !rActive);
+          if (lActive) lPtr?.setAttribute("data-teach-target", "pointer:l");
+          else lPtr?.removeAttribute("data-teach-target");
+          if (rActive) rPtr?.setAttribute("data-teach-target", "pointer:r");
+          else rPtr?.removeAttribute("data-teach-target");
         });
 
         this.updateHighlight();

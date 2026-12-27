@@ -25,8 +25,6 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'target-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'map-box', kind: 'focus' },
     ],
   },
@@ -46,8 +44,6 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'target-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'array-box', kind: 'focus' },
       { target: 'cell:0', kind: 'focus' },
     ],
@@ -68,7 +64,6 @@ const steps: TeachingStep[] = [
     action: 'write',
     highlights: [
       { target: 'map-box', kind: 'write' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:0', kind: 'write' },
       { target: 'entry:0', kind: 'write' },
     ],
@@ -88,8 +83,6 @@ const steps: TeachingStep[] = [
     invariant: 'A successful lookup means we have found two indices whose values sum to the target.',
     action: 'compare',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'map-box', kind: 'match' },
       { target: 'cell:1', kind: 'focus' },
       { target: 'entry:0', kind: 'match' },
@@ -111,7 +104,6 @@ const steps: TeachingStep[] = [
     action: 'confirm',
     highlights: [
       { target: 'answer-box', kind: 'confirmed' },
-      { target: 'formula-box', kind: 'confirmed' },
       { target: 'map-box', kind: 'match' },
       { target: 'cell:0', kind: 'confirmed' },
       { target: 'cell:1', kind: 'confirmed' },
@@ -133,8 +125,6 @@ const steps: TeachingStep[] = [
     invariant: 'The algorithm behaves uniformly at every index.',
     action: 'write',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:2', kind: 'write' },
       { target: 'map-box', kind: 'write' },
       { target: 'entry:1', kind: 'write' },
@@ -155,8 +145,6 @@ const steps: TeachingStep[] = [
     invariant: 'If no lookup ever succeeds, there is no valid pair in the array.',
     action: 'compare',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:3', kind: 'focus' },
       { target: 'map-box', kind: 'focus' },
     ],
@@ -170,14 +158,6 @@ const steps: TeachingStep[] = [
       <div class="stat-box" data-teach-target="target-box">
         <span class="stat-label">Target</span>
         <span class="stat-val ts-target">{target}</span>
-      </div>
-      <div class="stat-box" data-teach-target="formula-box">
-        <span class="stat-label">Complement Check</span>
-        <span class="stat-val ts-formula">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val ts-decision">-</span>
       </div>
       <div class="stat-box" data-teach-target="answer-box">
         <span class="stat-label">Answer</span>
@@ -208,40 +188,18 @@ const steps: TeachingStep[] = [
   class TwoSumVisuals extends HTMLElement {
     cells!: HTMLElement[];
     mapEl!: HTMLElement | null;
-    formulaEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     answerEl!: HTMLElement | null;
     answerBox!: HTMLElement | null;
     mapBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll(".ts-cell"));
       this.mapEl = this.querySelector(".ts-map");
-      this.formulaEl = this.querySelector(".ts-formula");
-      this.decisionEl = this.querySelector(".ts-decision");
       this.answerEl = this.querySelector(".ts-answer");
       this.answerBox = this.querySelector('[data-teach-target="answer-box"]');
       this.mapBox = this.querySelector('[data-teach-target="map-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
-
-        if (this.formulaEl) {
-          this.formulaEl.textContent = step.formula ?? '-';
-        }
-
-        if (this.decisionEl) {
-          if (step.phase === 'start') {
-            this.decisionEl.textContent = 'Initialize empty map';
-          } else if (step.phase === 'lookup') {
-            this.decisionEl.textContent = 'Check whether complement is already seen';
-          } else if (step.phase === 'store') {
-            this.decisionEl.textContent = 'Complement missing → store current value';
-          } else if (step.phase === 'found') {
-            this.decisionEl.textContent = 'Complement found → return indices';
-          } else {
-            this.decisionEl.textContent = 'No elements left';
-          }
-        }
 
         if (this.answerEl) {
           this.answerEl.textContent =

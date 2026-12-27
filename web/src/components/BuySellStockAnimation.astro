@@ -18,8 +18,10 @@ const steps: TeachingStep[] = [
     reason: 'Track lowest buy price so far and best sell profit so far.',
     invariant: 'maxProfit is best (price - minSeenBeforeDay) among processed days.',
     formula: 'maxProfit = max(maxProfit, price[i] - minPrice)',
-    decision: 'Start with min unset and profit 0.',
-    targets: ['min-box', 'profit-box', 'chart-box', 'rule-box'],
+    highlights: [
+      { target: 'min-box', kind: 'focus' },
+      { target: 'profit-box', kind: 'focus' },
+    ],
   },
   {
     i: 0,
@@ -33,8 +35,10 @@ const steps: TeachingStep[] = [
     reason: 'Need a candidate buy price before computing profitable sells.',
     invariant: 'minPrice is the smallest value seen up to current day.',
     formula: 'minPrice = min(minPrice, 7)',
-    decision: 'Set min=7 at day 1.',
-    targets: ['bar-0', 'min-box'],
+    highlights: [
+      { target: 'bar-0', kind: 'write' },
+      { target: 'min-box', kind: 'write' },
+    ],
   },
   {
     i: 1,
@@ -48,8 +52,10 @@ const steps: TeachingStep[] = [
     reason: 'Buying lower improves future potential profit.',
     invariant: 'Only update min when a smaller price appears.',
     formula: '1 < 7 -> minPrice = 1',
-    decision: 'Move best buy day to day 2.',
-    targets: ['bar-1', 'min-box'],
+    highlights: [
+      { target: 'bar-1', kind: 'write' },
+      { target: 'min-box', kind: 'write' },
+    ],
   },
   {
     i: 2,
@@ -63,8 +69,11 @@ const steps: TeachingStep[] = [
     reason: 'Selling today with best prior buy gives candidate answer.',
     invariant: 'maxProfit stores best realized candidate so far.',
     formula: 'profitToday = 5 - 1 = 4',
-    decision: 'Update maxProfit to 4.',
-    targets: ['bar-2', 'profit-box', 'day-profit-box'],
+    highlights: [
+      { target: 'bar-2', kind: 'match' },
+      { target: 'day-profit-box', kind: 'compare' },
+      { target: 'profit-box', kind: 'write' },
+    ],
   },
   {
     i: 3,
@@ -78,8 +87,10 @@ const steps: TeachingStep[] = [
     reason: 'Candidate is weaker than current best.',
     invariant: 'maxProfit never decreases.',
     formula: 'profitToday = 2 < maxProfit(4)',
-    decision: 'Keep maxProfit at 4.',
-    targets: ['bar-3', 'profit-box', 'day-profit-box'],
+    highlights: [
+      { target: 'bar-3', kind: 'compare' },
+      { target: 'day-profit-box', kind: 'compare' },
+    ],
   },
   {
     i: 4,
@@ -93,8 +104,11 @@ const steps: TeachingStep[] = [
     reason: 'Best sell point so far paired with minimum buy.',
     invariant: 'Profit uses earlier buy day only (buy before sell).',
     formula: 'profitToday = 6 - 1 = 5',
-    decision: 'Update maxProfit to 5.',
-    targets: ['bar-4', 'profit-box', 'day-profit-box'],
+    highlights: [
+      { target: 'bar-4', kind: 'confirmed' },
+      { target: 'day-profit-box', kind: 'confirmed' },
+      { target: 'profit-box', kind: 'confirmed' },
+    ],
   },
   {
     i: 5,
@@ -108,8 +122,10 @@ const steps: TeachingStep[] = [
     reason: 'Not better than existing best transaction.',
     invariant: 'Best answer retained after each day.',
     formula: 'profitToday = 3 < maxProfit(5)',
-    decision: 'No update.',
-    targets: ['bar-5', 'profit-box', 'day-profit-box'],
+    highlights: [
+      { target: 'bar-5', kind: 'compare' },
+      { target: 'day-profit-box', kind: 'compare' },
+    ],
   },
   {
     i: 5,
@@ -123,8 +139,10 @@ const steps: TeachingStep[] = [
     reason: 'Single pass evaluated every legal sell day.',
     invariant: 'Final maxProfit is optimal over entire array.',
     formula: 'answer = 5',
-    decision: 'Return 5.',
-    targets: ['profit-box', 'result-box', 'chart-box'],
+    highlights: [
+      { target: 'profit-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -132,10 +150,6 @@ const steps: TeachingStep[] = [
 <buy-sell-stock-visuals data-max-price={JSON.stringify(maxPrice)}>
   <AlgorithmPlayer title="prices = [7, 1, 5, 3, 6, 4]" steps={steps}>
     <div class="stats-row bss-meta-row">
-      <div class="stat-box bss-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">profitToday = price - minSeen; maximize it</span>
-      </div>
       <div class="stat-box bss-min-box" data-teach-target="min-box">
         <span class="stat-label">Min Price Seen</span>
         <span class="stat-val bss-min">-</span>
@@ -157,19 +171,28 @@ const steps: TeachingStep[] = [
     <div class="anim-row" data-teach-target="chart-box">
       <p class="anim-label">Price Chart</p>
       <div class="chart-container">
-        <div class="min-line bss-min-line"></div>
-        <div class="bars-row">
-          {prices.map((p, idx) => (
-            <div class="bar-col">
-              <span class="bar-val">{p}</span>
-              <div class="bar-wrapper">
-                <div
-                  class="bar bss-bar"
-                  data-idx={idx}
-                  data-teach-target={`bar-${idx}`}
-                  style={`height: ${(p / maxPrice) * 100}%`}
-                ></div>
+        <div class="bars-plot">
+          <div class="min-line bss-min-line"></div>
+          <div class="bars-row">
+            {prices.map((p, idx) => (
+              <div class="bar-col">
+                <div class="bar-wrapper">
+                  <div
+                    class="bar bss-bar"
+                    data-idx={idx}
+                    data-teach-target={`bar-${idx}`}
+                    style={`height: ${(p / maxPrice) * 100}%`}
+                  >
+                    <span class="bar-val">{p}</span>
+                  </div>
+                </div>
               </div>
+            ))}
+          </div>
+        </div>
+        <div class="bars-footer">
+          {prices.map((_, idx) => (
+            <div class="bar-footer-col">
               <span class="bar-idx">Day {idx + 1}</span>
               <div class="pointer-container bss-ptr-col" data-idx={idx}>
                 <span class="ptr ptr-up hidden">↑</span>
@@ -193,8 +216,6 @@ const steps: TeachingStep[] = [
     bars!: HTMLElement[];
     ptrs!: HTMLElement[];
     connectedCallback() {
-      // These live in the frontmatter, which runs at build time; the client
-      // script cannot see them, so they arrive through data attributes.
       const maxPrice = JSON.parse(this.dataset.maxPrice ?? "null");
       this.minEl = this.querySelector('.bss-min');
       this.maxpEl = this.querySelector('.bss-maxp');
@@ -256,12 +277,7 @@ const steps: TeachingStep[] = [
   }
 
   .bss-meta-row {
-    margin-bottom: 1rem;
-  }
-
-  .bss-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
+    margin-bottom: 1.25rem;
   }
 
   .bss-min-box .stat-val {
@@ -287,12 +303,14 @@ const steps: TeachingStep[] = [
   }
 
   .chart-container {
+    padding-top: 1.4rem;
+  }
+
+  .bars-plot {
     position: relative;
-    padding: 1rem 0;
+    height: 150px;
     border-bottom: 1px solid var(--border);
     border-left: 1px solid var(--border);
-    height: 180px;
-    margin-bottom: 1.5rem;
     display: flex;
     align-items: flex-end;
   }
@@ -301,46 +319,59 @@ const steps: TeachingStep[] = [
     position: absolute;
     left: 0;
     right: 0;
-    height: 1px;
-    background: color-mix(in srgb, var(--status-hard) 35%, transparent);
+    height: 0;
     border-top: 1px dashed var(--status-hard);
     transition: bottom 0.3s ease, opacity 0.3s;
-    z-index: 0;
+    z-index: 2;
+    pointer-events: none;
   }
 
   .min-line::after {
     content: 'MIN';
     position: absolute;
-    right: 5px;
-    bottom: 2px;
+    right: 6px;
+    bottom: 3px;
     font-size: var(--fs-micro);
+    font-weight: 700;
     color: var(--status-hard);
-    font-family: var(--font-sans);
+    font-family: var(--font-mono);
   }
 
-  .bars-row {
+  .bars-row,
+  .bars-footer {
     display: flex;
     justify-content: space-around;
     width: 100%;
-    height: 100%;
     position: relative;
     z-index: 1;
   }
 
-  .bar-col {
+  .bars-row {
+    height: 100%;
+  }
+
+  .bar-col,
+  .bar-footer-col {
     display: flex;
     flex-direction: column;
     align-items: center;
-    height: 100%;
     width: 2.5rem;
+  }
+
+  .bar-col {
+    height: 100%;
     justify-content: flex-end;
   }
 
   .bar-val {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
     font-size: var(--fs-fine);
     font-family: var(--font-mono);
+    font-weight: 600;
     color: var(--text);
-    margin-bottom: 0.3rem;
   }
 
   .bar-wrapper {
@@ -351,38 +382,44 @@ const steps: TeachingStep[] = [
   }
 
   .bar {
+    position: relative;
     width: 100%;
-    background: #1a1a1a;
+    background: color-mix(in srgb, var(--text) 14%, var(--surface-base));
     border: 1px solid var(--border);
     border-bottom: none;
-    border-radius: 2px 2px 0 0;
-    transition: all 0.3s ease;
+    border-radius: 4px 4px 0 0;
+    transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
   }
 
   .bar.visited {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 7%, var(--surface-base));
+    opacity: 0.72;
   }
 
   .bar.active {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
     border-color: var(--accent);
     box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent);
+    opacity: 1;
   }
 
   .bar.buy-marker {
-    border-color: color-mix(in srgb, var(--status-hard) 70%, transparent);
+    border-color: color-mix(in srgb, var(--status-hard) 75%, transparent);
+    opacity: 1;
   }
 
   .bar-idx {
     font-size: var(--fs-micro);
     color: var(--muted);
-    margin-top: 0.5rem;
+    margin-top: 0.45rem;
     font-family: var(--font-sans);
   }
 
   .pointer-container {
-    height: 1.5rem;
-    margin-top: 0.2rem;
+    min-height: 1.5rem;
+    margin-top: 0.15rem;
+    display: flex;
+    align-items: center;
   }
 
   .ptr-up {

@@ -13,8 +13,7 @@ const steps: TeachingStep[] = [
     reason: 'Reverse Polish Notation evaluates left to right using a stack.',
     invariant: 'Before each token, stack stores evaluated partial results.',
     formula: 'number -> push, operator -> pop b then a, compute a op b, push result',
-    decision: 'Start with stack = [].',
-    targets: ['stack-box', 'rule-box'],
+    highlights: [{ target: 'stack-box', kind: 'focus' }],
   },
   {
     i: 0,
@@ -25,8 +24,10 @@ const steps: TeachingStep[] = [
     reason: 'Numbers are operands and go directly onto the stack.',
     invariant: 'Stack order preserves operand order for future operators.',
     formula: 'push(2)',
-    decision: 'Stack becomes [2].',
-    targets: ['token-0', 'stack-box'],
+    highlights: [
+      { target: 'token-0', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 1,
@@ -37,8 +38,10 @@ const steps: TeachingStep[] = [
     reason: 'Continue collecting operands until an operator appears.',
     invariant: 'Top of stack is the most recent operand.',
     formula: 'push(1)',
-    decision: 'Stack becomes [2, 1].',
-    targets: ['token-1', 'stack-box'],
+    highlights: [
+      { target: 'token-1', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 2,
@@ -52,8 +55,11 @@ const steps: TeachingStep[] = [
     reason: 'Operators consume two most recent operands from stack top.',
     invariant: 'For binary operators, evaluation order is a op b where b is popped first.',
     formula: 'a=2, b=1 => a+b=3',
-    decision: 'Replace top two values with 3.',
-    targets: ['token-2', 'stack-box', 'calc-box'],
+    highlights: [
+      { target: 'token-2', kind: 'compare' },
+      { target: 'stack-box', kind: 'write' },
+      { target: 'calc-box', kind: 'compare' },
+    ],
   },
   {
     i: 3,
@@ -64,8 +70,10 @@ const steps: TeachingStep[] = [
     reason: 'Operand appears after intermediate result, still pushed normally.',
     invariant: 'Each push adds one unresolved value.',
     formula: 'push(3)',
-    decision: 'Stack becomes [3, 3].',
-    targets: ['token-3', 'stack-box'],
+    highlights: [
+      { target: 'token-3', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 4,
@@ -79,8 +87,11 @@ const steps: TeachingStep[] = [
     reason: 'Apply operator to the top two values and reduce the stack.',
     invariant: 'Each operator reduces stack size by one net element.',
     formula: 'a=3, b=3 => a*b=9',
-    decision: 'Replace top two values with 9.',
-    targets: ['token-4', 'stack-box', 'calc-box'],
+    highlights: [
+      { target: 'token-4', kind: 'compare' },
+      { target: 'stack-box', kind: 'write' },
+      { target: 'calc-box', kind: 'compare' },
+    ],
   },
   {
     i: 4,
@@ -92,8 +103,10 @@ const steps: TeachingStep[] = [
     reason: 'A valid RPN expression ends with exactly one value on stack.',
     invariant: 'Final stack length must be 1.',
     formula: 'answer = stack[top] = 9',
-    decision: 'Return 9.',
-    targets: ['stack-box', 'result-box'],
+    highlights: [
+      { target: 'stack-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -101,10 +114,6 @@ const steps: TeachingStep[] = [
 <rpn-visuals>
   <AlgorithmPlayer title='tokens = ["2", "1", "+", "3", "*"]' steps={steps}>
     <div class="stats-row rpn-meta-row">
-      <div class="stat-box rpn-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">number: push | operator: pop2 → eval → push</span>
-      </div>
       <div class="stat-box rpn-calc-box" data-teach-target="calc-box">
         <span class="stat-label">Current Eval</span>
         <span class="stat-val rpn-calc">-</span>
@@ -181,10 +190,14 @@ const steps: TeachingStep[] = [
             this.stackEl.innerHTML = "<span class='stack-empty'>Empty</span>";
           } else {
             const reversed = [...s.stack].reverse();
+            const isPush = s.i >= 0 && s.action !== 'confirm';
             this.stackEl.innerHTML = reversed
               .map((num, idx) => {
                 const isTop = idx === 0;
-                return `<div class='stack-item ${isTop ? 'stack-top' : ''}'>${num}</div>`;
+                const cls = isTop
+                  ? `stack-item stack-top${isPush ? ' stack-item-new' : ''}`
+                  : 'stack-item';
+                return `<div class='${cls}'>${num}</div>`;
               })
               .join('');
           }
@@ -230,9 +243,10 @@ const steps: TeachingStep[] = [
 
   .rpn-grid {
     display: flex;
-    gap: 4rem;
+    flex-wrap: wrap;
+    gap: 1.5rem 3rem;
     justify-content: center;
-    min-height: 200px;
+    min-height: 190px;
   }
 
   .rpn-col {
@@ -246,11 +260,6 @@ const steps: TeachingStep[] = [
     display: flex;
     flex-direction: column;
     align-items: center;
-  }
-
-  .rpn-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
   }
 
   .rpn-calc-box .stat-val {
@@ -302,7 +311,7 @@ const steps: TeachingStep[] = [
     border-left: 2px solid var(--border);
     border-right: 2px solid var(--border);
     border-bottom: 2px solid var(--border);
-    background: #0a0a0a;
+    background: var(--surface-strong);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -329,20 +338,23 @@ const steps: TeachingStep[] = [
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1a1a1a;
-    border: 1px solid #333;
+    background: var(--surface-base);
+    border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     font-family: var(--font-mono);
     font-size: var(--fs-base);
     color: var(--text);
-    animation: drop-in 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .stack-top {
     border-color: var(--accent);
     color: var(--accent);
-    background: rgb(var(--accent-rgb) / 10%);
+    background: var(--accent-soft);
     box-shadow: 0 0 8px var(--accent-veil);
+  }
+
+  .stack-item-new {
+    animation: drop-in 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
   .stack-empty {
