@@ -1,0 +1,240 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const nums = [-1, 0, 3, 5, 9, 12];
+const target = 9;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    low: 0,
+    high: 5,
+    mid: -1,
+    found: -1,
+    phase: 'init',
+    action: 'write',
+    exp: 'Initialize inclusive bounds low = 0, high = 5. Because nums is sorted, target = 9 must lie inside [low..high] if it exists.',
+    reason: 'Binary search maintains a shrinking closed interval [low, high] that holds every remaining candidate.',
+    invariant: 'Every index outside [low, high] has already been ruled out.',
+    formula: 'low = 0, high = 5  (6 candidates)',
+    highlights: [
+      { target: 'range-box', kind: 'focus' },
+      { target: 'target-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'mid-2',
+    low: 0,
+    high: 5,
+    mid: 2,
+    found: -1,
+    phase: 'compare',
+    action: 'compare',
+    exp: 'Compute mid = (0 + 5) // 2 = 2. Compare nums[2] = 3 against target = 9: 3 < 9.',
+    reason: 'Since nums is sorted ascending, everything at or left of index 2 is <= 3 < 9.',
+    invariant: 'Target cannot appear in [0..2].',
+    formula: 'nums[2] = 3 < 9  ->  discard [0..2], low = mid + 1 = 3',
+    highlights: [
+      { target: 'cell-2', kind: 'compare' },
+      { target: 'mid-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'shrink-left',
+    low: 3,
+    high: 5,
+    mid: -1,
+    found: -1,
+    phase: 'narrow',
+    action: 'shrink',
+    exp: 'Discard the left half [0..2] and set low = 3. The search space halved from 6 elements to 3.',
+    reason: 'Setting low = mid + 1 (not mid) guarantees progress and excludes the checked element.',
+    invariant: 'Active candidate interval is [3..5] = [5, 9, 12].',
+    formula: 'low = 3, high = 5  (3 candidates)',
+    highlights: [
+      { target: 'cell-0', kind: 'discard' },
+      { target: 'cell-1', kind: 'discard' },
+      { target: 'cell-2', kind: 'discard' },
+      { target: 'range-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'mid-4-found',
+    low: 3,
+    high: 5,
+    mid: 4,
+    found: 4,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Compute mid = (3 + 5) // 2 = 4. nums[4] = 9 == target! Return index 4 in just 2 comparisons.',
+    reason: 'Each comparison eliminates at least half the remaining range, achieving O(log n) time.',
+    invariant: 'nums[4] = 9 matches target = 9.',
+    formula: 'nums[4] == 9  ->  return 4',
+    highlights: [
+      { target: 'cell-4', kind: 'confirmed' },
+      { target: 'mid-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<binary-search-visuals>
+  <AlgorithmPlayer title={`nums = [${nums.join(', ')}], target = ${target}`} steps={steps}>
+    <div class="stats-row bs-stats">
+      <div class="stat-box" data-teach-target="target-box">
+        <span class="stat-label">Target</span>
+        <span class="stat-val bs-target">{target}</span>
+      </div>
+      <div class="stat-box" data-teach-target="range-box">
+        <span class="stat-label">Active [low..high]</span>
+        <span class="stat-val bs-range">[0..5]</span>
+      </div>
+      <div class="stat-box" data-teach-target="mid-box">
+        <span class="stat-label">mid (nums[mid])</span>
+        <span class="stat-val bs-mid">—</span>
+      </div>
+      <div class="stat-box bs-result-box" data-teach-target="result-box">
+        <span class="stat-label">Return</span>
+        <span class="stat-val bs-result">Searching…</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Sorted Array — dimmed cells are eliminated; active search range stays lit</p>
+      <div class="array-row bs-array">
+        {nums.map((n, i) => (
+          <div class="array-col bs-col">
+            <div class="array-cell bs-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`cell-${i}`}>{n}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row bs-ptr-col" data-idx={i}>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-m hidden">M</span>
+              <span class="ptr ptr-r hidden">H</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</binary-search-visuals>
+
+<script>
+  class BinarySearchVisuals extends HTMLElement {
+    rangeEl!: HTMLElement | null;
+    midEl!: HTMLElement | null;
+    resultEl!: HTMLElement | null;
+    resultBox!: HTMLElement | null;
+    cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+
+    connectedCallback() {
+      this.rangeEl = this.querySelector('.bs-range');
+      this.midEl = this.querySelector('.bs-mid');
+      this.resultEl = this.querySelector('.bs-result');
+      this.resultBox = this.querySelector('.bs-result-box');
+      this.cells = Array.from(this.querySelectorAll('.bs-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.bs-ptr-col'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const vals = this.cells.map((c) => c.querySelector('.cell-val')?.textContent ?? '');
+
+        if (this.rangeEl) this.rangeEl.textContent = `[${s.low}..${s.high}]`;
+        if (this.midEl) {
+          this.midEl.textContent = s.mid >= 0 ? `${s.mid} (${vals[s.mid]})` : '—';
+        }
+        if (this.resultEl) {
+          this.resultEl.textContent = s.found >= 0 ? `index ${s.found}` : 'Searching…';
+        }
+        this.resultBox?.classList.toggle('is-confirmed', s.found >= 0);
+
+        this.cells.forEach((cell, i) => {
+          const valSpan = cell.querySelector('.cell-val');
+          if (!valSpan) return;
+          valSpan.className = 'cell-val';
+          if (i < s.low || i > s.high) {
+            valSpan.classList.add('bs-discarded');
+          } else if (i === s.found) {
+            valSpan.classList.add('bs-found');
+          } else if (i === s.mid) {
+            valSpan.classList.add('bs-mid-cell');
+          } else {
+            valSpan.classList.add('bs-active-range');
+          }
+        });
+
+        this.ptrCols.forEach((col, i) => {
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', i !== s.low);
+          col.querySelector('.ptr-m')?.classList.toggle('hidden', i !== s.mid);
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', i !== s.high);
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('binary-search-visuals')) {
+    customElements.define('binary-search-visuals', BinarySearchVisuals);
+  }
+</script>
+
+<style>
+  binary-search-visuals { display: block; }
+
+  .bs-stats { margin-bottom: 1.25rem; }
+
+  .bs-target { color: var(--accent); }
+
+  .bs-result-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .bs-result-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .bs-array { overflow-x: auto; padding: 0.35rem 0; }
+
+  .cell-val.bs-active-range {
+    border-color: color-mix(in srgb, var(--status-info) 55%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 8%, transparent);
+    color: var(--text);
+  }
+
+  .cell-val.bs-discarded {
+    opacity: var(--dim-hard);
+    border-style: dashed;
+  }
+
+  .cell-val.bs-mid-cell {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-4px);
+  }
+
+  .cell-val.bs-found {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 18%, transparent);
+    color: var(--status-easy);
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .ptr-l {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
+  }
+
+  .ptr-m {
+    background: color-mix(in srgb, var(--status-medium) 22%, transparent);
+    color: var(--status-medium);
+  }
+
+  .ptr-r {
+    background: color-mix(in srgb, var(--status-easy) 20%, transparent);
+    color: var(--status-easy);
+  }
+</style>

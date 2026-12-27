@@ -6,9 +6,9 @@ interface Props {
 const { label = "Invariant" } = Astro.props;
 ---
 
-<div class="anim-row teaching-panel is-hidden" data-invariant-panel aria-live="polite">
-  <p class="anim-label">{label}</p>
-  <div class="teaching-panel-body">
+<div class="teaching-panel invariant-panel is-hidden" data-invariant-panel aria-live="polite">
+  <div class="teaching-panel-body invariant-panel-body">
+    <p class="invariant-title">{label}</p>
     <ul class="invariant-list" data-invariant-list></ul>
   </div>
 </div>

@@ -15,8 +15,10 @@ const steps: TeachingStep[] = [
     reason: 'We need to place nums twice in order.',
     invariant: 'For each i, ans[i] and ans[i+n] should both equal nums[i].',
     formula: 'ans[i] = nums[i], ans[i+n] = nums[i]',
-    decision: 'Initialize all ans slots as empty.',
-    targets: ['rule-box', 'ans-box', 'n-box'],
+    highlights: [
+      { target: 'n-box', kind: 'focus' },
+      { target: 'ans-box', kind: 'focus' },
+    ],
   },
   {
     i: 0,
@@ -26,8 +28,11 @@ const steps: TeachingStep[] = [
     reason: 'Duplicate the same source value into first and second half.',
     invariant: 'First i+1 source values are duplicated correctly.',
     formula: 'ans[0] = nums[0], ans[0+3] = nums[0]',
-    decision: 'Write value 1 to indices 0 and 3.',
-    targets: ['num-0', 'ans-0', 'ans-3', 'ans-box'],
+    highlights: [
+      { target: 'num-0', kind: 'focus' },
+      { target: 'ans-0', kind: 'write' },
+      { target: 'ans-3', kind: 'write' },
+    ],
   },
   {
     i: 1,
@@ -37,8 +42,11 @@ const steps: TeachingStep[] = [
     reason: 'Continue mirroring into offset position i+n.',
     invariant: 'All processed indices preserve original order in both halves.',
     formula: 'ans[1] = nums[1], ans[1+3] = nums[1]',
-    decision: 'Write value 2 to indices 1 and 4.',
-    targets: ['num-1', 'ans-1', 'ans-4', 'ans-box'],
+    highlights: [
+      { target: 'num-1', kind: 'focus' },
+      { target: 'ans-1', kind: 'write' },
+      { target: 'ans-4', kind: 'write' },
+    ],
   },
   {
     i: 2,
@@ -48,8 +56,11 @@ const steps: TeachingStep[] = [
     reason: 'Final source value fills the last two remaining slots.',
     invariant: 'After final write, ans is nums concatenated with nums.',
     formula: 'ans[2] = nums[2], ans[2+3] = nums[2]',
-    decision: 'Write value 1 to indices 2 and 5.',
-    targets: ['num-2', 'ans-2', 'ans-5', 'ans-box'],
+    highlights: [
+      { target: 'num-2', kind: 'focus' },
+      { target: 'ans-2', kind: 'write' },
+      { target: 'ans-5', kind: 'write' },
+    ],
   },
   {
     i: -1,
@@ -59,22 +70,20 @@ const steps: TeachingStep[] = [
     reason: 'Every source index i was copied to i and i+n.',
     invariant: 'Result length is 2n and preserves order in both halves.',
     formula: 'ans = nums + nums',
-    decision: 'Return ans.',
-    targets: ['ans-box', 'result-box'],
+    highlights: [
+      { target: 'ans-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
 
-<concatenation-visuals>
+<concatenation-visuals data-n={n}>
   <AlgorithmPlayer title="nums = [1, 2, 1]" steps={steps}>
     <div class="stats-row ca-meta-row">
       <div class="stat-box ca-n-box" data-teach-target="n-box">
         <span class="stat-label">n</span>
         <span class="stat-val">{n}</span>
-      </div>
-      <div class="stat-box ca-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">ans[i] = nums[i], ans[i+n] = nums[i]</span>
       </div>
       <div class="stat-box ca-result-box" data-teach-target="result-box">
         <span class="stat-label">Status</span>
@@ -119,6 +128,7 @@ const steps: TeachingStep[] = [
     resultVal!: HTMLElement | null;
     resultBox!: HTMLElement | null;
     connectedCallback() {
+      const offset = Number(this.dataset.n) || 0;
       this.numCells = Array.from(this.querySelectorAll('.ca-num-cell'));
       this.ansCells = Array.from(this.querySelectorAll('.ca-ans-cell'));
       this.resultVal = this.querySelector('.ca-result-val');
@@ -148,7 +158,7 @@ const steps: TeachingStep[] = [
           } else {
             valSpan.textContent = String(val);
 
-            if (s.i !== -1 && (i === s.i || i === s.i + 3)) {
+            if (s.i !== -1 && (i === s.i || i === s.i + offset)) {
               valSpan.classList.add('active-write');
             } else if (s.action === 'confirm') {
               valSpan.classList.add('success-val');
@@ -180,11 +190,6 @@ const steps: TeachingStep[] = [
     margin-bottom: 1.5rem;
   }
 
-  .ca-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
-  }
-
   .ca-result-box.confirmed {
     border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
     background: color-mix(in srgb, var(--status-easy) 12%, transparent);
@@ -197,7 +202,7 @@ const steps: TeachingStep[] = [
   .empty-val {
     background: transparent !important;
     border-style: dashed !important;
-    border-color: #333 !important;
+    border-color: var(--border) !important;
   }
 
   .cell-val.visited {
@@ -222,7 +227,7 @@ const steps: TeachingStep[] = [
   .cell-val.success-val {
     border-color: var(--status-easy);
     color: var(--status-easy);
-    background: rgb(var(--easy-rgb) / 5%);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
   }
 
   @keyframes pop-in {

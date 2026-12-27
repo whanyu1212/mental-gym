@@ -15,8 +15,10 @@ const steps: TeachingStep[] = [
     reason: 'Main stack stores all values; min stack stores historical minima.',
     invariant: 'Top of minStack is always the minimum of main stack.',
     formula: 'push(x): if minStack empty or x <= minTop, push x to minStack',
-    decision: 'Start with stack = [], minStack = [].',
-    targets: ['main-box', 'min-box', 'rule-box'],
+    highlights: [
+      { target: 'main-box', kind: 'focus' },
+      { target: 'min-box', kind: 'focus' },
+    ],
   },
   {
     op: 'push',
@@ -30,8 +32,11 @@ const steps: TeachingStep[] = [
     reason: 'First value is automatically the minimum.',
     invariant: 'minStack tracks every new minimum candidate.',
     formula: '-2 <= empty -> push to minStack',
-    decision: 'main=[-2], min=[-2].',
-    targets: ['main-box', 'min-box', 'op-box'],
+    highlights: [
+      { target: 'main-box', kind: 'write' },
+      { target: 'min-box', kind: 'write' },
+      { target: 'op-box', kind: 'focus' },
+    ],
   },
   {
     op: 'push',
@@ -45,70 +50,52 @@ const steps: TeachingStep[] = [
     reason: 'Only values <= current minimum are pushed to minStack.',
     invariant: 'Current minimum stays at minStack top.',
     formula: '0 > minTop(-2) -> do not push to minStack',
-    decision: 'main=[-2,0], min=[-2].',
-    targets: ['main-box', 'min-box', 'op-box'],
+    highlights: [
+      { target: 'main-box', kind: 'write' },
+      { target: 'min-box', kind: 'compare' },
+      { target: 'op-box', kind: 'focus' },
+    ],
   },
   {
     op: 'push',
-    val: -3,
-    stack: [-2, 0, -3],
-    minStack: [-2, -3],
-    top: -3,
-    min: -3,
+    val: -2,
+    stack: [-2, 0, -2],
+    minStack: [-2, -2],
+    top: -2,
+    min: -2,
     action: 'write',
-    exp: 'push(-3): push to main stack and min stack because -3 <= -2.',
-    reason: 'A new smaller value becomes the new minimum.',
-    invariant: 'minStack top equals global minimum at all times.',
-    formula: '-3 <= minTop(-2) -> push to minStack',
-    decision: 'main=[-2,0,-3], min=[-2,-3].',
-    targets: ['main-box', 'min-box', 'op-box', 'min-read-box'],
-  },
-  {
-    op: 'getMin',
-    val: null,
-    stack: [-2, 0, -3],
-    minStack: [-2, -3],
-    top: -3,
-    min: -3,
-    out: -3,
-    action: 'confirm',
-    exp: 'getMin() returns top of min stack: -3.',
-    reason: 'Minimum retrieval is O(1) from minStack top.',
-    invariant: 'minStack top is always current minimum.',
-    formula: 'getMin() = minStack[top]',
-    decision: 'Output -3.',
-    targets: ['min-box', 'out-box', 'min-read-box'],
+    exp: 'push(-2): DUPLICATE minimum! Push -2 to minStack too because -2 <= -2 (using `<` instead of `<=` is the classic MinStack bug).',
+    reason: 'If we skipped pushing the duplicate -2, popping the top -2 later would erase our only record of the remaining -2.',
+    invariant: 'minStack stores every copy of the minimum so pop() never loses an older identical minimum.',
+    formula: '-2 <= minTop(-2) → push -2 to BOTH stacks!',
+    callout: {
+      title: 'Why `<=`, Not `<`',
+      body: 'A duplicate minimum must also be pushed onto minStack, so popping one copy still leaves the other -2 at minStack top.',
+      tone: 'warning',
+    },
+    highlights: [
+      { target: 'main-box', kind: 'write' },
+      { target: 'min-box', kind: 'write' },
+      { target: 'min-read-box', kind: 'write' },
+    ],
   },
   {
     op: 'pop',
-    val: -3,
+    val: -2,
     stack: [-2, 0],
     minStack: [-2],
     top: 0,
     min: -2,
     action: 'discard',
-    exp: 'pop(): popped -3 from main stack, so also pop -3 from min stack.',
-    reason: 'When popped value equals minTop, minimum history must roll back.',
-    invariant: 'Both stacks stay synchronized on minimum transitions.',
-    formula: 'if popped == minTop -> minStack.pop()',
-    decision: 'main=[-2,0], min=[-2].',
-    targets: ['main-box', 'min-box', 'op-box'],
-  },
-  {
-    op: 'top',
-    val: null,
-    stack: [-2, 0],
-    minStack: [-2],
-    top: 0,
-    min: -2,
-    out: 0,
-    action: 'confirm',
-    exp: 'top() returns top of main stack: 0.',
-    reason: 'Top value is direct read from main stack end.',
-    invariant: 'top() does not modify either stack.',
-    formula: 'top() = stack[top]',
-    decision: 'Output 0.',
-    targets: ['main-box', 'out-box'],
+    exp: 'pop(): pops -2 from mainStack AND one -2 from minStack. The older -2 stays safely on top of minStack!',
+    reason: 'Because we pushed both copies of -2, popping once restores the exact previous minimum (-2).',
+    invariant: 'minStack top (-2) still matches min([-2, 0]).',
+    formula: 'popped(-2) == minTop(-2) → minStack.pop() (leaves [-2])',
+    highlights: [
+      { target: 'main-box', kind: 'discard' },
+      { target: 'min-box', kind: 'discard' },
+      { target: 'op-box', kind: 'focus' },
+    ],
   },
   {
     op: 'getMin',
@@ -119,12 +106,15 @@ const steps: TeachingStep[] = [
     min: -2,
     out: -2,
     action: 'confirm',
-    exp: 'getMin() now returns -2.',
-    reason: 'After removing -3, previous minimum resurfaces.',
-    invariant: 'Minimum history is preserved in minStack.',
-    formula: 'getMin() = -2',
-    decision: 'Output -2.',
-    targets: ['min-box', 'out-box', 'min-read-box'],
+    exp: 'getMin() returns -2 in O(1)! Both stacks stay synchronized even with duplicate minimums.',
+    reason: 'Direct read from minStack top with no scan required.',
+    invariant: 'All operations — push, pop, top, getMin — run in O(1) time.',
+    formula: 'getMin() = minStack[top] = -2 ✓',
+    highlights: [
+      { target: 'min-box', kind: 'confirmed' },
+      { target: 'out-box', kind: 'confirmed' },
+      { target: 'min-read-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -132,10 +122,6 @@ const steps: TeachingStep[] = [
 <min-stack-visuals>
   <AlgorithmPlayer title="Min Stack Operations" steps={steps}>
     <div class="stats-row ms-meta-row">
-      <div class="stat-box ms-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">push x to minStack iff x ≤ current min</span>
-      </div>
       <div class="stat-box ms-op-box" data-teach-target="op-box">
         <span class="stat-label">Operation</span>
         <span class="stat-val ms-op">init</span>
@@ -189,7 +175,7 @@ const steps: TeachingStep[] = [
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
 
-        const renderStack = (container, arr, isMinStack) => {
+        const renderStack = (container: HTMLElement | null, arr: number[], isMinStack: boolean, animateTop: boolean) => {
           if (!container) return;
 
           if (!arr || arr.length === 0) {
@@ -204,14 +190,17 @@ const steps: TeachingStep[] = [
                 ? 'stack-top-min'
                 : 'stack-top-main'
               : '';
-            return `<div class="stack-item ${topClass}">${val}</div>`;
+            const enterClass = isTop && animateTop ? 'stack-item-new' : '';
+            return `<div class="stack-item ${topClass} ${enterClass}">${val}</div>`;
           });
 
           container.innerHTML = stackItems.reverse().join('');
         };
 
-        renderStack(this.mainStackEl, s.stack, false);
-        renderStack(this.minStackEl, s.minStack, true);
+        const mainPushed = s.op === 'push';
+        const minPushed = s.op === 'push' && s.action === 'write';
+        renderStack(this.mainStackEl, s.stack, false, mainPushed);
+        renderStack(this.minStackEl, s.minStack, true, minPushed);
 
         if (this.opEl) this.opEl.textContent = s.op ?? '-';
         if (this.minReadEl) this.minReadEl.textContent = s.min ?? '-';
@@ -250,9 +239,10 @@ const steps: TeachingStep[] = [
 
   .ms-layout {
     display: flex;
-    gap: 4rem;
+    flex-wrap: wrap;
+    gap: 1.5rem 3rem;
     justify-content: center;
-    min-height: 250px;
+    min-height: 230px;
   }
 
   .ms-col {
@@ -260,11 +250,6 @@ const steps: TeachingStep[] = [
     display: flex;
     flex-direction: column;
     align-items: center;
-  }
-
-  .ms-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
   }
 
   .ms-op-box .stat-val {
@@ -330,37 +315,42 @@ const steps: TeachingStep[] = [
     background: color-mix(in srgb, var(--status-easy) 60%, transparent);
   }
 
-  .stack-item {
+  .stack-container :global(.stack-item) {
     width: 100%;
     height: 2rem;
     min-height: 2rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1a1a1a;
-    border: 1px solid #333;
+    background: var(--surface-base);
+    border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     font-family: var(--font-mono);
     font-size: var(--fs-base);
     color: var(--text);
-    animation: pop-in 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
   }
 
-  .stack-top-main {
+  @media (prefers-reduced-motion: no-preference) {
+    .stack-container :global(.stack-item-new) {
+      animation: pop-in 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+  }
+
+  .stack-container :global(.stack-top-main) {
     border-color: var(--accent);
     color: var(--accent);
     background: var(--accent-dim);
     box-shadow: var(--shadow-sm);
   }
 
-  .stack-top-min {
+  .stack-container :global(.stack-top-min) {
     border-color: var(--status-easy);
     color: var(--status-easy);
     background: color-mix(in srgb, var(--status-easy) 15%, transparent);
     box-shadow: var(--shadow-sm);
   }
 
-  .stack-empty {
+  .stack-container :global(.stack-empty) {
     font-size: var(--fs-fine);
     color: var(--muted);
     font-style: italic;

@@ -4,82 +4,132 @@ import type { TeachingStep } from '../../lib/teaching/types';
 
 const nums = [1, 1, 1, 2, 2, 3];
 const k = 2;
+const bucketIndices = [1, 2, 3, 4, 5, 6];
 
 const steps: TeachingStep[] = [
   {
     id: 'init',
     phase: 'start',
-    active: -1,
+    activeRange: [-1, -1],
     count: {},
+    buckets: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+    activeBucket: -1,
     topK: [],
-    exp: 'Goal: find the k=2 most frequent elements in one pass using a frequency map.',
-    reason: 'A hash map lets us count occurrences in O(n) rather than sorting by frequency which costs O(n log n).',
-    invariant: 'Before scanning: the frequency map is empty.',
-    formula: 'freq[num] += 1',
+    action: 'compare',
+    exp: 'Goal: find the k = 2 most frequent elements in O(n) time — count into a hash map, then invert into frequency buckets instead of sorting.',
+    reason: 'Any frequency is at most n = 6, so indexing an array by count avoids O(n log n) sorting.',
+    invariant: 'Map tracks value → frequency; buckets[f] will hold all values appearing f times.',
+    formula: 'Phase 1: freq[x] += 1  →  Phase 2: buckets[f].append(x)',
     highlights: [
-      { target: 'map-box', kind: 'focus' },
       { target: 'k-box', kind: 'focus' },
+      { target: 'map-box', kind: 'focus' },
+      { target: 'bucket-box', kind: 'focus' },
     ],
   },
   {
-    id: 'count-all',
+    id: 'count-1s',
     phase: 'count',
-    active: 5,
-    count: { '1': 3, '2': 2, '3': 1 },
+    activeRange: [0, 2],
+    count: { '1': 3 },
+    buckets: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+    activeBucket: -1,
     topK: [],
-    exp: 'Scan the entire array once. For each element, increment its count in the map. Result: {1:3, 2:2, 3:1}.',
-    reason: 'This single O(n) pass gives us exact frequencies for every distinct value.',
-    invariant: 'After the pass, freq[num] equals the total occurrences of num in nums.',
-    formula: 'freq[num] = freq.get(num, 0) + 1',
+    action: 'write',
+    exp: 'Scan indices 0–2: value 1 appears three times → freq[1] = 3.',
+    reason: 'Each occurrence increments its key in O(1).',
+    invariant: 'freq maps each seen value to its exact occurrence count so far.',
+    formula: 'freq[1] = 3',
     highlights: [
       { target: 'cell:0', kind: 'write' },
       { target: 'cell:1', kind: 'write' },
       { target: 'cell:2', kind: 'write' },
-      { target: 'cell:3', kind: 'write' },
-      { target: 'cell:4', kind: 'write' },
-      { target: 'cell:5', kind: 'write' },
-      { target: 'map-box', kind: 'write' },
+      { target: 'entry:1', kind: 'write' },
     ],
   },
   {
-    id: 'identify-topk',
-    phase: 'select',
-    active: -1,
+    id: 'count-2s-3',
+    phase: 'count',
+    activeRange: [3, 5],
     count: { '1': 3, '2': 2, '3': 1 },
+    buckets: { 1: [], 2: [], 3: [], 4: [], 5: [], 6: [] },
+    activeBucket: -1,
     topK: [],
-    exp: 'Now inspect the frequency map. We need the k=2 entries with the highest counts: 1 (count 3) and 2 (count 2).',
-    reason: 'Sorting the map by value descending, or using a min-heap / bucket sort, surfaces the top-k keys.',
-    invariant: 'The top-k elements are the ones whose counts rank in the largest k values.',
-    formula: 'sorted by count desc → take first k keys',
+    action: 'write',
+    exp: 'Finish the scan: value 2 appears twice (freq[2] = 2) and value 3 appears once (freq[3] = 1).',
+    reason: 'One linear O(n) pass completes the frequency table.',
+    invariant: 'Sum of all frequencies equals n = 6.',
+    formula: 'freq = { 1: 3, 2: 2, 3: 1 }',
     highlights: [
-      { target: 'entry:1', kind: 'compare' },
-      { target: 'entry:2', kind: 'compare' },
-      { target: 'entry:3', kind: 'discard' },
-      { target: 'map-box', kind: 'compare' },
+      { target: 'cell:3', kind: 'write' },
+      { target: 'cell:4', kind: 'write' },
+      { target: 'cell:5', kind: 'write' },
+      { target: 'entry:2', kind: 'write' },
+      { target: 'entry:3', kind: 'write' },
+    ],
+  },
+  {
+    id: 'place-buckets',
+    phase: 'bucket',
+    activeRange: [-1, -1],
+    count: { '1': 3, '2': 2, '3': 1 },
+    buckets: { 1: [3], 2: [2], 3: [1], 4: [], 5: [], 6: [] },
+    activeBucket: -1,
+    topK: [],
+    action: 'write',
+    exp: 'Invert value → count into buckets[count]: place 1 into bucket[3], 2 into bucket[2], and 3 into bucket[1].',
+    reason: 'Using frequency as the array index automatically orders values from rarest (left) to most frequent (right) in O(n).',
+    invariant: 'Every distinct value sits at index buckets[freq[val]].',
+    formula: 'buckets[3] = [1], buckets[2] = [2], buckets[1] = [3]',
+    highlights: [
+      { target: 'bucket:3', kind: 'write' },
+      { target: 'bucket:2', kind: 'write' },
+      { target: 'bucket:1', kind: 'write' },
+    ],
+  },
+  {
+    id: 'gather-high',
+    phase: 'gather',
+    activeRange: [-1, -1],
+    count: { '1': 3, '2': 2, '3': 1 },
+    buckets: { 1: [3], 2: [2], 3: [1], 4: [], 5: [], 6: [] },
+    activeBucket: 3,
+    topK: [1],
+    action: 'compare',
+    exp: 'Scan buckets from right to left (f = 6 → 1). Buckets 6–4 are empty; at f = 3, collect 1 → topK = [1].',
+    reason: 'Walking downward from n visits the highest frequencies first without ever sorting.',
+    invariant: 'Collected elements always have strictly higher or equal frequency than all remaining buckets.',
+    formula: 'f = 3: topK.append(1)  (1 / 2 collected)',
+    highlights: [
+      { target: 'bucket:3', kind: 'match' },
+      { target: 'result-box', kind: 'write' },
     ],
   },
   {
     id: 'result',
     phase: 'done',
-    active: -1,
+    activeRange: [-1, -1],
     count: { '1': 3, '2': 2, '3': 1 },
+    buckets: { 1: [3], 2: [2], 3: [1], 4: [], 5: [], 6: [] },
+    activeBucket: 2,
     topK: [1, 2],
-    exp: 'Return [1, 2]. Element 1 appeared 3 times and element 2 appeared 2 times — the two highest counts.',
-    reason: 'The pattern: count → rank → select. The map is only built once and queried once.',
-    invariant: 'Result contains exactly k elements, each with a frequency ≥ any element not in the result.',
-    formula: 'return topK  # [1, 2]',
+    action: 'confirm',
+    exp: 'At f = 2, collect 2 → topK = [1, 2]. We now have k = 2 items, so stop immediately — total time O(n)!',
+    reason: 'Early exit once len(topK) == k means bucket[1] never needs to be touched.',
+    invariant: 'Count → bucket by frequency → scan right-to-left gives O(n) Top-K.',
+    formula: 'f = 2: topK.append(2) → return [1, 2] ✓',
     highlights: [
+      { target: 'bucket:3', kind: 'confirmed' },
+      { target: 'bucket:2', kind: 'confirmed' },
       { target: 'entry:1', kind: 'confirmed' },
       { target: 'entry:2', kind: 'confirmed' },
       { target: 'result-box', kind: 'confirmed' },
-      { target: 'map-box', kind: 'confirmed' },
     ],
   },
 ];
 ---
 
 <freq-viz>
-  <AlgorithmPlayer title="Frequency Counting — nums=[1,1,1,2,2,3], k=2" steps={steps}>
+  <AlgorithmPlayer title="Frequency Counting + Buckets — nums=[1,1,1,2,2,3], k=2" steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="k-box">
         <span class="stat-label">k</span>
@@ -92,11 +142,11 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Array</p>
+      <p class="anim-label">Input Array</p>
       <div class="array-row">
         {nums.map((n, i) => (
-          <div class="array-cell fv-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-            <span class="cell-val">{n}</span>
+          <div class="array-cell fv-cell" data-idx={i}>
+            <span class="cell-val" data-teach-target={`cell:${i}`}>{n}</span>
             <span class="cell-idx">{i}</span>
           </div>
         ))}
@@ -104,9 +154,23 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Frequency map</p>
+      <p class="anim-label">1. Frequency Map (value → count)</p>
       <div class="hashmap-row fv-map" data-teach-target="map-box">
         <span class="hashmap-empty">empty</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">2. Frequency Buckets (index = count, scan right → left)</p>
+      <div class="array-row fv-buckets" data-teach-target="bucket-box">
+        {bucketIndices.map((f) => (
+          <div class="array-col fv-bucket-col">
+            <div class="fv-bucket-slot" data-freq={f} data-teach-target={`bucket:${f}`}>
+              <span class="fv-bucket-empty">·</span>
+            </div>
+            <span class="cell-idx">f={f}</span>
+          </div>
+        ))}
       </div>
     </div>
   </AlgorithmPlayer>
@@ -116,35 +180,34 @@ const steps: TeachingStep[] = [
   class FreqViz extends HTMLElement {
     cells!: HTMLElement[];
     mapEl!: HTMLElement | null;
+    bucketEls!: HTMLElement[];
     resultEl!: HTMLElement | null;
     resultBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.fv-cell'));
       this.mapEl = this.querySelector('.fv-map');
+      this.bucketEls = Array.from(this.querySelectorAll('.fv-bucket-slot'));
       this.resultEl = this.querySelector('.fv-result');
       this.resultBox = this.querySelector('[data-teach-target="result-box"]');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
+        const [start, end] = step.activeRange ?? [-1, -1];
 
-        // Update array cells
-        const counted = Object.keys(step.count || {}).length > 0;
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
+          const valSpan = cell.querySelector('.cell-val');
+          const val = parseInt(valSpan?.textContent ?? '0', 10);
           cell.className = 'array-cell fv-cell';
-          if (step.phase === 'done' && step.topK) {
-            const val = parseInt(cell.querySelector('.cell-val').textContent, 10);
-            if (step.topK.includes(val)) cell.classList.add('found');
-            else cell.classList.add('visited');
-          } else if (counted) {
-            // once counting is done (select phase or later), keep all cells dimmed
-            cell.classList.add('visited');
-          } else if (step.phase === 'count' && i <= step.active) {
+          if (step.phase === 'done' && step.topK?.includes(val)) {
+            cell.classList.add('found');
+          } else if (step.phase === 'count' && i >= start && i <= end) {
+            cell.classList.add('active');
+          } else if (step.phase !== 'start' && (start < 0 || i < start)) {
             cell.classList.add('visited');
           }
         });
 
-        // Update frequency map entries
         if (this.mapEl) {
           const keys = Object.keys(step.count || {}).sort((a, b) => Number(a) - Number(b));
           if (keys.length === 0) {
@@ -152,20 +215,34 @@ const steps: TeachingStep[] = [
           } else {
             this.mapEl.innerHTML = keys
               .map((key) => {
-                const isTopK = step.topK && step.topK.includes(Number(key));
-                const isDiscard = step.phase === 'select' && !isTopK;
-                const cls = isTopK ? 'hashmap-entry fv-topk-entry' : isDiscard ? 'hashmap-entry fv-discard-entry' : 'hashmap-entry';
+                const isTopK = step.topK?.includes(Number(key));
+                const cls = isTopK ? 'hashmap-entry fv-topk-entry' : 'hashmap-entry';
                 return `<span class="${cls}" data-teach-target="entry:${key}">${key} : ${step.count[key]}</span>`;
               })
               .join('');
           }
         }
 
-        // Update result display
+        this.bucketEls.forEach((slot) => {
+          const f = Number(slot.dataset.freq ?? '0');
+          const items: number[] = step.buckets?.[f] ?? [];
+          slot.classList.toggle('fv-bucket-active', f === step.activeBucket);
+          slot.classList.toggle(
+            'fv-bucket-picked',
+            items.some((v) => step.topK?.includes(v)),
+          );
+          if (items.length === 0) {
+            slot.innerHTML = "<span class='fv-bucket-empty'>·</span>";
+          } else {
+            slot.innerHTML = items
+              .map((v) => `<span class="fv-bucket-chip">${v}</span>`)
+              .join('');
+          }
+        });
+
         if (this.resultEl) {
-          this.resultEl.textContent = step.topK && step.topK.length
-            ? `[${step.topK.join(', ')}]`
-            : '—';
+          this.resultEl.textContent =
+            step.topK && step.topK.length ? `[${step.topK.join(', ')}]` : '—';
         }
 
         this.resultBox?.classList.toggle('success-box', step.phase === 'done');
@@ -183,27 +260,81 @@ const steps: TeachingStep[] = [
 
   .fv-cell.visited .cell-val { opacity: var(--dim-soft); }
 
+  .fv-cell.active .cell-val {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-glow);
+  }
+
   .fv-cell.found .cell-val {
     border-color: var(--status-easy);
     color: var(--status-easy);
     background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
 
-  .fv-topk-entry {
+  freq-viz :global(.fv-topk-entry) {
     border-color: var(--status-easy) !important;
     color: var(--status-easy) !important;
     background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
   }
 
-  .fv-discard-entry {
-    opacity: var(--dim-soft);
+  .fv-bucket-col {
+    min-width: 3rem;
+  }
+
+  .fv-bucket-slot {
+    min-width: 2.75rem;
+    min-height: 2.5rem;
+    padding: 0.25rem 0.35rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    transition: border-color 0.2s, background 0.2s;
+  }
+
+  .fv-bucket-slot.fv-bucket-active {
+    border-style: solid;
+    border-color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .fv-bucket-slot.fv-bucket-picked {
+    border-style: solid;
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .fv-bucket-slot :global(.fv-bucket-chip) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    padding: 0.1rem 0.4rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-strong);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+
+  .fv-bucket-slot.fv-bucket-picked :global(.fv-bucket-chip) {
+    border-color: var(--status-easy);
+    color: var(--status-easy);
+  }
+
+  .fv-bucket-slot :global(.fv-bucket-empty) {
+    color: var(--muted);
+    opacity: 0.5;
   }
 
   .stat-box.success-box {
-    border-color: var(--status-easy) !important;
-    background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
   .stat-box.success-box .stat-val {
-    color: var(--status-easy) !important;
+    color: var(--status-easy);
   }
 </style>

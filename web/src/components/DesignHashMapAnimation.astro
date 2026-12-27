@@ -2,6 +2,7 @@
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../lib/teaching/types';
 
+// Keys 1 and 5 collide in Bucket 1 (1 % 4 == 5 % 4 == 1), demonstrating chaining, in-place update, get(), and unlink!
 const steps: TeachingStep[] = [
   {
     id: 'init',
@@ -10,11 +11,13 @@ const steps: TeachingStep[] = [
     key: null,
     val: null,
     hash: null,
+    ret: '—',
     map: [[], [], [], []],
-    exp: 'Initialize a HashMap with 4 buckets. Each bucket stores a list of key-value pairs to handle collisions.',
-    reason: 'Separate chaining keeps colliding keys in the same bucket instead of overwriting each other.',
-    invariant: 'Each key belongs to exactly one bucket determined by key % 4.',
-    action: 'derive',
+    formula: 'bucket = key % 4',
+    exp: 'Initialize HashMap with 4 buckets. Each bucket stores a linked chain of (key, value) pairs so colliding keys never overwrite each other.',
+    reason: 'Separate chaining isolates collisions inside a single bucket while keeping expected operations O(1).',
+    invariant: 'Each key appears at most once, inside bucket (key % 4).',
+    action: 'compare',
     highlights: [
       { target: 'hashmap-buckets', kind: 'compare' },
       { target: 'operation-panel', kind: 'focus' },
@@ -25,12 +28,14 @@ const steps: TeachingStep[] = [
     p: 0,
     op: 'put',
     key: 1,
-    val: 1,
+    val: 10,
     hash: 1,
-    map: [[], [{ k: 1, v: 1 }], [], []],
-    exp: 'put(1, 1): compute 1 % 4 = 1, then append the pair into bucket 1.',
-    reason: 'Bucket 1 is empty, so the new pair can be inserted directly.',
-    invariant: 'After hashing, we only inspect and modify the selected bucket.',
+    ret: 'void',
+    map: [[], [{ k: 1, v: 10 }], [], []],
+    formula: '1 % 4 = 1 → insert (1 → 10)',
+    exp: 'put(1, 10): 1 % 4 = 1. Bucket 1 is empty, so append pair K:1 | V:10.',
+    reason: 'Key 1 is absent, so insertion appends a new node.',
+    invariant: 'Bucket 1: [1:10].',
     action: 'write',
     highlights: [
       { target: 'operation-panel', kind: 'focus' },
@@ -40,134 +45,109 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    id: 'put-2',
+    id: 'put-5-collision',
     p: 1,
     op: 'put',
-    key: 2,
-    val: 2,
-    hash: 2,
-    map: [[], [{ k: 1, v: 1 }], [{ k: 2, v: 2 }], []],
-    exp: 'put(2, 2): compute 2 % 4 = 2, then append [2, 2] into bucket 2.',
-    reason: 'This key hashes to a different bucket, so no collision handling is needed yet.',
-    invariant: 'Different hash outputs route operations to different buckets.',
+    key: 5,
+    val: 20,
+    hash: 1,
+    ret: 'void',
+    map: [[], [{ k: 1, v: 10 }, { k: 5, v: 20 }], [], []],
+    formula: '5 % 4 = 1 → COLLISION! Chain [1:10] → [5:20]',
+    exp: 'put(5, 20): 5 % 4 = 1 — COLLISION with key 1! Key 5 is not in Bucket 1 yet, so chain it after K:1: [1:10] → [5:20].',
+    reason: 'Two distinct keys with the same hash share a bucket by chaining their pairs.',
+    invariant: 'Bucket 1 holds both [1:10] and [5:20].',
     action: 'write',
+    callout: {
+      title: 'Collision Chaining',
+      body: '1 % 4 == 5 % 4 == 1 — both pairs live in Bucket 1 without overwriting each other.',
+      tone: 'warning',
+    },
     highlights: [
       { target: 'operation-panel', kind: 'focus' },
       { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:2', kind: 'write' },
-      { target: 'pair:2', kind: 'write' },
+      { target: 'bucket:1', kind: 'write' },
+      { target: 'pair:5', kind: 'write' },
     ],
   },
   {
-    id: 'get-1',
+    id: 'update-5',
     p: 2,
+    op: 'put',
+    key: 5,
+    val: 99,
+    hash: 1,
+    ret: 'void',
+    map: [[], [{ k: 1, v: 10 }, { k: 5, v: 99 }], [], []],
+    formula: '5 % 4 = 1 → scan chain, update K:5 → V:99',
+    exp: 'put(5, 99): hash to Bucket 1, walk past K:1, find existing K:5, and overwrite its value 20 → 99 in place (leaving K:1 untouched!).',
+    reason: 'HashMap keys must be unique: updating an existing key mutates its node rather than appending a duplicate.',
+    invariant: 'Bucket 1: [1:10] → [5:99].',
+    action: 'write',
+    highlights: [
+      { target: 'operation-panel', kind: 'focus' },
+      { target: 'bucket:1', kind: 'focus' },
+      { target: 'pair:5', kind: 'write' },
+    ],
+  },
+  {
+    id: 'get-5-hit',
+    p: 3,
     op: 'get',
-    key: 1,
+    key: 5,
     val: null,
     hash: 1,
-    map: [[], [{ k: 1, v: 1 }], [{ k: 2, v: 2 }], []],
-    exp: 'get(1): hash to bucket 1 and scan its pairs until key 1 is found.',
-    reason: 'Lookup only needs to search within the bucket selected by the hash function.',
-    invariant: 'If the key exists, it must be inside its hashed bucket.',
+    ret: '99',
+    map: [[], [{ k: 1, v: 10 }, { k: 5, v: 99 }], [], []],
+    formula: '5 % 4 = 1 → scan chain: 1 ≠ 5, 5 == 5 → return 99',
+    exp: 'get(5): jump to Bucket 1, walk the chain to K:5, and return its latest value 99.',
+    reason: 'Lookup only inspects the single bucket matching key % 4.',
+    invariant: 'get() always returns the most recent value written for that key.',
     action: 'confirm',
     highlights: [
       { target: 'operation-panel', kind: 'focus' },
-      { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:1', kind: 'focus' },
-      { target: 'pair:1', kind: 'match' },
+      { target: 'result-panel', kind: 'confirmed' },
+      { target: 'pair:5', kind: 'confirmed' },
     ],
   },
   {
     id: 'get-3-miss',
-    p: 3,
+    p: 4,
     op: 'get',
     key: 3,
     val: null,
     hash: 3,
-    map: [[], [{ k: 1, v: 1 }], [{ k: 2, v: 2 }], []],
-    exp: 'get(3): hash to bucket 3. The bucket is empty, so the key is missing and we return -1.',
-    reason: 'An empty bucket proves there are no stored pairs with that hash.',
-    invariant: 'No search outside the hashed bucket is needed.',
-    action: 'confirm',
+    ret: '-1',
+    map: [[], [{ k: 1, v: 10 }, { k: 5, v: 99 }], [], []],
+    formula: '3 % 4 = 3 → Bucket 3 empty → return −1',
+    exp: 'get(3): 3 % 4 = 3. Bucket 3 is empty → return −1 immediately.',
+    reason: 'An empty target bucket proves key 3 is absent in O(1).',
+    invariant: 'Missing keys always return −1.',
+    action: 'compare',
     highlights: [
       { target: 'operation-panel', kind: 'focus' },
-      { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:3', kind: 'confirmed' },
+      { target: 'result-panel', kind: 'focus' },
+      { target: 'bucket:3', kind: 'focus' },
     ],
   },
   {
-    id: 'update-2',
-    p: 4,
-    op: 'put',
-    key: 2,
-    val: 1,
-    hash: 2,
-    map: [[], [{ k: 1, v: 1 }], [{ k: 2, v: 1 }], []],
-    exp: 'put(2, 1): hash to bucket 2, find existing key 2, and update its value from 2 to 1.',
-    reason: 'HashMap put overwrites the value when the key already exists instead of appending a duplicate key.',
-    invariant: 'Each key appears at most once within the map.',
-    action: 'write',
-    highlights: [
-      { target: 'operation-panel', kind: 'focus' },
-      { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:2', kind: 'focus' },
-      { target: 'pair:2', kind: 'write' },
-    ],
-  },
-  {
-    id: 'get-2-hit',
+    id: 'remove-1',
     p: 5,
-    op: 'get',
-    key: 2,
-    val: null,
-    hash: 2,
-    map: [[], [{ k: 1, v: 1 }], [{ k: 2, v: 1 }], []],
-    exp: 'get(2): bucket 2 now stores the updated pair, so the returned value is 1.',
-    reason: 'The previous put replaced the value in place, and get reads that latest stored state.',
-    invariant: 'Get always returns the most recently written value for a key.',
-    action: 'confirm',
-    highlights: [
-      { target: 'operation-panel', kind: 'focus' },
-      { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:2', kind: 'focus' },
-      { target: 'pair:2', kind: 'match' },
-    ],
-  },
-  {
-    id: 'remove-2',
-    p: 6,
     op: 'remove',
-    key: 2,
+    key: 1,
     val: null,
-    hash: 2,
-    map: [[], [{ k: 1, v: 1 }], [], []],
-    exp: 'remove(2): hash to bucket 2, locate key 2, and delete the entire pair from that bucket.',
-    reason: 'Removing a key only changes its own bucket; the rest of the table is unaffected.',
-    invariant: 'After removal, future lookups for that key should fail unless it is inserted again.',
+    hash: 1,
+    ret: 'void',
+    map: [[], [{ k: 5, v: 99 }], [], []],
+    formula: '1 % 4 = 1 → unlink K:1, Bucket 1 keeps [5:99]',
+    exp: 'remove(1): hash to Bucket 1 and unlink K:1 from the chain. Colliding partner [5:99] stays completely intact!',
+    reason: 'Unlinking only removes the matching key node while preserving the rest of the bucket chain.',
+    invariant: 'Bucket 1 now holds [5:99]; get(5) still returns 99 and get(1) returns −1.',
     action: 'discard',
     highlights: [
       { target: 'operation-panel', kind: 'focus' },
-      { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:2', kind: 'discard' },
-      { target: 'pair:2', kind: 'discard' },
-    ],
-  },
-  {
-    id: 'get-2-miss',
-    p: 7,
-    op: 'get',
-    key: 2,
-    val: null,
-    hash: 2,
-    map: [[], [{ k: 1, v: 1 }], [], []],
-    exp: 'get(2): bucket 2 is now empty, so the removed key is no longer present.',
-    reason: 'Once the pair is deleted, the bucket search finds nothing and returns -1.',
-    invariant: 'A removed key should no longer be retrievable.',
-    action: 'confirm',
-    highlights: [
-      { target: 'operation-panel', kind: 'focus' },
-      { target: 'hash-panel', kind: 'compare' },
-      { target: 'bucket:2', kind: 'confirmed' },
+      { target: 'bucket:1', kind: 'discard' },
+      { target: 'pair:5', kind: 'confirmed' },
     ],
   },
 ];
@@ -176,21 +156,24 @@ const emptyBuckets = [[], [], [], []];
 ---
 
 <design-hashmap-visuals>
-  <AlgorithmPlayer title="Design HashMap (Buckets = 4)" steps={steps}>
+  <AlgorithmPlayer title="Design HashMap (Buckets = 4, Separate Chaining)" steps={steps}>
     <div class="stats-row hm-stats">
       <div class="stat-box" data-teach-target="operation-panel">
         <span class="stat-label">Operation</span>
-        <span class="stat-val hm-op hm-op-val">-</span>
+        <span class="stat-val hm-op hm-op-val">—</span>
       </div>
-      <div class="hm-arrow">→</div>
       <div class="stat-box highlight" data-teach-target="hash-panel">
         <span class="stat-label">Hash Function</span>
-        <span class="stat-val hm-hash hm-hash-val">-</span>
+        <span class="stat-val hm-hash hm-hash-val">—</span>
+      </div>
+      <div class="stat-box" data-teach-target="result-panel">
+        <span class="stat-label">Return</span>
+        <span class="stat-val hm-ret">—</span>
       </div>
     </div>
 
     <div class="anim-row hm-layout">
-      <p class="anim-label">Underlying Array of Lists (Chaining Pairs)</p>
+      <p class="anim-label">Bucket Array (Chained Key-Value Pairs)</p>
 
       <div class="array-row hm-buckets" data-teach-target="hashmap-buckets">
         {emptyBuckets.map((_, i) => (
@@ -199,9 +182,7 @@ const emptyBuckets = [[], [], [], []];
               class="array-cell hm-bucket-cell"
               data-idx={i}
               data-teach-target={`bucket:${i}`}
-            >
-              <!-- Dynamic pairs -->
-            </div>
+            ></div>
             <span class="cell-idx hm-bucket-label">Bucket {i}</span>
           </div>
         ))}
@@ -214,17 +195,21 @@ const emptyBuckets = [[], [], [], []];
   class DesignHashMapVisuals extends HTMLElement {
     opEl!: HTMLElement | null;
     hashEl!: HTMLElement | null;
+    retEl!: HTMLElement | null;
+    retBox!: HTMLElement | null;
     bucketCells!: HTMLElement[];
     connectedCallback() {
-      this.opEl = this.querySelector(".hm-op");
-      this.hashEl = this.querySelector(".hm-hash");
-      this.bucketCells = Array.from(this.querySelectorAll(".hm-bucket-cell"));
+      this.opEl = this.querySelector('.hm-op');
+      this.hashEl = this.querySelector('.hm-hash');
+      this.retEl = this.querySelector('.hm-ret');
+      this.retBox = this.querySelector('[data-teach-target="result-panel"]');
+      this.bucketCells = Array.from(this.querySelectorAll('.hm-bucket-cell'));
 
-      this.addEventListener("step-change", (e) => {
+      this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
 
         if (this.opEl) {
-          if (step.op === 'init') this.opEl.textContent = 'Init';
+          if (step.op === 'init') this.opEl.textContent = 'init';
           else if (step.op === 'put') this.opEl.textContent = `put(${step.key}, ${step.val})`;
           else this.opEl.textContent = `${step.op}(${step.key})`;
 
@@ -235,37 +220,40 @@ const emptyBuckets = [[], [], [], []];
         }
 
         if (this.hashEl) {
-          if (step.hash !== null) {
-            this.hashEl.textContent = `${step.key} % 4 = ${step.hash}`;
-          } else {
-            this.hashEl.textContent = "-";
-          }
+          this.hashEl.textContent =
+            step.hash !== null && step.hash !== undefined
+              ? `${step.key} % 4 = ${step.hash}`
+              : '—';
         }
 
-        this.bucketCells.forEach((cell, i) => {
-          const bucketPairs = step.map[i];
+        if (this.retEl) {
+          this.retEl.textContent = step.ret ?? '—';
+        }
+        this.retBox?.classList.toggle(
+          'success-box',
+          step.op === 'get' && step.ret !== '-1',
+        );
 
-          if (bucketPairs && bucketPairs.length > 0) {
+        this.bucketCells.forEach((cell, i) => {
+          const bucketPairs: { k: number; v: number }[] = step.map[i] ?? [];
+
+          if (bucketPairs.length > 0) {
             cell.innerHTML = bucketPairs
               .map(
-                (pair) => `
-                  <div class="hm-pair" data-teach-target="pair:${pair.k}">
-                    <span class="hm-pair-key">K:${pair.k}</span>
-                    <span class="hm-pair-sep">|</span>
-                    <span class="hm-pair-val">V:${pair.v}</span>
-                  </div>
-                `,
+                (pair, idx) =>
+                  `${idx > 0 ? '<span class="hm-chain-link">↓</span>' : ''}` +
+                  `<div class="hm-pair" data-teach-target="pair:${pair.k}">` +
+                  `<span class="hm-pair-key">K:${pair.k}</span>` +
+                  `<span class="hm-pair-sep">|</span>` +
+                  `<span class="hm-pair-val">V:${pair.v}</span>` +
+                  `</div>`,
               )
-              .join("");
+              .join('');
           } else {
-            cell.innerHTML = "";
+            cell.innerHTML = "<span class='hm-empty'>∅</span>";
           }
 
-          if (step.hash === i) {
-            cell.classList.add("hm-bucket-active");
-          } else {
-            cell.classList.remove("hm-bucket-active");
-          }
+          cell.classList.toggle('hm-bucket-active', step.hash === i);
         });
       });
     }
@@ -282,8 +270,7 @@ const emptyBuckets = [[], [], [], []];
   }
 
   .hm-stats {
-    margin-bottom: 2rem;
-    justify-content: center;
+    margin-bottom: 1.5rem;
   }
 
   .hm-op-val,
@@ -299,13 +286,6 @@ const emptyBuckets = [[], [], [], []];
     font-family: var(--font-mono);
   }
 
-  .hm-arrow {
-    display: flex;
-    align-items: center;
-    color: var(--muted);
-    font-size: var(--fs-h2);
-  }
-
   .hm-layout {
     display: flex;
     flex-direction: column;
@@ -313,24 +293,27 @@ const emptyBuckets = [[], [], [], []];
   }
 
   .hm-buckets {
-    gap: 1.5rem;
-    padding: 1rem 0;
+    gap: 1.25rem;
+    padding: 0.75rem 0;
   }
 
   .hm-bucket-col {
     align-items: center;
-    min-width: 5rem;
+    min-width: 5.5rem;
   }
 
   .hm-bucket-cell {
-    min-height: 4rem;
+    min-height: 6rem;
     width: 100%;
+    flex-direction: column;
     justify-content: flex-start;
+    align-items: center;
     padding: 0.5rem;
     background: var(--surface-strong);
     border: 2px solid var(--border);
     border-top: none;
     border-radius: 0 0 4px 4px;
+    gap: 0.15rem;
   }
 
   .hm-bucket-label {
@@ -338,35 +321,43 @@ const emptyBuckets = [[], [], [], []];
     font-weight: bold;
   }
 
-  .hm-pair {
+  .hm-bucket-cell :global(.hm-empty) {
+    color: var(--muted);
+    opacity: 0.45;
+    font-family: var(--font-mono);
+    margin-top: 0.5rem;
+  }
+
+  .hm-bucket-cell :global(.hm-chain-link) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+    line-height: 1;
+  }
+
+  .hm-bucket-cell :global(.hm-pair) {
     background: var(--accent-dim);
     border: 1px solid var(--accent);
     border-radius: var(--radius-xs);
-    padding: 0.3rem 0.5rem;
-    margin-bottom: 0.4rem;
+    padding: 0.25rem 0.45rem;
     color: var(--text);
     font-family: var(--font-mono);
     font-size: var(--fs-sm);
     display: flex;
     justify-content: space-between;
-    gap: 0.5rem;
-    animation: pop-in 0.2s;
+    gap: 0.35rem;
   }
 
-  .hm-pair:last-child {
-    margin-bottom: 0;
-  }
-
-  .hm-pair-key {
+  .hm-bucket-cell :global(.hm-pair-key) {
     color: var(--accent);
     font-weight: bold;
   }
 
-  .hm-pair-sep {
+  .hm-bucket-cell :global(.hm-pair-sep) {
     color: var(--muted);
   }
 
-  .hm-pair-val {
+  .hm-bucket-cell :global(.hm-pair-val) {
     color: var(--status-easy);
   }
 
@@ -379,5 +370,14 @@ const emptyBuckets = [[], [], [], []];
   .stat-box.highlight {
     border-color: color-mix(in srgb, var(--status-medium) 40%, transparent);
     background: var(--accent-dim);
+  }
+
+  .stat-box.success-box {
+    border-color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
+  }
+
+  .stat-box.success-box .stat-val {
+    color: var(--status-easy) !important;
   }
 </style>

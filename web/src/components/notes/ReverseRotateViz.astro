@@ -2,65 +2,128 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const s = ['h', 'e', 'l', 'l', 'o'];
+// Right-rotate [1, 2, 3, 4, 5] by k = 2 using 3 in-place two-pointer reversals:
+// 1) reverse(0..4) -> [5, 4, 3, 2, 1]
+// 2) reverse(0..1) -> [4, 5, 3, 2, 1]
+// 3) reverse(2..4) -> [4, 5, 1, 2, 3]
+const initial = ['1', '2', '3', '4', '5'];
 
 const steps: TeachingStep[] = [
   {
     id: 'init',
-    phase: 'start',
+    phase: 'Step 0: Goal',
     left: 0,
     right: 4,
-    arr: ['h', 'e', 'l', 'l', 'o'],
-    exp: 'Reverse "hello" in place. Start with L=0 and R=4. Swap s[L] and s[R], then move both pointers inward.',
-    reason: 'Swapping mirrored endpoints settles two positions per step with O(1) extra space.',
-    invariant: 'Characters outside [L, R] are already in their final reversed positions.',
-    formula: 'swap(s[L], s[R]); L += 1; R -= 1',
+    activeRange: [0, 4],
+    swapped: [],
+    settled: [],
+    arr: ['1', '2', '3', '4', '5'],
+    action: 'compare',
+    exp: 'Rotate [1, 2, 3, 4, 5] right by k = 2 in O(1) space using three two-pointer reversals: reverse all, reverse the first k = 2, then reverse the remaining 3.',
+    reason: 'Each reversal uses the exact same outer-pair swap helper reverse(L, R) — turning rotation into O(n) time and O(1) space.',
+    invariant: 'Reversing a block twice restores its internal order while moving it to the opposite end.',
+    formula: 'reverse(0, 4) → reverse(0, 1) → reverse(2, 4)',
     highlights: [
+      { target: 'stage-box', kind: 'focus' },
+      { target: 'char:0', kind: 'focus' },
+      { target: 'char:4', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'rev-all-outer',
+    phase: '1/3: Reverse All',
+    left: 0,
+    right: 4,
+    activeRange: [0, 4],
+    swapped: [0, 4],
+    settled: [],
+    arr: ['5', '2', '3', '4', '1'],
+    action: 'swap',
+    exp: 'Pass 1 — reverse(0, 4): swap outer pair s[0] ↔ s[4] (1 ↔ 5), then advance L = 1, R = 3.',
+    reason: 'Outer-pair swaps settle two elements per step in O(1) space.',
+    invariant: 'Pass 1 moves the last k elements (4, 5) to the front (in reversed order).',
+    formula: 'swap(0, 4) → [5, 2, 3, 4, 1]',
+    highlights: [
+      { target: 'stage-box', kind: 'write' },
       { target: 'char:0', kind: 'write' },
       { target: 'char:4', kind: 'write' },
     ],
   },
   {
-    id: 'swap-0-4',
-    phase: 'swap',
+    id: 'rev-all-inner',
+    phase: '1/3: Reverse All',
     left: 1,
     right: 3,
-    arr: ['o', 'e', 'l', 'l', 'h'],
-    exp: 'Swap s[0]="h" ↔ s[4]="o" → ["o","e","l","l","h"]. Both outer positions are settled, so advance to L=1, R=3.',
-    reason: '"h" and "o" now sit at their final reversed indices.',
-    invariant: 'Indices 0 and 4 are finalized.',
-    formula: 'swap(h, o) → L=1, R=3',
+    activeRange: [0, 4],
+    swapped: [1, 3],
+    settled: [],
+    arr: ['5', '4', '3', '2', '1'],
+    action: 'swap',
+    exp: 'Pass 1 — reverse(0, 4): swap inner pair s[1] ↔ s[3] (2 ↔ 4). Center 3 stays put → full array is reversed: [5, 4, 3, 2, 1].',
+    reason: 'The last k = 2 items (4, 5) are now at the front, and the first 3 items (1, 2, 3) are at the back — both just reversed.',
+    invariant: 'Both blocks are in their final halves, just backwards internally.',
+    formula: 'swap(1, 3) → [5, 4 | 3, 2, 1]',
     highlights: [
+      { target: 'char:1', kind: 'write' },
+      { target: 'char:3', kind: 'write' },
+    ],
+  },
+  {
+    id: 'rev-first-k',
+    phase: '2/3: Reverse First k',
+    left: 0,
+    right: 1,
+    activeRange: [0, 1],
+    swapped: [0, 1],
+    settled: [0, 1],
+    arr: ['4', '5', '3', '2', '1'],
+    action: 'swap',
+    exp: 'Pass 2 — reverse(0, k − 1) = reverse(0, 1): swap 5 ↔ 4 → [4, 5, 3, 2, 1]. The first k = 2 elements are now in final rotated order!',
+    reason: 'Reversing [5, 4] a second time restores its original relative order [4, 5].',
+    invariant: 'Prefix [0..1] = [4, 5] is finalized.',
+    formula: 'reverse(0, 1): swap(5, 4) → [4, 5 | 3, 2, 1]',
+    highlights: [
+      { target: 'stage-box', kind: 'write' },
       { target: 'char:0', kind: 'confirmed' },
+      { target: 'char:1', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'rev-rest',
+    phase: '3/3: Reverse Rest',
+    left: 2,
+    right: 4,
+    activeRange: [2, 4],
+    swapped: [2, 4],
+    settled: [0, 1, 2, 3, 4],
+    arr: ['4', '5', '1', '2', '3'],
+    action: 'swap',
+    exp: 'Pass 3 — reverse(k, n − 1) = reverse(2, 4): swap 3 ↔ 1 (center 2 stays) → [4, 5, 1, 2, 3].',
+    reason: 'Reversing [3, 2, 1] restores its original relative order [1, 2, 3] in place.',
+    invariant: 'All 5 positions are now in final rotated order.',
+    formula: 'reverse(2, 4): swap(3, 1) → [4, 5, 1, 2, 3]',
+    highlights: [
+      { target: 'stage-box', kind: 'write' },
+      { target: 'char:2', kind: 'confirmed' },
       { target: 'char:4', kind: 'confirmed' },
     ],
   },
   {
-    id: 'swap-1-3',
-    phase: 'swap',
-    left: 2,
-    right: 2,
-    arr: ['o', 'l', 'l', 'e', 'h'],
-    exp: 'Swap s[1]="e" ↔ s[3]="l" → ["o","l","l","e","h"]. Advance to L=2, R=2 (center reached).',
-    reason: '"e" and "l" swap into their final positions; the middle element at index 2 is its own mirror.',
-    invariant: 'Indices 0, 1, 3, and 4 are finalized.',
-    formula: 'swap(e, l) → L=R=2',
-    highlights: [
-      { target: 'char:1', kind: 'confirmed' },
-      { target: 'char:3', kind: 'confirmed' },
-    ],
-  },
-  {
     id: 'done',
-    phase: 'found',
-    left: 2,
-    right: 2,
-    arr: ['o', 'l', 'l', 'e', 'h'],
-    exp: 'L == R → loop exits (while L < R is false). Result: ["o","l","l","e","h"]. O(n) time, O(1) extra space.',
-    reason: 'Center character of an odd-length input needs no swap.',
-    invariant: 'All positions reversed in place.',
-    formula: '"hello" → "olleh" ✓',
+    phase: 'Done',
+    left: -1,
+    right: -1,
+    activeRange: [0, 4],
+    swapped: [],
+    settled: [0, 1, 2, 3, 4],
+    arr: ['4', '5', '1', '2', '3'],
+    action: 'confirm',
+    exp: 'Done! [1, 2, 3, 4, 5] rotated right by k = 2 is [4, 5, 1, 2, 3] — 3 two-pointer reversals, O(n) time, O(1) extra space.',
+    reason: 'Remember to normalize k %= n first when k can exceed n.',
+    invariant: 'Three in-place reversals rotate any array without allocating a copy.',
+    formula: '[1, 2, 3, 4, 5] ⟶k=2 [4, 5, 1, 2, 3] ✓',
     highlights: [
+      { target: 'stage-box', kind: 'confirmed' },
       { target: 'char:0', kind: 'confirmed' },
       { target: 'char:1', kind: 'confirmed' },
       { target: 'char:2', kind: 'confirmed' },
@@ -72,14 +135,25 @@ const steps: TeachingStep[] = [
 ---
 
 <rr-viz>
-  <AlgorithmPlayer title="Reverse String — s=[&quot;h&quot;,&quot;e&quot;,&quot;l&quot;,&quot;l&quot;,&quot;o&quot;]" steps={steps}>
+  <AlgorithmPlayer title="Reverse & 3-Step Rotation — nums = [1, 2, 3, 4, 5], k = 2" steps={steps}>
+    <div class="stats-row">
+      <div class="stat-box" data-teach-target="stage-box">
+        <span class="stat-label">Reversal Stage</span>
+        <span class="stat-val rr-stage">Step 0: Goal</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Rotate k</span>
+        <span class="stat-val">2</span>
+      </div>
+    </div>
+
     <div class="anim-row">
-      <p class="anim-label">String (in-place)</p>
+      <p class="anim-label">Array (in-place outer-pair swaps)</p>
       <div class="array-row">
-        {s.map((ch, i) => (
+        {initial.map((ch, i) => (
           <div class="array-col">
-            <div class="array-cell rr-char" data-idx={i} data-teach-target={`char:${i}`}>
-              <span class="cell-val rr-val">{ch}</span>
+            <div class="array-cell rr-char" data-idx={i}>
+              <span class="cell-val rr-val" data-teach-target={`char:${i}`}>{ch}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row">
@@ -98,34 +172,34 @@ const steps: TeachingStep[] = [
     chars!: HTMLElement[];
     vals!: HTMLElement[];
     ptrs!: HTMLElement[];
-    previousArr!: string[];
+    stageEl!: HTMLElement | null;
     connectedCallback() {
       this.chars = Array.from(this.querySelectorAll('.rr-char'));
       this.vals = Array.from(this.querySelectorAll('.rr-val'));
       this.ptrs = Array.from(this.querySelectorAll('[data-rr-ptr]'));
-      this.previousArr = ['h', 'e', 'l', 'l', 'o'];
+      this.stageEl = this.querySelector('.rr-stage');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
-
-        const changedIndexes = new Set(
-          ((step.arr as string[] | undefined) ?? [])
-            .map((value, index) => (value !== this.previousArr[index] ? index : -1))
-            .filter((index) => index >= 0),
-        );
+        if (this.stageEl) this.stageEl.textContent = step.phase ?? '';
 
         if (Array.isArray(step.arr) && this.vals.length === step.arr.length) {
-          step.arr.forEach((ch: string, i: number) => { this.vals[i].textContent = ch; });
-          this.previousArr = [...step.arr];
+          step.arr.forEach((ch: string, i: number) => {
+            this.vals[i].textContent = ch;
+          });
         }
+
+        const swapped = new Set<number>(step.swapped ?? []);
+        const settled = new Set<number>(step.settled ?? []);
+        const [rangeL, rangeR] = step.activeRange ?? [0, this.chars.length - 1];
 
         this.chars.forEach((ch) => {
           const i = parseInt(ch.dataset.idx ?? '0', 10);
           ch.className = 'array-cell rr-char';
-          if (step.phase === 'found') ch.classList.add('found');
+          if (step.id === 'done' || settled.has(i)) ch.classList.add('found');
           else if (i === step.left || i === step.right) ch.classList.add('active');
-          else if (i < step.left || i > step.right) ch.classList.add('done');
-          if (changedIndexes.has(i)) ch.classList.add('swapped');
+          else if (i < rangeL || i > rangeR) ch.classList.add('out-of-range');
+          if (swapped.has(i)) ch.classList.add('swapped');
         });
 
         this.ptrs.forEach((el) => {
@@ -148,10 +222,12 @@ const steps: TeachingStep[] = [
 
   rr-viz .ptr.hidden { display: none; }
 
-  .rr-char.done .cell-val { opacity: 0.4; }
+  .rr-char.out-of-range .cell-val { opacity: var(--dim-soft); }
 
-  .rr-char.swapped .cell-val {
-    animation: rr-swap-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  @media (prefers-reduced-motion: no-preference) {
+    .rr-char.swapped .cell-val {
+      animation: rr-swap-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
   }
 
   @keyframes rr-swap-pop {

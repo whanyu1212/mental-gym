@@ -1,0 +1,317 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const nums = [4, 5, 6, 7, 0, 1, 2];
+const maxVal = Math.max(...nums);
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    left: 0,
+    right: 6,
+    mid: -1,
+    phase: 'init',
+    action: 'write',
+    exp: 'Rotated sorted array [4, 5, 6, 7 | 0, 1, 2] has two ascending ramps separated by a single cliff drop. Compare nums[mid] with nums[right] to find which ramp mid stands on.',
+    reason: 'Every element on the upper ramp is strictly greater than nums[right]; every element on the lower ramp is <= nums[right].',
+    invariant: 'The minimum always stays inside [left..right]. Loop continues while left < right.',
+    formula: 'while left < right: compare nums[mid] vs nums[right]',
+    highlights: [
+      { target: 'range-box', kind: 'focus' },
+      { target: 'compare-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'mid-3',
+    left: 0,
+    right: 6,
+    mid: 3,
+    phase: 'compare',
+    action: 'compare',
+    exp: 'mid = (0 + 6) // 2 = 3. nums[3] = 7 > nums[6] = 2 -> mid is on the upper ramp, so the cliff drop MUST lie strictly to the right of mid!',
+    reason: 'Because 7 > 2, neither index 3 nor anything left of it can be the minimum.',
+    invariant: 'Set left = mid + 1 = 4, safely excluding mid.',
+    formula: 'nums[3]=7 > nums[6]=2  ->  left = mid + 1 = 4',
+    highlights: [
+      { target: 'bar-3', kind: 'compare' },
+      { target: 'bar-6', kind: 'focus' },
+      { target: 'compare-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'mid-5',
+    left: 4,
+    right: 6,
+    mid: 5,
+    phase: 'compare',
+    action: 'shrink',
+    exp: 'Active range [4..6] = [0, 1, 2]. mid = (4 + 6) // 2 = 5. nums[5] = 1 <= nums[6] = 2 -> [mid..right] is sorted, so minimum is at mid or to its left.',
+    reason: 'mid itself could be the minimum, so shrink right = mid (NOT mid - 1)!',
+    invariant: 'Set right = mid = 5, keeping index 5 inside [4..5].',
+    formula: 'nums[5]=1 <= nums[6]=2  ->  right = mid = 5',
+    highlights: [
+      { target: 'bar-5', kind: 'compare' },
+      { target: 'bar-6', kind: 'focus' },
+      { target: 'compare-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'mid-4',
+    left: 4,
+    right: 5,
+    mid: 4,
+    phase: 'compare',
+    action: 'shrink',
+    exp: 'Active range [4..5] = [0, 1]. mid = (4 + 5) // 2 = 4. nums[4] = 0 <= nums[5] = 1 -> set right = mid = 4.',
+    reason: 'Right shrinks onto index 4, collapsing the window to a single element.',
+    invariant: 'left == right == 4.',
+    formula: 'nums[4]=0 <= nums[5]=1  ->  right = mid = 4',
+    highlights: [
+      { target: 'bar-4', kind: 'compare' },
+      { target: 'bar-5', kind: 'focus' },
+      { target: 'range-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'done',
+    left: 4,
+    right: 4,
+    mid: 4,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'left == right == 4! Loop ends and returns nums[4] = 0 — the exact bottom of the rotation cliff.',
+    reason: 'Maintaining the invariant "min in [left..right]" guarantees the lone survivor is the minimum.',
+    invariant: 'Final answer = nums[left] = 0.',
+    formula: 'left == right == 4  ->  return nums[4] = 0',
+    highlights: [
+      { target: 'bar-4', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<find-min-rotated-visuals>
+  <AlgorithmPlayer title={`nums = [${nums.join(', ')}] — Compare mid vs right`} steps={steps}>
+    <div class="stats-row fmr-stats">
+      <div class="stat-box" data-teach-target="range-box">
+        <span class="stat-label">Window [L..R]</span>
+        <span class="stat-val fmr-range">[0..6]</span>
+      </div>
+      <div class="stat-box fmr-cmp-box" data-teach-target="compare-box">
+        <span class="stat-label">nums[mid] vs nums[R]</span>
+        <span class="stat-val fmr-cmp">—</span>
+      </div>
+      <div class="stat-box fmr-result-box" data-teach-target="result-box">
+        <span class="stat-label">Minimum</span>
+        <span class="stat-val fmr-result">Searching…</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Two-ramp profile — bar height shows value so the rotation cliff stands out</p>
+      <div class="fmr-chart-wrap">
+        <div class="fmr-plot">
+          {nums.map((n, i) => (
+            <div class="fmr-col">
+              <div class="fmr-bar-track">
+                <div
+                  class="fmr-bar"
+                  data-idx={i}
+                  data-teach-target={`bar-${i}`}
+                  style={`height: ${Math.max(14, Math.round(((n + 1) / (maxVal + 1)) * 100))}%`}
+                >
+                  <span class="fmr-val">{n}</span>
+                </div>
+              </div>
+              <span class="cell-idx">{i}</span>
+              <div class="pointers-row fmr-ptr-col" data-idx={i}>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-m hidden">M</span>
+                <span class="ptr ptr-r hidden">R</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</find-min-rotated-visuals>
+
+<script>
+  class FindMinRotatedVisuals extends HTMLElement {
+    rangeEl!: HTMLElement | null;
+    cmpEl!: HTMLElement | null;
+    resultEl!: HTMLElement | null;
+    resultBox!: HTMLElement | null;
+    bars!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+
+    connectedCallback() {
+      this.rangeEl = this.querySelector('.fmr-range');
+      this.cmpEl = this.querySelector('.fmr-cmp');
+      this.resultEl = this.querySelector('.fmr-result');
+      this.resultBox = this.querySelector('.fmr-result-box');
+      this.bars = Array.from(this.querySelectorAll('.fmr-bar'));
+      this.ptrCols = Array.from(this.querySelectorAll('.fmr-ptr-col'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const vals = this.bars.map((b) => Number(b.querySelector('.fmr-val')?.textContent ?? 0));
+
+        if (this.rangeEl) this.rangeEl.textContent = `[${s.left}..${s.right}]`;
+        if (this.cmpEl) {
+          if (s.phase === 'done') {
+            this.cmpEl.textContent = 'L == R';
+          } else if (s.mid >= 0) {
+            const mv = vals[s.mid];
+            const rv = vals[s.right];
+            this.cmpEl.textContent = `${mv} ${mv > rv ? '>' : '≤'} ${rv}`;
+          } else {
+            this.cmpEl.textContent = '—';
+          }
+        }
+        if (this.resultEl) {
+          this.resultEl.textContent = s.phase === 'done' ? String(vals[s.left]) : 'Searching…';
+        }
+        this.resultBox?.classList.toggle('is-confirmed', s.phase === 'done');
+
+        this.bars.forEach((bar, i) => {
+          bar.className = 'fmr-bar';
+          if (s.phase === 'done' && i === s.left) {
+            bar.classList.add('is-found');
+          } else if (i < s.left || i > s.right) {
+            bar.classList.add('is-discarded');
+          } else if (i === s.mid) {
+            bar.classList.add('is-mid');
+          } else if (i === s.right) {
+            bar.classList.add('is-right');
+          } else {
+            bar.classList.add('is-active');
+          }
+        });
+
+        this.ptrCols.forEach((col, i) => {
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', i !== s.left);
+          col.querySelector('.ptr-m')?.classList.toggle('hidden', i !== s.mid || s.phase === 'done');
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', i !== s.right);
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('find-min-rotated-visuals')) {
+    customElements.define('find-min-rotated-visuals', FindMinRotatedVisuals);
+  }
+</script>
+
+<style>
+  find-min-rotated-visuals { display: block; }
+
+  .fmr-stats { margin-bottom: 1.25rem; }
+
+  .fmr-cmp-box .stat-val { color: var(--accent); }
+
+  .fmr-result-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .fmr-result-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .fmr-chart-wrap {
+    overflow-x: auto;
+    padding-top: 0.75rem;
+  }
+
+  .fmr-plot {
+    display: flex;
+    justify-content: center;
+    gap: 0.65rem;
+    min-width: 19rem;
+  }
+
+  .fmr-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 2.5rem;
+    gap: 0.3rem;
+  }
+
+  .fmr-bar-track {
+    height: 118px;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .fmr-bar {
+    position: relative;
+    width: 100%;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    background: color-mix(in srgb, var(--text) 12%, var(--surface-base));
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding-top: 3px;
+    transition: background-color 0.2s, border-color 0.2s, opacity 0.2s, transform 0.2s;
+  }
+
+  .fmr-val {
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .fmr-bar.is-active {
+    border-color: color-mix(in srgb, var(--status-info) 55%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 16%, var(--surface-base));
+  }
+
+  .fmr-bar.is-right {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, var(--surface-base));
+  }
+
+  .fmr-bar.is-mid {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    transform: translateY(-2px);
+  }
+
+  .fmr-bar.is-mid .fmr-val { color: var(--accent); }
+
+  .fmr-bar.is-discarded {
+    opacity: var(--dim-hard);
+    border-style: dashed;
+  }
+
+  .fmr-bar.is-found {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 24%, var(--surface-base));
+    box-shadow: var(--shadow-sm);
+  }
+
+  .fmr-bar.is-found .fmr-val { color: var(--status-easy); }
+
+  .ptr-l {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
+  }
+
+  .ptr-m {
+    background: color-mix(in srgb, var(--status-medium) 22%, transparent);
+    color: var(--status-medium);
+  }
+
+  .ptr-r {
+    background: color-mix(in srgb, var(--status-easy) 20%, transparent);
+    color: var(--status-easy);
+  }
+</style>

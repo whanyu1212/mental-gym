@@ -12,7 +12,9 @@ const steps: TeachingStep[] = [
     left: 0,
     right: 5,
     sum: null,
+    sumExpr: '—',
     found: [],
+    action: 'compare',
     exp: 'Sorted array: [1, 3, 4, 6, 8, 11], target = 10. Start at the widest pair: L=0 (1), R=5 (11).',
     reason: 'Sorting gives monotonic control: L++ raises the sum; R-- lowers the sum.',
     invariant: 'If a valid pair exists, at least one answer remains inside [L, R].',
@@ -28,7 +30,9 @@ const steps: TeachingStep[] = [
     left: 0,
     right: 5,
     sum: 12,
+    sumExpr: '1 + 11 = 12 > 10 → R--',
     found: [],
+    action: 'shrink',
     exp: '1 + 11 = 12 > 10. Too large — 11 paired with the smallest candidate already exceeds 10, so eliminate 11 (R--).',
     reason: 'Any interior partner for 11 is >= 1 and would also sum above 10.',
     invariant: 'Index 5 (11) is permanently ruled out.',
@@ -45,7 +49,9 @@ const steps: TeachingStep[] = [
     left: 0,
     right: 4,
     sum: 9,
+    sumExpr: '1 + 8 = 9 < 10 → L++',
     found: [],
+    action: 'shrink',
     exp: 'L=0 (1), R=4 (8): 1 + 8 = 9 < 10. Too small — 1 paired with the largest remaining candidate still misses 10, so eliminate 1 (L++).',
     reason: 'Every earlier right value was already ruled out; any smaller right value makes the sum even smaller.',
     invariant: 'Index 0 (1) is permanently ruled out.',
@@ -62,10 +68,12 @@ const steps: TeachingStep[] = [
     left: 1,
     right: 4,
     sum: 11,
+    sumExpr: '3 + 8 = 11 > 10 → R--',
     found: [],
+    action: 'shrink',
     exp: 'L=1 (3), R=4 (8): 3 + 8 = 11 > 10. Too large — eliminate 8 (R--).',
     reason: '3 is the smallest remaining partner; 8 cannot pair with anything in [1, 4].',
-    invariant: 'Indices 0 and 5, 4 are permanently ruled out.',
+    invariant: 'Indices 0 and 5 were ruled out; now index 4 is ruled out too.',
     formula: '11 > 10 → R = 3',
     highlights: [
       { target: 'cell:1', kind: 'compare' },
@@ -79,7 +87,9 @@ const steps: TeachingStep[] = [
     left: 1,
     right: 3,
     sum: 9,
+    sumExpr: '3 + 6 = 9 < 10 → L++',
     found: [],
+    action: 'shrink',
     exp: 'L=1 (3), R=3 (6): 3 + 6 = 9 < 10. Too small — eliminate 3 (L++).',
     reason: '6 is the largest remaining partner for 3, and it is still not enough.',
     invariant: 'Answer, if any, must lie in [2, 3].',
@@ -96,7 +106,9 @@ const steps: TeachingStep[] = [
     left: 2,
     right: 3,
     sum: 10,
+    sumExpr: '4 + 6 = 10 == 10 ✓',
     found: [2, 3],
+    action: 'confirm',
     exp: 'L=2 (4), R=3 (6): 4 + 6 = 10 == target! Return 1-indexed [L+1, R+1] = [3, 4].',
     reason: 'Each comparison discarded one endpoint in O(1), giving O(n) time and O(1) space.',
     invariant: 'Every discarded endpoint was proved impossible by sorted order, so the first match is found without missing any solution.',
@@ -129,8 +141,8 @@ const steps: TeachingStep[] = [
       <div class="array-row">
         {nums.map((n, i) => (
           <div class="array-col">
-            <div class="array-cell oe-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-              <span class="cell-val">{n}</span>
+            <div class="array-cell oe-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`cell:${i}`}>{n}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row">
@@ -177,7 +189,7 @@ const steps: TeachingStep[] = [
         });
 
         if (this.sumEl) {
-          this.sumEl.textContent = step.sum != null ? String(step.sum) : '—';
+          this.sumEl.textContent = step.sumExpr ?? (step.sum != null ? String(step.sum) : '—');
         }
         if (this.answerEl) {
           this.answerEl.textContent = step.found?.length === 2

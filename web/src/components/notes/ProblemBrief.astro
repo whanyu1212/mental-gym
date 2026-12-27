@@ -1,5 +1,7 @@
 ---
 import { extractAlgorithmSlug, getAnimationForSlug } from "../animations";
+import { getNoteAnimation } from "../../data/noteAnimations";
+import NoteProblemAnimation from "./NoteProblemAnimation.astro";
 import PatternVizModal from "./PatternVizModal.astro";
 
 interface Props {
@@ -30,7 +32,8 @@ const {
 
 const resolvedSlug = animationSlug ?? extractAlgorithmSlug(localHref);
 const Animation = hideAnimation ? undefined : getAnimationForSlug(resolvedSlug);
-const hasLinks = Boolean(Animation || localHref || neetcode || leetcode);
+const noteAnimSpec = hideAnimation || Animation ? undefined : getNoteAnimation(id);
+const hasLinks = Boolean(Animation || noteAnimSpec || localHref || neetcode || leetcode);
 ---
 
 <div class="problem-brief" data-problem-brief>
@@ -52,6 +55,15 @@ const hasLinks = Boolean(Animation || localHref || neetcode || leetcode);
 						ariaLabel={`Animate ${title}`}
 					>
 						<Animation />
+					</PatternVizModal>
+				)}
+				{!Animation && noteAnimSpec && (
+					<PatternVizModal
+						variant="pill"
+						label="Animate"
+						ariaLabel={`Animate ${title}`}
+					>
+						<NoteProblemAnimation spec={noteAnimSpec} />
 					</PatternVizModal>
 				)}
 				{localHref && (

@@ -2,11 +2,12 @@
 import type { TeachingStep } from '../lib/teaching/types';
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 
+// Genuine invalid board: (0, 2) = '8' and (2, 0) = '8' collide in Box [0, 0] (different row & col!).
 const board = [
-  ['5', '3', '.', '.', '7', '.', '.', '.', '.'],
+  ['5', '3', '8', '.', '7', '.', '.', '.', '.'],
   ['6', '.', '.', '1', '9', '5', '.', '.', '.'],
-  ['.', '9', '8', '.', '.', '.', '.', '6', '.'],
-  ['8', '.', '.', '.', '6', '.', '.', '.', '3'],
+  ['8', '9', '.', '.', '.', '.', '.', '6', '.'],
+  ['.', '.', '.', '.', '6', '.', '.', '.', '3'],
   ['4', '.', '.', '8', '.', '3', '.', '.', '1'],
   ['7', '.', '.', '.', '2', '.', '.', '.', '6'],
   ['.', '6', '.', '.', '.', '.', '2', '8', '.'],
@@ -22,16 +23,24 @@ const steps: TeachingStep[] = [
     valid: true,
     phase: 'scan',
     action: 'write',
+    rowLabel: 'Row[0] Set',
+    colLabel: 'Col[0] Set',
+    boxLabel: 'Box[0, 0] Set',
     rowSet: ['5'],
     colSet: ['5'],
     boxSet: ['5'],
     conflict: '',
-    exp: "Start at (0,0)='5'. Add to Row 0, Col 0, and Box 0 sets.",
-    reason: 'Each seen digit must be unique in its row, column, and 3x3 box.',
-    invariant: 'No duplicate exists in any tracked set so far.',
-    formula: 'key checks: row[r], col[c], box[Math.floor(r/3),Math.floor(c/3)]',
-    decision: "Insert '5' into all three sets.",
-    targets: ['board-box', 'row-set-box', 'col-set-box', 'box-set-box', 'cell-0-0'],
+    conflictPartner: null,
+    exp: "Start at (0, 0) = '5'. Row[0], Col[0], and Box[0, 0] are all empty — insert '5' into all three sets.",
+    reason: 'Every filled digit must be unique in its row, column, and 3×3 box.',
+    invariant: 'Sets contain strictly the digits visited so far in each constraint group.',
+    formula: 'keys: row[r], col[c], box[r // 3, c // 3]',
+    highlights: [
+      { target: 'cell-0-0', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 0,
@@ -40,34 +49,71 @@ const steps: TeachingStep[] = [
     valid: true,
     phase: 'scan',
     action: 'write',
+    rowLabel: 'Row[0] Set',
+    colLabel: 'Col[1] Set',
+    boxLabel: 'Box[0, 0] Set',
     rowSet: ['5', '3'],
     colSet: ['3'],
     boxSet: ['5', '3'],
     conflict: '',
-    exp: "(0,1)='3' is not present in row/col/box sets. Add it.",
-    reason: 'Unique value passes all three constraints.',
-    invariant: 'Sets remain duplicate-free.',
-    formula: "if val not in rowSet && colSet && boxSet -> insert",
-    decision: "Insert '3'.",
-    targets: ['cell-0-1', 'row-set-box', 'col-set-box', 'box-set-box'],
+    conflictPartner: null,
+    exp: "(0, 1) = '3': absent from Row[0] ({5}), Col[1] (∅), and Box[0, 0] ({5}). Insert '3' into all three.",
+    reason: 'Each unique digit passes all three O(1) set checks.',
+    invariant: 'Row[0] = {5, 3}, Box[0, 0] = {5, 3}.',
+    formula: "'3' ∉ row[0] ∧ col[1] ∧ box[0, 0] → insert",
+    highlights: [
+      { target: 'cell-0-1', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 0,
     c: 2,
-    val: '.',
+    val: '8',
     valid: true,
     phase: 'scan',
-    action: 'discard',
-    rowSet: ['5', '3'],
-    colSet: [],
-    boxSet: ['5', '3'],
+    action: 'write',
+    rowLabel: 'Row[0] Set',
+    colLabel: 'Col[2] Set',
+    boxLabel: 'Box[0, 0] Set',
+    rowSet: ['5', '3', '8'],
+    colSet: ['8'],
+    boxSet: ['5', '3', '8'],
     conflict: '',
-    exp: "(0,2) is empty '.', so skip.",
-    reason: 'Only filled digits participate in validity checks.',
-    invariant: 'Skipping empties does not affect set correctness.',
-    formula: "if cell === '.' -> continue",
-    decision: 'Move to next cell.',
-    targets: ['cell-0-2'],
+    conflictPartner: null,
+    exp: "(0, 2) = '8': absent from Row[0], Col[2], and Box[0, 0]. Insert '8' — notice Box[0, 0] now records '8'!",
+    reason: 'Recording digits in Box[0, 0] lets us catch duplicates even across different rows and columns inside the same 3×3 block.',
+    invariant: 'Box[0, 0] = {5, 3, 8}.',
+    formula: "'8' ∉ row[0] ∧ col[2] ∧ box[0, 0] → insert",
+    highlights: [
+      { target: 'cell-0-2', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
+  },
+  {
+    r: 0,
+    c: 3,
+    val: '.',
+    valid: true,
+    phase: 'skip',
+    action: 'discard',
+    rowLabel: 'Row[0] Set',
+    colLabel: 'Col[3] Set',
+    boxLabel: 'Box[0, 1] Set',
+    rowSet: ['5', '3', '8'],
+    colSet: [],
+    boxSet: [],
+    conflict: '',
+    conflictPartner: null,
+    exp: "(0, 3) is empty '.', so skip it immediately without touching any set.",
+    reason: "Only filled digits ('1'–'9') participate in Sudoku uniqueness checks.",
+    invariant: 'Empty cells never mutate any constraint set.',
+    formula: "if board[r][c] == '.' → continue",
+    highlights: [{ target: 'cell-0-3', kind: 'discard' }],
   },
   {
     r: 0,
@@ -76,16 +122,24 @@ const steps: TeachingStep[] = [
     valid: true,
     phase: 'scan',
     action: 'write',
-    rowSet: ['5', '3', '7'],
+    rowLabel: 'Row[0] Set',
+    colLabel: 'Col[4] Set',
+    boxLabel: 'Box[0, 1] Set',
+    rowSet: ['5', '3', '8', '7'],
     colSet: ['7'],
     boxSet: ['7'],
     conflict: '',
-    exp: "(0,4)='7' belongs to top-middle box. Add successfully.",
-    reason: 'No duplicate in row 0, column 4, or its 3x3 box.',
-    invariant: 'All processed non-empty cells remain valid.',
-    formula: 'box index = [0,1]',
-    decision: "Insert '7'.",
-    targets: ['cell-0-4', 'row-set-box', 'col-set-box', 'box-set-box'],
+    conflictPartner: null,
+    exp: "(0, 4) = '7': falls into Box[0, 1] (since ⌊0/3⌋ = 0, ⌊4/3⌋ = 1). All three sets clear — insert '7'.",
+    reason: 'Integer division (r // 3, c // 3) routes each cell to its exact 3×3 sub-box.',
+    invariant: 'Row 0 scan complete: Row[0] = {5, 3, 8, 7}.',
+    formula: 'box = (0 // 3, 4 // 3) = (0, 1)',
+    highlights: [
+      { target: 'cell-0-4', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 1,
@@ -94,76 +148,61 @@ const steps: TeachingStep[] = [
     valid: true,
     phase: 'scan',
     action: 'write',
+    rowLabel: 'Row[1] Set',
+    colLabel: 'Col[0] Set',
+    boxLabel: 'Box[0, 0] Set',
     rowSet: ['6'],
     colSet: ['5', '6'],
-    boxSet: ['5', '3', '6'],
+    boxSet: ['5', '3', '8', '6'],
     conflict: '',
-    exp: "At (1,0)='6'. Add to row 1, col 0, and top-left box sets.",
-    reason: 'Still no repeated value in any constraint group.',
-    invariant: 'Top-left box set now tracks all seen digits there.',
-    formula: "row1 add '6', col0 add '6', box0 add '6'",
-    decision: "Insert '6'.",
-    targets: ['cell-1-0', 'row-set-box', 'col-set-box', 'box-set-box'],
-  },
-  {
-    r: 1,
-    c: 5,
-    val: '5',
-    valid: true,
-    phase: 'scan',
-    action: 'write',
-    rowSet: ['6', '1', '9', '5'],
-    colSet: ['5'],
-    boxSet: ['7', '1', '9', '5'],
-    conflict: '',
-    exp: "(1,5)='5' is valid for current row/col/box context.",
-    reason: 'No duplicates detected in this local check.',
-    invariant: 'Board remains valid up to this inspected point.',
-    formula: "candidate '5' not present before insertion",
-    decision: "Insert '5'.",
-    targets: ['cell-1-5', 'row-set-box', 'col-set-box', 'box-set-box'],
+    conflictPartner: null,
+    exp: "Move to row 1: (1, 0) = '6'. Row[1] is fresh, Col[0] has {5}, Box[0, 0] has {5, 3, 8}. '6' is new in all three → insert.",
+    reason: 'Box[0, 0] accumulates digits across rows 0–2 and cols 0–2.',
+    invariant: 'Box[0, 0] = {5, 3, 8, 6}.',
+    formula: "'6' ∉ row[1] ∧ col[0] ∧ box[0, 0] → insert",
+    highlights: [
+      { target: 'cell-1-0', kind: 'write' },
+      { target: 'row-set-box', kind: 'write' },
+      { target: 'col-set-box', kind: 'write' },
+      { target: 'box-set-box', kind: 'write' },
+    ],
   },
   {
     r: 2,
-    c: 2,
-    val: '8',
-    valid: true,
-    phase: 'scan',
-    action: 'write',
-    rowSet: ['9', '8'],
-    colSet: ['8'],
-    boxSet: ['5', '3', '6', '9', '8'],
-    conflict: '',
-    exp: "(2,2)='8' is currently valid in row/col/box.",
-    reason: 'This 8 is the first 8 observed in top-left box so far.',
-    invariant: 'Sets represent seen digits without repetition.',
-    formula: "insert '8' if absent in all sets",
-    decision: "Insert '8'.",
-    targets: ['cell-2-2', 'row-set-box', 'col-set-box', 'box-set-box'],
-  },
-  {
-    r: 2,
-    c: 2,
+    c: 0,
     val: '8',
     valid: false,
     phase: 'conflict',
-    action: 'confirm',
-    rowSet: ['9', '8'],
-    colSet: ['8'],
-    boxSet: ['5', '3', '6', '9', '8'],
+    action: 'discard',
+    rowLabel: 'Row[2] Set',
+    colLabel: 'Col[0] Set',
+    boxLabel: 'Box[0, 0] Set',
+    rowSet: [],
+    colSet: ['5', '6'],
+    boxSet: ['5', '3', '8', '6'],
     conflict: 'box',
-    exp: "If (0,2) were also '8', top-left 3x3 box would contain duplicate 8 -> invalid.",
-    reason: 'Sudoku rule forbids duplicate digits inside any 3x3 box.',
-    invariant: 'Any single duplicate immediately invalidates board.',
-    formula: "if val in boxSet -> invalid",
-    decision: 'Return invalid (demonstration conflict).',
-    targets: ['cell-2-2', 'box-set-box', 'status-box'],
+    conflictPartner: [0, 2],
+    exp: "Row 2: (2, 0) = '8'. Row[2] (∅) and Col[0] ({5, 6}) have no '8', BUT Box[0, 0] already contains '8' from (0, 2) → CONFLICT! Return false immediately.",
+    reason: 'Row and column checks alone would miss this collision — the 3×3 box set catches it in O(1).',
+    invariant: 'A single duplicate in any row, column, or box invalidates the entire board.',
+    formula: "'8' ∈ box[0, 0] (from (0, 2)) → return false",
+    callout: {
+      title: '3×3 Box Conflict',
+      body: "(2, 0) = '8' and (0, 2) = '8' sit in different rows and columns, yet share Box[0, 0].",
+      tone: 'danger',
+    },
+    highlights: [
+      { target: 'cell-0-2', kind: 'region-subtract' },
+      { target: 'cell-2-0', kind: 'region-subtract' },
+      { target: 'box-set-box', kind: 'region-subtract' },
+      { target: 'status-box', kind: 'region-subtract' },
+    ],
   },
 ];
 ---
 
 <valid-sudoku-visuals>
-  <AlgorithmPlayer title="9x9 Sudoku Board" steps={steps}>
+  <AlgorithmPlayer title="9×9 Sudoku Board — Row, Col & Box Set Validation" steps={steps}>
     <div class="stats-row vs-meta-row">
       <div class="stat-box vs-mode-box">
         <span class="stat-label">Mode</span>
@@ -178,28 +217,30 @@ const steps: TeachingStep[] = [
     <div class="anim-row vs-layout">
       <div class="board-col">
         <p class="anim-label">Sudoku Board</p>
-        <div class="sudoku-grid vs-grid" data-teach-target="board-box">
-          {board.map((row, r) =>
-            row.map((cell, c) => (
-              <div class="sudoku-cell vs-cell" data-r={r} data-c={c} data-teach-target={`cell-${r}-${c}`}>
-                {cell !== '.' ? cell : ''}
-              </div>
-            ))
-          )}
+        <div class="vs-board-scroll">
+          <div class="sudoku-grid vs-grid" data-teach-target="board-box">
+            {board.map((row, r) =>
+              row.map((cell, c) => (
+                <div class="sudoku-cell vs-cell" data-r={r} data-c={c} data-teach-target={`cell-${r}-${c}`}>
+                  {cell !== '.' ? cell : ''}
+                </div>
+              ))
+            )}
+          </div>
         </div>
       </div>
 
       <div class="sets-col">
         <div class="set-group" data-teach-target="row-set-box">
-          <p class="anim-label">Current Row Set</p>
+          <p class="anim-label vs-row-label">Row[0] Set</p>
           <div class="hashmap-row vs-row-set"></div>
         </div>
         <div class="set-group" data-teach-target="col-set-box">
-          <p class="anim-label">Current Column Set</p>
+          <p class="anim-label vs-col-label">Col[0] Set</p>
           <div class="hashmap-row vs-col-set"></div>
         </div>
         <div class="set-group highlight" data-teach-target="box-set-box">
-          <p class="anim-label">Current 3x3 Box Set</p>
+          <p class="anim-label vs-box-label">Box[0, 0] Set</p>
           <div class="hashmap-row vs-box-set"></div>
         </div>
       </div>
@@ -213,6 +254,9 @@ const steps: TeachingStep[] = [
     rowSetEl!: HTMLElement | null;
     colSetEl!: HTMLElement | null;
     boxSetEl!: HTMLElement | null;
+    rowLabelEl!: HTMLElement | null;
+    colLabelEl!: HTMLElement | null;
+    boxLabelEl!: HTMLElement | null;
     modeVal!: HTMLElement | null;
     statusVal!: HTMLElement | null;
     statusBox!: HTMLElement | null;
@@ -221,6 +265,9 @@ const steps: TeachingStep[] = [
       this.rowSetEl = this.querySelector('.vs-row-set');
       this.colSetEl = this.querySelector('.vs-col-set');
       this.boxSetEl = this.querySelector('.vs-box-set');
+      this.rowLabelEl = this.querySelector('.vs-row-label');
+      this.colLabelEl = this.querySelector('.vs-col-label');
+      this.boxLabelEl = this.querySelector('.vs-box-label');
       this.modeVal = this.querySelector('.vs-mode-val');
       this.statusVal = this.querySelector('.vs-status-val');
       this.statusBox = this.querySelector('.vs-status-box');
@@ -228,23 +275,30 @@ const steps: TeachingStep[] = [
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
 
-        if (this.modeVal) this.modeVal.textContent = s.phase;
+        if (this.modeVal) this.modeVal.textContent = s.phase ?? 'scan';
         if (this.statusVal) {
-          this.statusVal.textContent = s.valid ? 'Valid so far' : 'Conflict detected';
+          this.statusVal.textContent = s.valid ? 'Valid so far' : 'Box Conflict!';
         }
+        if (this.rowLabelEl) this.rowLabelEl.textContent = s.rowLabel ?? 'Row Set';
+        if (this.colLabelEl) this.colLabelEl.textContent = s.colLabel ?? 'Col Set';
+        if (this.boxLabelEl) this.boxLabelEl.textContent = s.boxLabel ?? 'Box Set';
 
         this.statusBox?.classList.remove('ok', 'bad');
         this.statusBox?.classList.add(s.valid ? 'ok' : 'bad');
 
+        const partner: [number, number] | null = s.conflictPartner ?? null;
+
         this.cells.forEach((cell) => {
-          const r = parseInt(cell.dataset.r, 10);
-          const c = parseInt(cell.dataset.c, 10);
+          const r = parseInt(cell.dataset.r ?? '0', 10);
+          const c = parseInt(cell.dataset.c ?? '0', 10);
 
           cell.className = 'sudoku-cell vs-cell';
 
           if (r === s.r && c === s.c) {
             cell.classList.add('active');
             if (!s.valid) cell.classList.add('conflict');
+          } else if (partner && r === partner[0] && c === partner[1]) {
+            cell.classList.add('conflict');
           } else if (r === s.r) {
             cell.classList.add('hl-row');
           } else if (c === s.c) {
@@ -261,7 +315,7 @@ const steps: TeachingStep[] = [
           }
         });
 
-        const buildSetHTML = (arr, conflictType) => {
+        const buildSetHTML = (arr: string[] | undefined, conflictType: boolean) => {
           if (!arr || arr.length === 0) return "<span class='hashmap-empty'>empty</span>";
           return arr
             .map((num) => {
@@ -312,33 +366,43 @@ const steps: TeachingStep[] = [
 
   .vs-layout {
     display: flex;
-    gap: 2rem;
+    gap: 1.5rem 2rem;
     flex-wrap: wrap;
+  }
+
+  .board-col {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .vs-board-scroll {
+    overflow-x: auto;
+    max-width: 100%;
   }
 
   .sudoku-grid {
     display: grid;
     grid-template-columns: repeat(9, 1.8rem);
     grid-template-rows: repeat(9, 1.8rem);
-    border: 2px solid #555;
-    background: #000;
+    border: 2px solid var(--muted);
+    background: var(--border);
     gap: 1px;
     width: fit-content;
   }
 
   .sudoku-cell {
-    background: #151515;
+    background: var(--surface-base);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: var(--fs-sm);
     font-family: var(--font-mono);
-    color: var(--muted);
-    transition: all 0.2s;
+    color: var(--text);
+    transition: background-color 0.2s, color 0.2s;
   }
 
   .sudoku-cell:nth-child(3n) {
-    border-right: 2px solid #555;
+    border-right: 2px solid var(--muted);
   }
 
   .sudoku-cell:nth-child(9n) {
@@ -347,19 +411,16 @@ const steps: TeachingStep[] = [
 
   .sudoku-grid > :nth-child(n + 19):nth-child(-n + 27),
   .sudoku-grid > :nth-child(n + 46):nth-child(-n + 54) {
-    border-bottom: 2px solid #555;
+    border-bottom: 2px solid var(--muted);
   }
 
-  .sudoku-cell.hl-row {
-    background: color-mix(in srgb, var(--status-info) 10%, transparent);
-  }
-
+  .sudoku-cell.hl-row,
   .sudoku-cell.hl-col {
-    background: color-mix(in srgb, var(--status-info) 10%, transparent);
+    background: color-mix(in srgb, var(--status-info) 12%, var(--surface-base));
   }
 
   .sudoku-cell.hl-box {
-    background: color-mix(in srgb, var(--accent) 15%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, var(--surface-base));
     color: var(--accent);
   }
 
@@ -374,18 +435,21 @@ const steps: TeachingStep[] = [
   .sudoku-cell.conflict {
     background: var(--status-hard);
     box-shadow: 0 0 10px var(--status-hard);
-    color: #000;
+    color: var(--bg);
+    font-weight: 700;
+    z-index: 10;
   }
 
   .sets-col {
     display: flex;
     flex-direction: column;
-    gap: 1.5rem;
-    flex-grow: 1;
+    gap: 1rem;
+    flex: 1 1 13rem;
+    min-width: 0;
   }
 
   .set-group {
-    padding: 1rem;
+    padding: 0.9rem 1rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     background: var(--surface-base);
@@ -395,25 +459,21 @@ const steps: TeachingStep[] = [
     border-color: color-mix(in srgb, var(--accent) 35%, transparent);
   }
 
-  .conflict-entry {
+  .sets-col :global(.conflict-entry) {
     border-color: var(--status-hard) !important;
     color: var(--status-hard) !important;
     background: color-mix(in srgb, var(--status-hard) 15%, transparent) !important;
-    animation: shake 0.4s ease-in-out;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sets-col :global(.conflict-entry) {
+      animation: shake 0.4s ease-in-out;
+    }
   }
 
   @keyframes shake {
-    0%,
-    100% {
-      transform: translateX(0);
-    }
-
-    25% {
-      transform: translateX(-4px);
-    }
-
-    75% {
-      transform: translateX(4px);
-    }
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
   }
 </style>

@@ -2,7 +2,9 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const nums = [1, 2, 3];
+// Includes a negative number (-1) so prefix sums repeat (map[0]=2, map[1]=2),
+// proving both why sliding window fails and why map stores COUNTS rather than a set.
+const nums = [1, -1, 1, 2, 1];
 const k = 3;
 
 const steps: TeachingStep[] = [
@@ -11,103 +13,191 @@ const steps: TeachingStep[] = [
     phase: 'init',
     active: -1,
     prefixSum: 0,
+    need: null,
+    hitKey: null,
     count: 0,
-    mapState: { 0: 1 },
-    found: null,
-    exp: 'Initialize: prefix_sum=0, count=0, map={0:1}. We seed the map with {0:1} to handle subarrays starting at index 0.',
-    reason: 'If prefix_sum == k at some index, we need (prefix_sum - k) = 0 to already be in the map.',
-    invariant: 'map[s] = number of indices where the prefix sum equals s (including the virtual index -1).',
-    formula: 'count += map.get(prefix_sum - k, 0)',
-    highlights: [{ target: 'map-box', kind: 'focus' }, { target: 'count-box', kind: 'focus' }],
+    mapEntries: [{ key: 0, freq: 1 }],
+    matchedRange: null,
+    action: 'compare',
+    exp: 'Seed map with {0: 1} (one empty prefix of sum 0 before index 0). Negative numbers break sliding windows, so we count prior prefix sums equal to prefix − k.',
+    reason: 'Any earlier prefix with sum (prefix − k) marks a valid subarray ending at i; storing frequencies counts multiple valid starts in O(1).',
+    invariant: 'map[s] = how many earlier prefix sums equal s (including the empty prefix).',
+    formula: 'count += map.get(prefix − k, 0);  map[prefix] += 1',
+    highlights: [
+      { target: 'map-box', kind: 'focus' },
+      { target: 'count-box', kind: 'focus' },
+    ],
   },
   {
     id: 'i0',
     phase: 'scan',
     active: 0,
     prefixSum: 1,
+    need: -2,
+    hitKey: null,
     count: 0,
-    mapState: { 0: 1, 1: 1 },
-    found: null,
-    exp: 'i=0, num=1: prefix_sum = 0+1 = 1. Check map for (1-3)=-2: not found → count stays 0. Add prefix_sum=1 to map.',
-    reason: 'prefix_sum - k = 1 - 3 = -2. No subarray ending here sums to 3.',
-    invariant: 'map[s] = how many times prefix sum s has appeared so far.',
-    formula: 'prefix_sum=1, lookup -2 → miss',
-    highlights: [{ target: 'nums:0', kind: 'compare' }, { target: 'prefix-box', kind: 'write' }, { target: 'map-box', kind: 'focus' }],
+    mapEntries: [{ key: 0, freq: 1 }, { key: 1, freq: 1 }],
+    matchedRange: null,
+    action: 'write',
+    exp: 'i = 0, num = 1: prefix = 1. Lookup 1 − 3 = −2 → miss (0). Record map[1] = 1.',
+    reason: 'No earlier prefix had sum −2, so no subarray ending at 0 sums to 3.',
+    invariant: 'Always query (prefix − k) BEFORE incrementing map[prefix].',
+    formula: 'prefix = 1, need = 1 − 3 = −2 → miss;  map[1] = 1',
+    highlights: [
+      { target: 'nums:0', kind: 'compare' },
+      { target: 'prefix-box', kind: 'write' },
+      { target: 'need-box', kind: 'compare' },
+      { target: 'entry:1', kind: 'write' },
+    ],
   },
   {
     id: 'i1',
     phase: 'scan',
     active: 1,
-    prefixSum: 3,
-    count: 1,
-    mapState: { 0: 1, 1: 1, 3: 1 },
-    found: '0..1',
-    exp: 'i=1, num=2: prefix_sum = 1+2 = 3. Check map for (3-3)=0: found 1 → count becomes 1. Subarray [1,2] (indices 0-1) sums to 3!',
-    reason: 'map[0]=1 means there is 1 place where prefix_sum was 0 (the start). So exactly one subarray ending here sums to k.',
-    invariant: 'Each map hit corresponds to a distinct subarray ending at i that sums to k.',
-    formula: 'prefix_sum=3, lookup 0 → hit (×1) → count=1',
-    highlights: [{ target: 'nums:1', kind: 'compare' }, { target: 'prefix-box', kind: 'write' }, { target: 'count-box', kind: 'write' }, { target: 'map-box', kind: 'confirmed' }],
+    prefixSum: 0,
+    need: -3,
+    hitKey: null,
+    count: 0,
+    mapEntries: [{ key: 0, freq: 2 }, { key: 1, freq: 1 }],
+    matchedRange: null,
+    action: 'write',
+    exp: 'i = 1, num = −1: prefix dips back to 0! Lookup 0 − 3 = −3 → miss. Increment map[0] from 1 → 2.',
+    reason: 'Because of the negative element, prefix sum 0 has now occurred TWICE (before index 0 and after index 1).',
+    invariant: 'A hash set would lose the second 0; storing frequency 2 preserves both valid start positions.',
+    formula: 'prefix = 0, need = −3 → miss;  map[0]: 1 → 2',
+    callout: {
+      title: 'Why Frequencies Matter',
+      body: 'Prefix sum 0 now has count 2 (empty prefix and [1, −1]). Any future prefix = 3 will create TWO subarrays at once.',
+      tone: 'warning',
+    },
+    highlights: [
+      { target: 'nums:1', kind: 'compare' },
+      { target: 'prefix-box', kind: 'write' },
+      { target: 'entry:0', kind: 'write' },
+    ],
   },
   {
     id: 'i2',
     phase: 'scan',
     active: 2,
-    prefixSum: 6,
+    prefixSum: 1,
+    need: -2,
+    hitKey: null,
+    count: 0,
+    mapEntries: [{ key: 0, freq: 2 }, { key: 1, freq: 2 }],
+    matchedRange: null,
+    action: 'write',
+    exp: 'i = 2, num = 1: prefix = 1 again. Lookup 1 − 3 = −2 → miss. Increment map[1] from 1 → 2.',
+    reason: 'Now prefix sum 1 has also occurred twice (after index 0 and after index 2).',
+    invariant: 'map = {0: 2, 1: 2} tracks every repeated prefix sum.',
+    formula: 'prefix = 1, need = −2 → miss;  map[1]: 1 → 2',
+    highlights: [
+      { target: 'nums:2', kind: 'compare' },
+      { target: 'prefix-box', kind: 'write' },
+      { target: 'entry:1', kind: 'write' },
+    ],
+  },
+  {
+    id: 'i3',
+    phase: 'scan',
+    active: 3,
+    prefixSum: 3,
+    need: 0,
+    hitKey: 0,
     count: 2,
-    mapState: { 0: 1, 1: 1, 3: 1, 6: 1 },
-    found: '2',
-    exp: 'i=2, num=3: prefix_sum = 3+3 = 6. Check map for (6-3)=3: found 1 → count becomes 2. Subarray [3] (index 2) sums to 3!',
-    reason: 'map[3]=1 means prefix_sum was 3 once before (after index 1). The subarray from index 2 to 2 has sum 6-3=3=k.',
-    invariant: 'count = total number of subarrays found so far that sum to k.',
-    formula: 'prefix_sum=6, lookup 3 → hit (×1) → count=2',
-    highlights: [{ target: 'nums:2', kind: 'compare' }, { target: 'prefix-box', kind: 'write' }, { target: 'count-box', kind: 'write' }, { target: 'map-box', kind: 'confirmed' }],
+    mapEntries: [{ key: 0, freq: 2 }, { key: 1, freq: 2 }, { key: 3, freq: 1 }],
+    matchedRange: [0, 3],
+    action: 'confirm',
+    exp: 'i = 3, num = 2: prefix = 3. Lookup 3 − 3 = 0 → HIT map[0] = 2! Adds TWO subarrays at once: [1, −1, 1, 2] (0..3) and [1, 2] (2..3). count = 2.',
+    reason: 'Each of the two earlier prefix-0 positions pairs with i = 3 to produce a distinct subarray summing to 3.',
+    invariant: 'count += map[prefix − k] adds all subarrays ending at i in O(1).',
+    formula: 'need = 3 − 3 = 0 → hit map[0] = 2 → count = 0 + 2 = 2',
+    highlights: [
+      { target: 'nums:3', kind: 'confirmed' },
+      { target: 'need-box', kind: 'match' },
+      { target: 'entry:0', kind: 'match' },
+      { target: 'count-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'i4',
+    phase: 'scan',
+    active: 4,
+    prefixSum: 4,
+    need: 1,
+    hitKey: 1,
+    count: 4,
+    mapEntries: [{ key: 0, freq: 2 }, { key: 1, freq: 2 }, { key: 3, freq: 1 }, { key: 4, freq: 1 }],
+    matchedRange: [1, 4],
+    action: 'confirm',
+    exp: 'i = 4, num = 1: prefix = 4. Lookup 4 − 3 = 1 → HIT map[1] = 2! Adds TWO more subarrays: [−1, 1, 2, 1] (1..4) and [2, 1] (3..4). count = 4.',
+    reason: 'Both earlier prefix-1 positions (after index 0 and after index 2) yield a sum of 4 − 1 = 3.',
+    invariant: 'Four valid subarrays found without ever nested-looping.',
+    formula: 'need = 4 − 3 = 1 → hit map[1] = 2 → count = 2 + 2 = 4',
+    highlights: [
+      { target: 'nums:4', kind: 'confirmed' },
+      { target: 'need-box', kind: 'match' },
+      { target: 'entry:1', kind: 'match' },
+      { target: 'count-box', kind: 'confirmed' },
+    ],
   },
   {
     id: 'done',
     phase: 'done',
     active: -1,
-    prefixSum: 6,
-    count: 2,
-    mapState: { 0: 1, 1: 1, 3: 1, 6: 1 },
-    found: null,
-    exp: 'Done! Found 2 subarrays that sum to k=3: [1,2] (indices 0-1) and [3] (index 2).',
-    reason: 'The prefix_sum + hashmap pattern finds all subarrays in O(n) time and O(n) space.',
-    invariant: 'Final count = total subarrays summing to k.',
-    formula: 'Answer: 2',
-    highlights: [{ target: 'count-box', kind: 'confirmed' }],
+    prefixSum: 4,
+    need: null,
+    hitKey: null,
+    count: 4,
+    mapEntries: [{ key: 0, freq: 2 }, { key: 1, freq: 2 }, { key: 3, freq: 1 }, { key: 4, freq: 1 }],
+    matchedRange: null,
+    action: 'confirm',
+    exp: 'Done! Total subarrays summing to k = 3 is 4: [1,−1,1,2], [1,2], [−1,1,2,1], and [2,1] — solved in O(n) time.',
+    reason: 'Prefix sum + frequency map handles negative values and overlapping starts seamlessly.',
+    invariant: 'Final count = 4.',
+    formula: 'return 4 ✓',
+    highlights: [
+      { target: 'count-box', kind: 'confirmed' },
+      { target: 'map-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
 
 <prefix-sum-hashmap-viz>
-  <AlgorithmPlayer title={`Subarray Sum Equals K — prefix sum + hashmap — nums=[1,2,3], k=3`} steps={steps}>
-    <div class="stats-row ps-meta-row">
+  <AlgorithmPlayer title={`Subarray Sum Equals K — nums = [1, -1, 1, 2, 1], k = ${k}`} steps={steps}>
+    <div class="stats-row psh-meta-row">
       <div class="stat-box psh-prefix-box" data-teach-target="prefix-box">
         <span class="stat-label">prefix_sum</span>
         <span class="stat-val psh-prefix-val">0</span>
       </div>
-      <div class="stat-box psh-count-box" data-teach-target="count-box">
-        <span class="stat-label">count</span>
-        <span class="stat-val psh-count-val">0</span>
+      <div class="stat-box psh-need-box" data-teach-target="need-box">
+        <span class="stat-label">Lookup (prefix − k)</span>
+        <span class="stat-val psh-need-val">—</span>
       </div>
-      <div class="stat-box psh-map-box" data-teach-target="map-box">
-        <span class="stat-label">map</span>
-        <span class="stat-val psh-map-val">&#123;0: 1&#125;</span>
+      <div class="stat-box psh-count-box" data-teach-target="count-box">
+        <span class="stat-label">Subarrays Found</span>
+        <span class="stat-val psh-count-val">0</span>
       </div>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">nums (input), k={k}</p>
+      <p class="anim-label">nums (input, k = {k})</p>
       <div class="array-row">
         {nums.map((n, i) => (
           <div class="array-col">
-            <div class="array-cell psh-num-cell" data-idx={i} data-teach-target={`nums:${i}`}>
-              <span class="cell-val">{n}</span>
+            <div class="array-cell psh-num-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`nums:${i}`}>{n}</span>
               <span class="cell-idx">{i}</span>
             </div>
           </div>
         ))}
       </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Prefix Sum Frequency Map (sum → count)</p>
+      <div class="hashmap-row psh-map" data-teach-target="map-box"></div>
     </div>
   </AlgorithmPlayer>
 </prefix-sum-hashmap-viz>
@@ -115,14 +205,16 @@ const steps: TeachingStep[] = [
 <script>
   class PrefixSumHashmapViz extends HTMLElement {
     prefixValEl!: HTMLElement | null;
+    needValEl!: HTMLElement | null;
     countValEl!: HTMLElement | null;
-    mapValEl!: HTMLElement | null;
+    mapEl!: HTMLElement | null;
     numCells!: HTMLElement[];
     countBox!: HTMLElement | null;
     connectedCallback() {
       this.prefixValEl = this.querySelector('.psh-prefix-val');
+      this.needValEl = this.querySelector('.psh-need-val');
       this.countValEl = this.querySelector('.psh-count-val');
-      this.mapValEl = this.querySelector('.psh-map-val');
+      this.mapEl = this.querySelector('.psh-map');
       this.numCells = Array.from(this.querySelectorAll('.psh-num-cell'));
       this.countBox = this.querySelector('.psh-count-box');
 
@@ -130,25 +222,49 @@ const steps: TeachingStep[] = [
         const step = e.detail.step;
 
         if (this.prefixValEl) this.prefixValEl.textContent = String(step.prefixSum ?? 0);
+        if (this.needValEl) {
+          this.needValEl.textContent =
+            step.need !== null && step.need !== undefined ? String(step.need) : '—';
+        }
         if (this.countValEl) this.countValEl.textContent = String(step.count ?? 0);
-        if (this.mapValEl && step.mapState) {
-          const entries = Object.entries(step.mapState).map(([k, v]) => `${k}:${v}`).join(', ');
-          this.mapValEl.textContent = `{${entries}}`;
+
+        if (this.mapEl && Array.isArray(step.mapEntries)) {
+          this.mapEl.innerHTML = step.mapEntries
+            .map((entry: { key: number; freq: number }) => {
+              const isHit = step.hitKey === entry.key;
+              const isMulti = entry.freq > 1;
+              const cls = [
+                'hashmap-entry',
+                isHit ? 'psh-hit-entry' : '',
+                isMulti ? 'psh-multi-entry' : '',
+              ]
+                .filter(Boolean)
+                .join(' ');
+              return `<span class="${cls}" data-teach-target="entry:${entry.key}">${entry.key} : ×${entry.freq}</span>`;
+            })
+            .join('');
         }
 
-        // Highlight active input cell
+        const range: [number, number] | null = step.matchedRange ?? null;
         this.numCells.forEach((cell, i) => {
           const valSpan = cell.querySelector('.cell-val');
           if (!valSpan) return;
           valSpan.className = 'cell-val';
-          if (i === step.active) valSpan.classList.add('psh-num-active');
-          else if (step.active > -1 && i < step.active) valSpan.classList.add('psh-num-visited');
+          if (range && i >= range[0] && i <= range[1]) {
+            valSpan.classList.add('psh-in-match');
+          }
+          if (i === step.active) {
+            valSpan.classList.add('psh-num-active');
+          } else if (step.active > -1 && i < step.active && !range) {
+            valSpan.classList.add('psh-num-visited');
+          }
         });
 
-        // Count box color on hit
         this.countBox?.classList.remove('psh-count-hit', 'psh-count-done');
         if (step.phase === 'done') this.countBox?.classList.add('psh-count-done');
-        else if (step.found) this.countBox?.classList.add('psh-count-hit');
+        else if (step.hitKey !== null && step.hitKey !== undefined) {
+          this.countBox?.classList.add('psh-count-hit');
+        }
       });
     }
   }
@@ -161,8 +277,8 @@ const steps: TeachingStep[] = [
 <style>
   prefix-sum-hashmap-viz { display: block; }
 
-  .ps-meta-row {
-    margin-bottom: 2rem;
+  .psh-meta-row {
+    margin-bottom: 1.5rem;
     flex-wrap: wrap;
   }
 
@@ -172,17 +288,11 @@ const steps: TeachingStep[] = [
   }
   .psh-prefix-box .stat-val { color: var(--status-info); }
 
-  .psh-map-box {
+  .psh-need-box {
     border-color: color-mix(in srgb, var(--accent) 40%, transparent);
     background: color-mix(in srgb, var(--accent) 8%, transparent);
-    flex: 1 1 auto;
-    min-width: 180px;
   }
-  .psh-map-box .stat-val {
-    color: var(--accent);
-    font-size: var(--fs-fine);
-    word-break: break-all;
-  }
+  .psh-need-box .stat-val { color: var(--accent); }
 
   .psh-count-box {
     border-color: color-mix(in srgb, var(--status-easy) 40%, transparent);
@@ -191,21 +301,39 @@ const steps: TeachingStep[] = [
   .psh-count-box .stat-val { color: var(--status-easy); }
 
   .psh-count-box.psh-count-hit {
-    border-color: var(--status-warn);
-    background: color-mix(in srgb, var(--status-warn) 12%, transparent);
+    border-color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 12%, transparent);
   }
-  .psh-count-box.psh-count-hit .stat-val { color: var(--status-warn); }
+  .psh-count-box.psh-count-hit .stat-val { color: var(--status-medium); }
 
   .psh-count-box.psh-count-done {
     border-color: var(--status-easy);
     background: color-mix(in srgb, var(--status-easy) 16%, transparent);
   }
 
+  prefix-sum-hashmap-viz :global(.psh-multi-entry) {
+    border-color: color-mix(in srgb, var(--status-medium) 55%, transparent) !important;
+    color: var(--status-medium) !important;
+  }
+
+  prefix-sum-hashmap-viz :global(.psh-hit-entry) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 14%, transparent) !important;
+  }
+
+  .cell-val.psh-in-match {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+    color: var(--status-easy);
+  }
+
   .cell-val.psh-num-active {
     border-color: var(--accent);
     color: var(--accent);
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
+    background: color-mix(in srgb, var(--accent) 12%, transparent);
     transform: translateY(-4px);
   }
+
   .cell-val.psh-num-visited { opacity: var(--dim-soft); }
 </style>

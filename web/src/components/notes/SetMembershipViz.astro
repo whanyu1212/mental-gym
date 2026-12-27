@@ -12,9 +12,10 @@ const steps: TeachingStep[] = [
     longest: 0,
     seqValues: [],
     skipVal: null,
-    exp: 'Insert all values into a hash set. Set membership tests are O(1), so we can later check "is x-1 in set?" instantly for any value.',
-    reason: 'A set de-duplicates and enables constant-time predecessor checks.',
-    invariant: 'The set contains every input value exactly once.',
+    action: 'write',
+    exp: 'Insert all values into a hash set. O(1) membership lets us ask "is x − 1 in set?" to identify true sequence roots.',
+    reason: 'A set de-duplicates and enables O(1) predecessor probes.',
+    invariant: 'num_set contains every distinct input value.',
     formula: 'num_set = set(nums)',
     highlights: [
       { target: 'set-display', kind: 'write' },
@@ -25,16 +26,17 @@ const steps: TeachingStep[] = [
     id: 'check-100',
     phase: 'check-start',
     active: 0,
-    longest: 0,
-    seqValues: [],
+    longest: 1,
+    seqValues: [100],
     skipVal: null,
-    exp: 'Check 100: predecessor 99 is NOT in set → 100 is a sequence start. Expand forward: 101 missing, so length = 1.',
-    reason: 'Only sequence starts trigger counting. If x-1 existed, we would count the same sequence redundantly.',
-    invariant: 'A number starts a sequence iff its predecessor is absent from the set.',
-    formula: '99 not in set → start; while (100+len) in set: len++',
+    action: 'write',
+    exp: 'Check 100: predecessor 99 is NOT in set → 100 is a sequence root! Expand forward: 101 missing → chain [100], longest = 1.',
+    reason: 'Only sequence roots trigger the while-loop; non-roots are skipped in O(1).',
+    invariant: 'A number starts a sequence iff (x − 1) ∉ num_set.',
+    formula: '99 ∉ set → root! 101 ∉ set → len = 1, longest = 1',
     highlights: [
       { target: 'cell:0', kind: 'compare' },
-      { target: 'set-display', kind: 'compare' },
+      { target: 'set:100', kind: 'write' },
       { target: 'seq-box', kind: 'write' },
       { target: 'longest-box', kind: 'write' },
     ],
@@ -46,13 +48,32 @@ const steps: TeachingStep[] = [
     longest: 1,
     seqValues: [],
     skipVal: 4,
-    exp: 'Check 4: predecessor 3 IS in set → 4 is not a sequence start. Skip entirely — this avoids re-scanning [1,2,3,4] starting from 4.',
-    reason: 'Skipping non-starts is the key O(n) insight: every element is visited at most twice total.',
-    invariant: 'Only the smallest element of each run triggers the expansion loop.',
-    formula: '3 in set → skip',
+    action: 'discard',
+    exp: 'Check 4: predecessor 3 IS in set → 4 is NOT a root. Skip immediately to avoid re-scanning part of [1, 2, 3, 4].',
+    reason: 'Skipping non-roots guarantees each element is walked at most twice overall → O(n) total time.',
+    invariant: 'Only the smallest element of a consecutive run expands.',
+    formula: '3 ∈ set → skip 4',
     highlights: [
       { target: 'cell:1', kind: 'discard' },
-      { target: 'set-display', kind: 'compare' },
+      { target: 'set:3', kind: 'region-subtract' },
+    ],
+  },
+  {
+    id: 'check-200',
+    phase: 'check-start',
+    active: 2,
+    longest: 1,
+    seqValues: [200],
+    skipVal: null,
+    action: 'compare',
+    exp: 'Check 200: predecessor 199 ∉ set → root! 201 ∉ set → chain [200] (len = 1). longest stays 1.',
+    reason: 'Isolated values form length-1 chains in O(1).',
+    invariant: 'longest = max(longest, current chain length) = 1.',
+    formula: '199 ∉ set → root! 201 ∉ set → len = 1, longest = 1',
+    highlights: [
+      { target: 'cell:2', kind: 'compare' },
+      { target: 'set:200', kind: 'write' },
+      { target: 'seq-box', kind: 'focus' },
     ],
   },
   {
@@ -62,15 +83,38 @@ const steps: TeachingStep[] = [
     longest: 4,
     seqValues: [1, 2, 3, 4],
     skipVal: null,
-    exp: 'Check 1: predecessor 0 is NOT in set → sequence start. Expand forward: 2, 3, 4 all in set, 5 missing. Length = 4. Update longest to 4.',
-    reason: 'Starting from 1 and walking forward finds the full [1,2,3,4] run in O(length) steps.',
-    invariant: 'longest = max(longest, current run length) after each start.',
-    formula: '0 not in set → start; 2,3,4 in set → len=4; longest=max(1,4)=4',
+    action: 'confirm',
+    exp: 'Check 1: predecessor 0 ∉ set → root! Walk forward in set: 2 ✓, 3 ✓, 4 ✓, 5 ✗ → chain [1, 2, 3, 4] (len = 4). longest = 4!',
+    reason: 'Expanding from the true root 1 captures the entire run in one contiguous walk.',
+    invariant: 'Every element in [1, 2, 3, 4] is visited once in this expansion.',
+    formula: '0 ∉ set → walk 1→2→3→4 → len = 4, longest = 4',
     highlights: [
-      { target: 'cell:3', kind: 'compare' },
-      { target: 'set-display', kind: 'compare' },
+      { target: 'cell:3', kind: 'confirmed' },
+      { target: 'set:1', kind: 'confirmed' },
+      { target: 'set:2', kind: 'confirmed' },
+      { target: 'set:3', kind: 'confirmed' },
+      { target: 'set:4', kind: 'confirmed' },
       { target: 'seq-box', kind: 'confirmed' },
       { target: 'longest-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'skip-3-2',
+    phase: 'skip',
+    active: 4,
+    longest: 4,
+    seqValues: [],
+    skipVal: 3,
+    action: 'discard',
+    exp: 'Check 3 (predecessor 2 ∈ set) and 2 (predecessor 1 ∈ set): both are non-roots, so both skip in O(1)!',
+    reason: 'Because 1 already expanded the entire [1, 2, 3, 4] chain, neither 3 nor 2 does any extra work.',
+    invariant: 'All remaining elements have predecessors in set and skip cleanly.',
+    formula: '2 ∈ set → skip 3;  1 ∈ set → skip 2',
+    highlights: [
+      { target: 'cell:4', kind: 'discard' },
+      { target: 'cell:5', kind: 'discard' },
+      { target: 'set:2', kind: 'region-subtract' },
+      { target: 'set:1', kind: 'region-subtract' },
     ],
   },
   {
@@ -80,12 +124,12 @@ const steps: TeachingStep[] = [
     longest: 4,
     seqValues: [1, 2, 3, 4],
     skipVal: null,
-    exp: 'All values scanned. Longest consecutive sequence is [1, 2, 3, 4] with length 4. Total work: O(n) — each value is a start at most once and a successor at most once.',
-    reason: 'The set-membership check eliminates all redundant re-scans, achieving overall linear time.',
-    invariant: 'Answer = maximum chain length found across all valid starts.',
-    formula: 'return 4',
+    action: 'confirm',
+    exp: 'Done! Longest consecutive sequence is [1, 2, 3, 4] with length 4 — O(n) total time, no sorting needed.',
+    reason: 'Checking (x − 1) ∉ set eliminates redundant inner loops across the entire array.',
+    invariant: 'Answer = maximum chain length across all sequence roots.',
+    formula: 'return 4 ✓',
     highlights: [
-      { target: 'result-box', kind: 'confirmed' },
       { target: 'longest-box', kind: 'confirmed' },
       { target: 'seq-box', kind: 'confirmed' },
     ],
@@ -94,19 +138,15 @@ const steps: TeachingStep[] = [
 ---
 
 <set-viz>
-  <AlgorithmPlayer title="Set Membership — Longest Consecutive Sequence, nums=[100,4,200,1,3,2]" steps={steps}>
+  <AlgorithmPlayer title="Set Membership — nums = [100, 4, 200, 1, 3, 2]" steps={steps}>
     <div class="stats-row">
-      <div class="stat-box" data-teach-target="longest-box">
+      <div class="stat-box sv-longest-stat" data-teach-target="longest-box">
         <span class="stat-label">Longest</span>
         <span class="stat-val sv-longest">0</span>
       </div>
       <div class="stat-box sv-seq-stat" data-teach-target="seq-box">
-        <span class="stat-label">Current Sequence</span>
+        <span class="stat-label">Current Chain</span>
         <span class="stat-val sv-seq-val">—</span>
-      </div>
-      <div class="stat-box sv-result-stat" data-teach-target="result-box">
-        <span class="stat-label">Status</span>
-        <span class="stat-val sv-status-val">In Progress</span>
       </div>
     </div>
 
@@ -114,8 +154,8 @@ const steps: TeachingStep[] = [
       <p class="anim-label">Array</p>
       <div class="array-row sv-array" data-teach-target="array-row">
         {nums.map((n, i) => (
-          <div class="array-cell sv-cell" data-idx={i} data-val={n} data-teach-target={`cell:${i}`}>
-            <span class="cell-val sv-cell-val">{n}</span>
+          <div class="array-cell sv-cell" data-idx={i} data-val={n}>
+            <span class="cell-val sv-cell-val" data-teach-target={`cell:${i}`}>{n}</span>
             <span class="cell-idx">{i}</span>
           </div>
         ))}
@@ -123,10 +163,10 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Hash Set — O(1) membership</p>
+      <p class="anim-label">Hash Set — O(1) predecessor probe</p>
       <div class="hashmap-row sv-set-row" data-teach-target="set-display">
         {nums.map((n) => (
-          <span class="sv-set-pill" data-val={n}>{n}</span>
+          <span class="sv-set-pill" data-val={n} data-teach-target={`set:${n}`}>{n}</span>
         ))}
       </div>
     </div>
@@ -139,35 +179,23 @@ const steps: TeachingStep[] = [
     setPills!: HTMLElement[];
     longestEl!: HTMLElement | null;
     seqValEl!: HTMLElement | null;
-    statusEl!: HTMLElement | null;
-    resultStat!: HTMLElement | null;
-    seqStat!: HTMLElement | null;
+    longestStat!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.sv-cell'));
       this.setPills = Array.from(this.querySelectorAll('.sv-set-pill'));
       this.longestEl = this.querySelector('.sv-longest');
       this.seqValEl = this.querySelector('.sv-seq-val');
-      this.statusEl = this.querySelector('.sv-status-val');
-      this.resultStat = this.querySelector('.sv-result-stat');
-      this.seqStat = this.querySelector('.sv-seq-stat');
+      this.longestStat = this.querySelector('.sv-longest-stat');
 
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
 
         if (this.longestEl) this.longestEl.textContent = String(s.longest);
-
         if (this.seqValEl) {
           this.seqValEl.textContent =
-            s.seqValues && s.seqValues.length > 0
-              ? `[${s.seqValues.join(', ')}]`
-              : '—';
+            s.seqValues && s.seqValues.length > 0 ? `[${s.seqValues.join(', ')}]` : '—';
         }
-
-        if (this.statusEl) {
-          this.statusEl.textContent = s.phase === 'done' ? 'Complete' : 'In Progress';
-        }
-
-        this.resultStat?.classList.toggle('sv-done', s.phase === 'done');
+        this.longestStat?.classList.toggle('sv-done', s.phase === 'done');
 
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
@@ -193,7 +221,7 @@ const steps: TeachingStep[] = [
 
           if (s.skipVal !== null && v === s.skipVal - 1) {
             pill.classList.add('sv-pred-found');
-          } else if (s.seqValues?.includes(v) && s.phase !== 'init') {
+          } else if (s.seqValues?.includes(v) && s.phase !== 'build-set') {
             pill.classList.add('sv-seq-member');
           }
         });
@@ -224,7 +252,7 @@ const steps: TeachingStep[] = [
     border-color: var(--status-hard);
     color: var(--status-hard);
     background: color-mix(in srgb, var(--status-hard) 10%, transparent);
-    opacity: 0.7;
+    opacity: var(--dim-soft);
   }
 
   .sv-cell-val.sv-in-seq {
@@ -244,7 +272,7 @@ const steps: TeachingStep[] = [
     justify-content: center;
     padding: 0.25rem 0.65rem;
     border: 1px solid var(--border);
-    border-radius: 9999px;
+    border-radius: var(--radius-pill);
     font-family: var(--font-mono);
     font-size: var(--fs-fine);
     color: var(--text);
@@ -264,12 +292,12 @@ const steps: TeachingStep[] = [
     background: color-mix(in srgb, var(--status-easy) 12%, transparent);
   }
 
-  .sv-result-stat.sv-done {
+  .sv-longest-stat.sv-done {
     border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
     background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
 
-  .sv-result-stat.sv-done .stat-val {
+  .sv-longest-stat.sv-done .stat-val {
     color: var(--status-easy);
   }
 

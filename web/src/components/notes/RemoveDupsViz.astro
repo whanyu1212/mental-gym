@@ -12,10 +12,12 @@ const steps: TeachingStep[] = [
     read: 1,
     arr: [1, 1, 2, 3, 3],
     kept: 1,
-    exp: 'Sorted [1, 1, 2, 3, 3]. nums[0]=1 is already settled in nums[:1]. Start write=1 (next output slot) and read=1.',
-    reason: 'Sorted order puts all duplicates side by side, so comparing nums[read] with nums[write-1] detects new values.',
-    invariant: 'nums[:write] holds the final deduplicated prefix for everything read so far.',
-    formula: 'if nums[read] != nums[write - 1]: nums[write] = nums[read]; write += 1',
+    cmp: '—',
+    action: 'compare',
+    exp: 'Sorted [1, 1, 2, 3, 3]. nums[0] = 1 is already settled in nums[:1]. Start W = 1 (next open slot) and R = 1.',
+    reason: 'Sorted order groups duplicates together, so comparing nums[R] with nums[W − 1] (or nums[W − k] for at-most-k) detects new values in O(1).',
+    invariant: 'nums[:W] holds the deduplicated prefix for everything read so far.',
+    formula: 'if nums[R] != nums[W − 1]: nums[W] = nums[R]; W += 1',
     highlights: [
       { target: 'cell:0', kind: 'confirmed' },
       { target: 'cell:1', kind: 'focus' },
@@ -28,48 +30,56 @@ const steps: TeachingStep[] = [
     read: 1,
     arr: [1, 1, 2, 3, 3],
     kept: 1,
-    exp: 'read=1: nums[1]=1 == nums[write-1]=1 (nums[0]). Duplicate — skip writing; write stays at 1.',
-    reason: 'Writing a duplicate would violate uniqueness in nums[:write].',
-    invariant: 'nums[:1] = [1] remains valid; write pauses on the open slot.',
-    formula: 'nums[1]=1 == nums[0]=1 → skip; write=1',
+    cmp: '1 == 1 (dup)',
+    action: 'discard',
+    exp: 'R = 1: nums[1] = 1 matches nums[W−1] = nums[0] = 1. Duplicate — skip writing; W stays parked at 1.',
+    reason: 'Writing a duplicate would break uniqueness in nums[:W].',
+    invariant: 'nums[:1] = [1] stays clean while W waits at slot 1.',
+    formula: 'nums[1] = 1 == nums[0] = 1 → skip (W = 1)',
     highlights: [
       { target: 'cell:0', kind: 'compare' },
       { target: 'cell:1', kind: 'discard' },
+      { target: 'cmp-box', kind: 'compare' },
     ],
   },
   {
     id: 'r2-keep',
     phase: 'keep',
-    write: 2,
+    write: 1,
     read: 2,
     arr: [1, 2, 2, 3, 3],
     kept: 2,
-    exp: 'read=2: nums[2]=2 != nums[0]=1 → new value! Copy nums[1]=2 and advance write to 2. Now nums[:2] = [1, 2].',
-    reason: 'write <= read guarantees we never overwrite an unread element.',
+    cmp: '2 ≠ 1 (keep)',
+    action: 'write',
+    exp: 'R = 2: nums[2] = 2 ≠ nums[0] = 1 → new unique value! Write into destination nums[W=1] = 2, then W advances to 2.',
+    reason: 'W (1) < R (2) guarantees overwriting slot 1 never touches unread elements.',
     invariant: 'nums[:2] = [1, 2] is finalized.',
-    formula: 'nums[2]=2 ≠ nums[0]=1 → nums[1]=2; write=2',
+    formula: 'nums[1] = nums[2] = 2;  W → 2',
     highlights: [
-      { target: 'cell:0', kind: 'confirmed' },
-      { target: 'cell:1', kind: 'confirmed' },
-      { target: 'cell:2', kind: 'write' },
+      { target: 'cell:2', kind: 'compare' },
+      { target: 'cell:1', kind: 'write' },
+      { target: 'cmp-box', kind: 'write' },
+      { target: 'kept-box', kind: 'write' },
     ],
   },
   {
     id: 'r3-keep',
     phase: 'keep',
-    write: 3,
+    write: 2,
     read: 3,
     arr: [1, 2, 3, 3, 3],
     kept: 3,
-    exp: 'read=3: nums[3]=3 != nums[1]=2 → new value! Copy nums[2]=3 and advance write to 3. Now nums[:3] = [1, 2, 3].',
-    reason: 'Each distinct value is written into the next output slot once.',
+    cmp: '3 ≠ 2 (keep)',
+    action: 'write',
+    exp: 'R = 3: nums[3] = 3 ≠ nums[1] = 2 → new unique value! Write into destination nums[W=2] = 3, then W advances to 3.',
+    reason: 'Each distinct value is copied once into the next open slot W.',
     invariant: 'nums[:3] = [1, 2, 3] is finalized.',
-    formula: 'nums[3]=3 ≠ nums[1]=2 → nums[2]=3; write=3',
+    formula: 'nums[2] = nums[3] = 3;  W → 3',
     highlights: [
-      { target: 'cell:0', kind: 'confirmed' },
-      { target: 'cell:1', kind: 'confirmed' },
-      { target: 'cell:2', kind: 'confirmed' },
-      { target: 'cell:3', kind: 'write' },
+      { target: 'cell:3', kind: 'compare' },
+      { target: 'cell:2', kind: 'write' },
+      { target: 'cmp-box', kind: 'write' },
+      { target: 'kept-box', kind: 'write' },
     ],
   },
   {
@@ -79,25 +89,30 @@ const steps: TeachingStep[] = [
     read: 4,
     arr: [1, 2, 3, 3, 3],
     kept: 3,
-    exp: 'read=4: nums[4]=3 == nums[2]=3. Duplicate — skip writing; read reaches the end of the array.',
-    reason: '3 is already the last accepted value in nums[:write].',
+    cmp: '3 == 3 (dup)',
+    action: 'discard',
+    exp: 'R = 4: nums[4] = 3 matches nums[W−1] = nums[2] = 3. Duplicate — skip writing; scan reaches the end.',
+    reason: '3 is already the last accepted value in nums[:W].',
     invariant: 'nums[:3] = [1, 2, 3]; indices >= 3 hold stale values.',
-    formula: 'nums[4]=3 == nums[2]=3 → skip; write=3',
+    formula: 'nums[4] = 3 == nums[2] = 3 → skip (W = 3)',
     highlights: [
       { target: 'cell:2', kind: 'compare' },
       { target: 'cell:4', kind: 'discard' },
+      { target: 'cmp-box', kind: 'compare' },
     ],
   },
   {
     id: 'done',
     phase: 'found',
     write: 3,
-    read: 5,
+    read: -1,
     arr: [1, 2, 3, 3, 3],
     kept: 3,
-    exp: 'Scan complete. Return write = 3. The valid output is nums[:3] = [1, 2, 3]. O(n) time, O(1) extra space.',
-    reason: 'write marks both the next output slot and the exact length of the deduplicated prefix.',
-    invariant: 'Positions at index >= write are ignored by the caller.',
+    cmp: 'done',
+    action: 'confirm',
+    exp: 'Scan complete! Return W = 3. The valid deduplicated prefix is nums[:3] = [1, 2, 3] in O(n) time, O(1) space.',
+    reason: 'Generalizes directly to "keep at most k copies" by comparing nums[R] != nums[W − k].',
+    invariant: 'Positions at index >= W are ignored by the caller.',
     formula: 'return write = 3 ✓',
     highlights: [
       { target: 'cell:0', kind: 'confirmed' },
@@ -110,21 +125,25 @@ const steps: TeachingStep[] = [
 ---
 
 <rd-viz>
-  <AlgorithmPlayer title="Read/Write Compaction — nums=[1,1,2,3,3]" steps={steps}>
+  <AlgorithmPlayer title="Read/Write Compaction — nums=[1, 1, 2, 3, 3]" steps={steps}>
     <div class="stats-row">
+      <div class="stat-box" data-teach-target="cmp-box">
+        <span class="stat-label">nums[R] vs nums[W−1]</span>
+        <span class="stat-val rd-cmp">—</span>
+      </div>
       <div class="stat-box" data-teach-target="kept-box">
-        <span class="stat-label">Kept length (write)</span>
+        <span class="stat-label">Kept length (W)</span>
         <span class="stat-val rd-kept">1</span>
       </div>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Array (green = nums[:write], W = write, R = read)</p>
+      <p class="anim-label">Array (green = nums[:W], W = write slot, R = read scan)</p>
       <div class="array-row">
         {nums.map((n, i) => (
           <div class="array-col">
-            <div class="array-cell rd-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-              <span class="cell-val rd-val">{n}</span>
+            <div class="array-cell rd-cell" data-idx={i}>
+              <span class="cell-val rd-val" data-teach-target={`cell:${i}`}>{n}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row">
@@ -143,12 +162,14 @@ const steps: TeachingStep[] = [
     cells!: HTMLElement[];
     vals!: HTMLElement[];
     ptrs!: HTMLElement[];
+    cmpEl!: HTMLElement | null;
     keptEl!: HTMLElement | null;
     keptBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.rd-cell'));
       this.vals = Array.from(this.querySelectorAll('.rd-val'));
       this.ptrs = Array.from(this.querySelectorAll('[data-rd-ptr]'));
+      this.cmpEl = this.querySelector('.rd-cmp');
       this.keptEl = this.querySelector('.rd-kept');
       this.keptBox = this.querySelector('[data-teach-target="kept-box"]');
 
@@ -156,19 +177,22 @@ const steps: TeachingStep[] = [
         const step = e.detail.step;
 
         if (Array.isArray(step.arr) && this.vals.length === step.arr.length) {
-          step.arr.forEach((v: number, i: number) => { this.vals[i].textContent = String(v); });
+          step.arr.forEach((v: number, i: number) => {
+            this.vals[i].textContent = String(v);
+          });
         }
 
+        const keptLen = step.kept ?? 0;
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
           cell.className = 'array-cell rd-cell';
           if (step.phase === 'found') {
-            cell.classList.add(i < step.write ? 'found' : 'ignored-tail');
-          } else if (i < step.write) {
+            cell.classList.add(i < keptLen ? 'found' : 'ignored-tail');
+          } else if (i < keptLen) {
             cell.classList.add('found');
           } else if (i === step.read) {
             cell.classList.add('read-ptr');
-          } else if (i >= step.write && i < step.read) {
+          } else if (i >= keptLen && i < step.read) {
             cell.classList.add('scanned');
           }
         });
@@ -176,11 +200,17 @@ const steps: TeachingStep[] = [
         this.ptrs.forEach((el) => {
           const which = el.dataset.rdPtr;
           const idx = Number(el.dataset.idx);
-          const at = which === 'write' ? step.write : step.read;
+          const at =
+            which === 'write'
+              ? step.phase === 'found'
+                ? -1
+                : step.write
+              : step.read;
           el.classList.toggle('hidden', at !== idx);
         });
 
-        if (this.keptEl) this.keptEl.textContent = String(step.kept ?? 0);
+        if (this.cmpEl) this.cmpEl.textContent = step.cmp ?? '—';
+        if (this.keptEl) this.keptEl.textContent = String(keptLen);
         this.keptBox?.classList.toggle('success-box', step.phase === 'found');
       });
     }
@@ -230,8 +260,8 @@ const steps: TeachingStep[] = [
   }
 
   .stat-box.success-box {
-    border-color: var(--status-easy) !important;
-    background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
-  .stat-box.success-box .stat-val { color: var(--status-easy) !important; }
+  .stat-box.success-box .stat-val { color: var(--status-easy); }
 </style>

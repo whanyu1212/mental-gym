@@ -1,0 +1,291 @@
+---
+import AlgorithmPlayer from '../../framework/AlgorithmPlayer.astro';
+import type { TreeAnimSpec } from '../../../lib/teaching/noteAnimTypes';
+
+interface Props {
+  spec: TreeAnimSpec;
+}
+
+const { spec } = Astro.props;
+const nodeById = Object.fromEntries(spec.nodes.map((n) => [n.id, n]));
+---
+
+<note-tree-player data-nodes={JSON.stringify(spec.nodes)} data-edges={JSON.stringify(spec.edges)}>
+  <AlgorithmPlayer title={spec.title} steps={spec.steps}>
+    <div class="stats-row ntp-stats"></div>
+
+    <div class="anim-row">
+      {spec.caption && <p class="anim-label">{spec.caption}</p>}
+      <div class="ntp-canvas-wrap">
+        <svg class="ntp-svg" viewBox="0 0 100 72" role="img" aria-label={spec.title}>
+          <g class="ntp-edges">
+            {spec.edges.map((edge) => {
+              const a = nodeById[edge.from];
+              const b = nodeById[edge.to];
+              if (!a || !b) return null;
+              return (
+                <line
+                  class={`ntp-edge ${edge.dashed ? 'is-dashed' : ''}`}
+                  data-edge={`${edge.from}->${edge.to}`}
+                  x1={a.x}
+                  y1={a.y}
+                  x2={b.x}
+                  y2={b.y}
+                />
+              );
+            })}
+          </g>
+          <g class="ntp-nodes">
+            {spec.nodes.map((node) => (
+              <g class="ntp-node" data-id={node.id} transform={`translate(${node.x}, ${node.y})`}>
+                <circle class="ntp-circle" r="5.6" />
+                <text class="ntp-text" dy="0.35em" text-anchor="middle">{node.label}</text>
+                <text class="ntp-badge" y="-8.2" text-anchor="middle"></text>
+              </g>
+            ))}
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div class="anim-row ntp-aux-wrap hidden">
+      <p class="anim-label ntp-aux-label">Aux</p>
+      <div class="hashmap-row ntp-aux"></div>
+    </div>
+  </AlgorithmPlayer>
+</note-tree-player>
+
+<script>
+  import type { TreeStep, StatItem } from '../../../lib/teaching/noteAnimTypes';
+  import { escapeHtml } from '../../../lib/teaching/escapeHtml';
+
+  class NoteTreePlayer extends HTMLElement {
+    statsEl!: HTMLElement | null;
+    auxWrap!: HTMLElement | null;
+    auxLabel!: HTMLElement | null;
+    auxEl!: HTMLElement | null;
+    nodeEls!: Map<string, SVGGElement>;
+    edgeEls!: Map<string, SVGLineElement>;
+    defaultLabels!: Map<string, string>;
+    ac?: AbortController;
+
+    connectedCallback() {
+      this.ac?.abort();
+      this.ac = new AbortController();
+      this.statsEl = this.querySelector('.ntp-stats');
+      this.auxWrap = this.querySelector('.ntp-aux-wrap');
+      this.auxLabel = this.querySelector('.ntp-aux-label');
+      this.auxEl = this.querySelector('.ntp-aux');
+
+      this.nodeEls = new Map();
+      this.defaultLabels = new Map();
+      this.querySelectorAll<SVGGElement>('.ntp-node').forEach((g) => {
+        const id = g.dataset.id;
+        if (id) {
+          this.nodeEls.set(id, g);
+          this.defaultLabels.set(id, g.querySelector('.ntp-text')?.textContent ?? '');
+        }
+      });
+
+      this.edgeEls = new Map();
+      this.querySelectorAll<SVGLineElement>('.ntp-edge').forEach((line) => {
+        const key = line.dataset.edge;
+        if (key) this.edgeEls.set(key, line);
+      });
+
+      this.addEventListener('step-change', (e: Event) => {
+        const step = (e as CustomEvent<{ step: TreeStep }>).detail.step;
+
+        if (this.statsEl) {
+          const stats: StatItem[] = step.stats ?? [];
+          this.statsEl.innerHTML = stats
+            .map(
+              (st) =>
+                `<div class="stat-box ntp-stat tone-${escapeHtml(st.tone ?? 'default')}">` +
+                `<span class="stat-label">${escapeHtml(st.label)}</span>` +
+                `<span class="stat-val">${escapeHtml(st.value)}</span>` +
+                `</div>`,
+            )
+            .join('');
+        }
+
+        const hidden = new Set(step.hiddenNodes ?? []);
+        const states = step.nodeStates ?? {};
+        const overrides = step.nodeLabels ?? {};
+        const badges = step.nodeBadges ?? {};
+
+        this.nodeEls.forEach((g, id) => {
+          const st = states[id] ?? 'default';
+          g.setAttribute('class', `ntp-node state-${st}${hidden.has(id) ? ' is-hidden' : ''}`);
+          const txt = g.querySelector('.ntp-text');
+          if (txt) txt.textContent = overrides[id] ?? this.defaultLabels.get(id) ?? '';
+          const badge = g.querySelector('.ntp-badge');
+          if (badge) badge.textContent = badges[id] ?? '';
+        });
+
+        const activeEdges = new Set(step.activeEdges ?? []);
+        this.edgeEls.forEach((line, key) => {
+          const [from, to] = key.split('->');
+          const hide = hidden.has(from) || hidden.has(to);
+          line.classList.toggle('is-active', activeEdges.has(key));
+          line.classList.toggle('is-hidden', hide);
+        });
+
+        if (this.auxWrap && this.auxEl) {
+          const items = step.auxItems;
+          if (!items || items.length === 0) {
+            this.auxWrap.classList.add('hidden');
+          } else {
+            this.auxWrap.classList.remove('hidden');
+            if (this.auxLabel) this.auxLabel.textContent = step.auxLabel ?? 'State';
+            this.auxEl.innerHTML = items
+              .map(
+                (it) =>
+                  `<span class="hashmap-entry ntp-aux-${escapeHtml(it.tone ?? 'default')}">${escapeHtml(it.text)}</span>`,
+              )
+              .join('');
+          }
+        }
+      }, { signal: this.ac.signal });
+    }
+
+    disconnectedCallback() {
+      this.ac?.abort();
+    }
+  }
+
+  if (!customElements.get('note-tree-player')) {
+    customElements.define('note-tree-player', NoteTreePlayer);
+  }
+</script>
+
+<style>
+  note-tree-player { display: block; }
+
+  .ntp-stats {
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .ntp-stats :global(.ntp-stat .stat-val) { font-size: var(--fs-fine); }
+  .ntp-stats :global(.tone-accent .stat-val) { color: var(--accent); }
+  .ntp-stats :global(.tone-easy) {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+  .ntp-stats :global(.tone-easy .stat-val) { color: var(--status-easy); }
+  .ntp-stats :global(.tone-info .stat-val) { color: var(--status-info); }
+  .ntp-stats :global(.tone-medium .stat-val) { color: var(--status-medium); }
+  .ntp-stats :global(.tone-hard) {
+    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
+  }
+  .ntp-stats :global(.tone-hard .stat-val) { color: var(--status-hard); }
+
+  .ntp-canvas-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 0.5rem 0.25rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-strong);
+  }
+
+  .ntp-svg {
+    width: min(440px, 100%);
+    height: auto;
+    overflow: visible;
+  }
+
+  .ntp-edge {
+    stroke: var(--border);
+    stroke-width: 0.9;
+    transition: stroke 0.2s, stroke-width 0.2s, opacity 0.2s;
+  }
+
+  .ntp-edge.is-dashed { stroke-dasharray: 2.2 1.6; }
+  .ntp-edge.is-active { stroke: var(--accent); stroke-width: 1.5; }
+  .ntp-edge.is-hidden { opacity: 0.1; }
+
+  .ntp-node { transition: opacity 0.2s; }
+  .ntp-node.is-hidden { opacity: 0.14; }
+
+  .ntp-circle {
+    fill: var(--surface-base);
+    stroke: var(--border);
+    stroke-width: 0.9;
+    transition: fill 0.2s, stroke 0.2s, stroke-width 0.2s;
+  }
+
+  .ntp-text {
+    fill: var(--text);
+    font-family: var(--font-mono);
+    font-size: 4.1px;
+    font-weight: 700;
+  }
+
+  .ntp-badge {
+    fill: var(--accent);
+    font-family: var(--font-mono);
+    font-size: 3.1px;
+    font-weight: 700;
+  }
+
+  .ntp-node.state-active .ntp-circle {
+    fill: var(--accent-dim);
+    stroke: var(--accent);
+    stroke-width: 1.4;
+  }
+  .ntp-node.state-active .ntp-text { fill: var(--accent); }
+
+  .ntp-node.state-confirmed .ntp-circle {
+    fill: color-mix(in srgb, var(--status-easy) 20%, var(--surface-base));
+    stroke: var(--status-easy);
+    stroke-width: 1.3;
+  }
+  .ntp-node.state-confirmed .ntp-text { fill: var(--status-easy); }
+
+  .ntp-node.state-compare .ntp-circle {
+    fill: color-mix(in srgb, var(--status-info) 18%, var(--surface-base));
+    stroke: var(--status-info);
+    stroke-width: 1.2;
+  }
+  .ntp-node.state-compare .ntp-text { fill: var(--status-info); }
+
+  .ntp-node.state-write .ntp-circle {
+    fill: color-mix(in srgb, var(--status-medium) 18%, var(--surface-base));
+    stroke: var(--status-medium);
+    stroke-width: 1.2;
+  }
+  .ntp-node.state-write .ntp-text { fill: var(--status-medium); }
+
+  .ntp-node.state-discard .ntp-circle {
+    fill: color-mix(in srgb, var(--status-hard) 18%, var(--surface-base));
+    stroke: var(--status-hard);
+    stroke-dasharray: 1.8 1.2;
+  }
+  .ntp-node.state-discard .ntp-text { fill: var(--status-hard); }
+
+  .ntp-node.state-visited .ntp-circle { opacity: 0.72; }
+  .ntp-node.state-muted { opacity: 0.35; }
+
+  .ntp-aux-wrap { margin-top: 0.9rem; }
+  .ntp-aux-wrap.hidden { display: none; }
+
+  .ntp-aux :global(.ntp-aux-active) {
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+    background: var(--accent-dim) !important;
+  }
+  .ntp-aux :global(.ntp-aux-confirmed) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+  .ntp-aux :global(.ntp-aux-discard) {
+    border-color: var(--status-hard) !important;
+    color: var(--status-hard) !important;
+    background: color-mix(in srgb, var(--status-hard) 12%, transparent) !important;
+    text-decoration: line-through;
+  }
+</style>

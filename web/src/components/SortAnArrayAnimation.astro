@@ -2,181 +2,157 @@
 import type { TeachingStep } from '../lib/teaching/types';
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 
-const nums = [5, 2, 3, 1];
-
 const steps: TeachingStep[] = [
   {
     phase: 'init',
-    arrFull: [5, 2, 3, 1],
-    segment: [],
-    l: -1,
-    r: -1,
+    activeNode: 'root',
+    tree: { root: [5, 2, 3, 1], left: null, right: null, l0: null, l1: null, r0: null, r1: null },
+    mergeView: null,
+    action: 'compare',
+    exp: 'Merge Sort (O(n log n)): recursively split the array in half until size-1 leaves, then merge sorted halves back upward using two pointers.',
+    reason: 'Halving creates log₂(n) levels, and each level merges n total elements in O(n) → O(n log n) guaranteed.',
+    invariant: 'Every node returning upward is sorted.',
+    formula: 'T(n) = 2T(n/2) + O(n) = O(n log n)',
+    highlights: [{ target: 'node-root', kind: 'focus' }],
+  },
+  {
+    phase: 'split',
+    activeNode: 'left',
+    tree: { root: [5, 2, 3, 1], left: [5, 2], right: [3, 1], l0: null, l1: null, r0: null, r1: null },
+    mergeView: null,
+    action: 'shrink',
+    exp: 'Split root [5, 2, 3, 1] at mid into left half [5, 2] and right half [3, 1]. Recurse into left half first.',
+    reason: 'Dividing in half keeps the recursion depth logarithmic.',
+    invariant: 'Splitting does O(1) index math per call.',
+    formula: 'mid = (0 + 3) // 2 = 1 → [5, 2] | [3, 1]',
+    highlights: [
+      { target: 'node-left', kind: 'compare' },
+      { target: 'node-right', kind: 'focus' },
+    ],
+  },
+  {
+    phase: 'split',
+    activeNode: 'l-leaves',
+    tree: { root: [5, 2, 3, 1], left: [5, 2], right: [3, 1], l0: [5], l1: [2], r0: null, r1: null },
+    mergeView: null,
+    action: 'shrink',
+    exp: 'Split [5, 2] into base-case leaves [5] and [2]. Any length-1 array is trivially sorted!',
+    reason: 'Recursion stops at size 1.',
+    invariant: 'Leaves [5] and [2] are sorted.',
+    formula: 'len == 1 → base case',
+    highlights: [
+      { target: 'node-l0', kind: 'focus' },
+      { target: 'node-l1', kind: 'focus' },
+    ],
+  },
+  {
+    phase: 'merge',
+    activeNode: 'left',
+    tree: { root: [5, 2, 3, 1], left: [2, 5], right: [3, 1], l0: [5], l1: [2], r0: null, r1: null },
+    mergeView: { left: [5], right: [2], lp: 0, rp: 0, out: [2, 5], note: '2 < 5 → take 2, then 5' },
     action: 'write',
-    exp: 'Start Merge Sort. Recursively split until single elements, then merge back in order.',
-    reason: 'Divide-and-conquer reduces sorting into smaller sorted merges.',
-    invariant: 'After each merge, the merged range is sorted.',
-    formula: 'T(n) = 2T(n/2) + O(n)',
-    decision: 'Begin with full range [0..3].',
-    targets: ['phase-box', 'main-box', 'focus-box', 'rule-box'],
-  },
-
-  {
-    phase: 'split',
-    arrFull: [5, 2, 3, 1],
-    segment: [5, 2],
-    l: 0,
-    r: 1,
-    action: 'shrink',
-    exp: 'Split left half: [5, 2].',
-    reason: 'First recursion step divides the array into two halves.',
-    invariant: 'Split preserves element order within each segment.',
-    formula: 'mid = (l+r)//2',
-    decision: 'Recurse on left half.',
-    targets: ['main-0', 'main-1', 'focus-box'],
+    exp: 'Merge [5] and [2]: compare heads (2 < 5) → sorted left half becomes [2, 5].',
+    reason: 'Merging two sorted lists always picks the smaller head first.',
+    invariant: 'Left subtree now returns sorted [2, 5].',
+    formula: 'merge([5], [2]) = [2, 5]',
+    highlights: [
+      { target: 'node-left', kind: 'confirmed' },
+      { target: 'merge-box', kind: 'write' },
+    ],
   },
   {
     phase: 'split',
-    arrFull: [5, 2, 3, 1],
-    segment: [5],
-    l: 0,
-    r: 0,
+    activeNode: 'r-leaves',
+    tree: { root: [5, 2, 3, 1], left: [2, 5], right: [3, 1], l0: [5], l1: [2], r0: [3], r1: [1] },
+    mergeView: null,
     action: 'shrink',
-    exp: 'Split left again: [5].',
-    reason: 'Single element segment is already sorted.',
-    invariant: 'Base case size 1 needs no sorting.',
-    formula: 'if l == r -> return',
-    decision: 'Left base case reached.',
-    targets: ['main-0', 'focus-box'],
+    exp: 'Split right half [3, 1] into base-case leaves [3] and [1].',
+    reason: 'Same divide step on the right branch.',
+    invariant: 'Leaves [3] and [1] are trivially sorted.',
+    formula: 'split [3, 1] → [3] | [1]',
+    highlights: [
+      { target: 'node-r0', kind: 'focus' },
+      { target: 'node-r1', kind: 'focus' },
+    ],
   },
-  {
-    phase: 'split',
-    arrFull: [5, 2, 3, 1],
-    segment: [2],
-    l: 1,
-    r: 1,
-    action: 'shrink',
-    exp: 'Split right of left half: [2].',
-    reason: 'Second base case for left branch.',
-    invariant: 'Both children are now individually sorted.',
-    formula: 'size 1 is sorted',
-    decision: 'Ready to merge [5] and [2].',
-    targets: ['main-1', 'focus-box'],
-  },
-
   {
     phase: 'merge',
-    arrFull: [2, 5, 3, 1],
-    segment: [2, 5],
-    l: 0,
-    r: 1,
-    action: 'expand',
-    exp: 'Merge [5] and [2] -> [2, 5].',
-    reason: 'Pick smaller head first while merging two sorted lists.',
-    invariant: 'Merged range [0..1] is sorted after this step.',
-    formula: 'merge two sorted arrays in O(k)',
-    decision: 'Update indices 0..1 to [2,5].',
-    targets: ['main-0', 'main-1', 'focus-box'],
+    activeNode: 'right',
+    tree: { root: [5, 2, 3, 1], left: [2, 5], right: [1, 3], l0: [5], l1: [2], r0: [3], r1: [1] },
+    mergeView: { left: [3], right: [1], lp: 0, rp: 0, out: [1, 3], note: '1 < 3 → take 1, then 3' },
+    action: 'write',
+    exp: 'Merge [3] and [1]: compare heads (1 < 3) → sorted right half becomes [1, 3]. Both halves are now sorted!',
+    reason: 'Now root can merge [2, 5] and [1, 3] in linear time.',
+    invariant: 'Left = [2, 5] and Right = [1, 3] are both sorted.',
+    formula: 'merge([3], [1]) = [1, 3]',
+    highlights: [
+      { target: 'node-right', kind: 'confirmed' },
+      { target: 'merge-box', kind: 'write' },
+    ],
   },
-
-  {
-    phase: 'split',
-    arrFull: [2, 5, 3, 1],
-    segment: [3, 1],
-    l: 2,
-    r: 3,
-    action: 'shrink',
-    exp: 'Split right half: [3, 1].',
-    reason: 'Process the other half recursively.',
-    invariant: 'Unprocessed ranges keep original relative order.',
-    formula: 'recurse on right half',
-    decision: 'Split [2..3].',
-    targets: ['main-2', 'main-3', 'focus-box'],
-  },
-  {
-    phase: 'split',
-    arrFull: [2, 5, 3, 1],
-    segment: [3],
-    l: 2,
-    r: 2,
-    action: 'shrink',
-    exp: 'Split left of right half: [3].',
-    reason: 'Base case reached for index 2.',
-    invariant: 'Single item is sorted.',
-    formula: 'size 1',
-    decision: 'Hold [3].',
-    targets: ['main-2', 'focus-box'],
-  },
-  {
-    phase: 'split',
-    arrFull: [2, 5, 3, 1],
-    segment: [1],
-    l: 3,
-    r: 3,
-    action: 'shrink',
-    exp: 'Split right of right half: [1].',
-    reason: 'Base case reached for index 3.',
-    invariant: 'Both subsegments ready to merge.',
-    formula: 'size 1',
-    decision: 'Prepare merge [3] and [1].',
-    targets: ['main-3', 'focus-box'],
-  },
-
   {
     phase: 'merge',
-    arrFull: [2, 5, 1, 3],
-    segment: [1, 3],
-    l: 2,
-    r: 3,
-    action: 'expand',
-    exp: 'Merge [3] and [1] -> [1, 3].',
-    reason: 'Sorted merge places 1 before 3.',
-    invariant: 'Range [2..3] is now sorted.',
-    formula: 'merge([3],[1]) = [1,3]',
-    decision: 'Update indices 2..3 to [1,3].',
-    targets: ['main-2', 'main-3', 'focus-box'],
+    activeNode: 'root',
+    tree: { root: [1, 2, 3, 1], left: [2, 5], right: [1, 3], l0: [5], l1: [2], r0: [3], r1: [1] },
+    mergeView: { left: [2, 5], right: [1, 3], lp: 0, rp: 0, out: [1], note: 'L=2 vs R=1 → pick 1 (R++)' },
+    action: 'compare',
+    exp: 'Final merge — step 1: compare L = 2 vs R = 1. 1 is smaller → write 1 to output and advance R to 3.',
+    reason: 'Two-pointer merge advances only the pointer whose value was chosen.',
+    invariant: 'Output prefix [1] is sorted.',
+    formula: '2 vs 1 → pick 1, R++',
+    highlights: [{ target: 'merge-box', kind: 'compare' }],
   },
-
   {
     phase: 'merge',
-    arrFull: [1, 2, 3, 5],
-    segment: [1, 2, 3, 5],
-    l: 0,
-    r: 3,
-    action: 'expand',
-    exp: 'Final merge: [2, 5] and [1, 3] -> [1, 2, 3, 5].',
-    reason: 'Merging two sorted halves gives globally sorted array.',
-    invariant: 'Whole range [0..3] becomes sorted.',
-    formula: 'merge([2,5],[1,3]) = [1,2,3,5]',
-    decision: 'Finish global merge.',
-    targets: ['main-0', 'main-1', 'main-2', 'main-3', 'focus-box', 'main-box'],
+    activeNode: 'root',
+    tree: { root: [1, 2, 3, 1], left: [2, 5], right: [1, 3], l0: [5], l1: [2], r0: [3], r1: [1] },
+    mergeView: { left: [2, 5], right: [1, 3], lp: 0, rp: 1, out: [1, 2], note: 'L=2 vs R=3 → pick 2 (L++)' },
+    action: 'compare',
+    exp: 'Final merge — step 2: compare L = 2 vs R = 3. 2 is smaller → write 2 and advance L to 5.',
+    reason: 'Each comparison emits one element in final sorted order.',
+    invariant: 'Output prefix [1, 2] is sorted.',
+    formula: '2 vs 3 → pick 2, L++',
+    highlights: [{ target: 'merge-box', kind: 'compare' }],
+  },
+  {
+    phase: 'merge',
+    activeNode: 'root',
+    tree: { root: [1, 2, 3, 5], left: [2, 5], right: [1, 3], l0: [5], l1: [2], r0: [3], r1: [1] },
+    mergeView: { left: [2, 5], right: [1, 3], lp: 1, rp: 1, out: [1, 2, 3, 5], note: 'L=5 vs R=3 → pick 3, then flush 5' },
+    action: 'write',
+    exp: 'Final merge — step 3: compare L = 5 vs R = 3 → write 3 (right exhausted), then flush remaining left element 5 → [1, 2, 3, 5]!',
+    reason: 'When one half empties, the leftover tail of the other half is already sorted and appends directly.',
+    invariant: 'Root now holds the fully sorted array [1, 2, 3, 5].',
+    formula: '5 vs 3 → pick 3, flush [5] → [1, 2, 3, 5]',
+    highlights: [
+      { target: 'node-root', kind: 'confirmed' },
+      { target: 'merge-box', kind: 'write' },
+    ],
   },
   {
     phase: 'done',
-    arrFull: [1, 2, 3, 5],
-    segment: [],
-    l: -1,
-    r: -1,
+    activeNode: 'root',
+    tree: { root: [1, 2, 3, 5], left: [2, 5], right: [1, 3], l0: [5], l1: [2], r0: [3], r1: [1] },
+    mergeView: null,
     action: 'confirm',
-    exp: 'Array is fully sorted.',
-    reason: 'All recursive merges completed.',
-    invariant: 'Final array is non-decreasing.',
-    formula: '[1,2,3,5]',
-    decision: 'Return sorted array.',
-    targets: ['main-box', 'result-box'],
+    exp: 'Done! [5, 2, 3, 1] is sorted into [1, 2, 3, 5] in O(n log n) worst-case time and O(n) auxiliary space.',
+    reason: 'Every level of the tree merges all n items in O(n), across log₂(n) levels.',
+    invariant: 'Final array is stably sorted.',
+    formula: 'return [1, 2, 3, 5] ✓',
+    highlights: [
+      { target: 'node-root', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
 
 <sort-array-visuals>
-  <AlgorithmPlayer title="Merge Sort (O(N log N))" steps={steps}>
+  <AlgorithmPlayer title="Merge Sort — Split/Merge Tree & Two-Pointer Merge" steps={steps}>
     <div class="stats-row sa-meta-row">
       <div class="stat-box sa-phase-box" data-teach-target="phase-box">
         <span class="stat-label">Phase</span>
         <span class="stat-val sa-phase-val">init</span>
-      </div>
-      <div class="stat-box sa-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">split to size 1, then merge sorted halves</span>
       </div>
       <div class="stat-box sa-result-box" data-teach-target="result-box">
         <span class="stat-label">Status</span>
@@ -184,24 +160,33 @@ const steps: TeachingStep[] = [
       </div>
     </div>
 
-    <div class="anim-row sa-layout">
-      <div class="sa-main-wrap" data-teach-target="main-box">
-        <p class="anim-label">Current Array State</p>
-        <div class="array-row sa-main-array">
-          {nums.map((num, i) => (
-            <div class="array-col">
-              <div class="array-cell sa-cell" data-idx={i} data-teach-target={`main-${i}`}>
-                <span class="cell-val">{num}</span>
-                <span class="cell-idx">{i}</span>
-              </div>
-            </div>
-          ))}
+    <div class="anim-row sa-tree-wrap">
+      <p class="anim-label">Recursion Tree (top = root, bottom = size-1 leaves)</p>
+      <div class="sa-tree">
+        <div class="sa-level">
+          <div class="sa-node" data-node="root" data-teach-target="node-root"></div>
+        </div>
+        <div class="sa-connectors" aria-hidden="true"><span>↙</span><span>↘</span></div>
+        <div class="sa-level sa-level-2">
+          <div class="sa-node" data-node="left" data-teach-target="node-left"></div>
+          <div class="sa-node" data-node="right" data-teach-target="node-right"></div>
+        </div>
+        <div class="sa-connectors sa-conn-4" aria-hidden="true">
+          <span>↙</span><span>↘</span><span>↙</span><span>↘</span>
+        </div>
+        <div class="sa-level sa-level-4">
+          <div class="sa-node" data-node="l0" data-teach-target="node-l0"></div>
+          <div class="sa-node" data-node="l1" data-teach-target="node-l1"></div>
+          <div class="sa-node" data-node="r0" data-teach-target="node-r0"></div>
+          <div class="sa-node" data-node="r1" data-teach-target="node-r1"></div>
         </div>
       </div>
+    </div>
 
-      <div class="sa-focus-wrap">
-        <p class="anim-label sa-action-label">Focus Segment</p>
-        <div class="array-row sa-focus-array" data-teach-target="focus-box"></div>
+    <div class="anim-row sa-merge-wrap" data-teach-target="merge-box">
+      <p class="anim-label">Two-Pointer Merge Detail</p>
+      <div class="sa-merge-stage">
+        <span class="sa-empty">Step into a merge to see L / R head comparisons</span>
       </div>
     </div>
   </AlgorithmPlayer>
@@ -209,17 +194,18 @@ const steps: TeachingStep[] = [
 
 <script>
   class SortArrayVisuals extends HTMLElement {
-    mainCells!: HTMLElement[];
-    focusArray!: HTMLElement | null;
-    actionLabel!: HTMLElement | null;
+    nodeEls!: Map<string, HTMLElement>;
+    mergeStage!: HTMLElement | null;
     phaseVal!: HTMLElement | null;
     statusVal!: HTMLElement | null;
     phaseBox!: HTMLElement | null;
     resultBox!: HTMLElement | null;
     connectedCallback() {
-      this.mainCells = Array.from(this.querySelectorAll('.sa-cell'));
-      this.focusArray = this.querySelector('.sa-focus-array');
-      this.actionLabel = this.querySelector('.sa-action-label');
+      this.nodeEls = new Map();
+      this.querySelectorAll<HTMLElement>('.sa-node').forEach((el) => {
+        if (el.dataset.node) this.nodeEls.set(el.dataset.node, el);
+      });
+      this.mergeStage = this.querySelector('.sa-merge-stage');
       this.phaseVal = this.querySelector('.sa-phase-val');
       this.statusVal = this.querySelector('.sa-status-val');
       this.phaseBox = this.querySelector('.sa-phase-box');
@@ -230,61 +216,58 @@ const steps: TeachingStep[] = [
 
         if (this.phaseVal) this.phaseVal.textContent = s.phase;
         if (this.statusVal) {
-          this.statusVal.textContent = s.phase === 'done' ? 'Complete' : 'In Progress';
+          this.statusVal.textContent = s.phase === 'done' ? 'Sorted ✓' : 'In Progress';
         }
 
         this.phaseBox?.classList.remove('split', 'merge', 'done');
         if (s.phase === 'split') this.phaseBox?.classList.add('split');
         if (s.phase === 'merge') this.phaseBox?.classList.add('merge');
         if (s.phase === 'done') this.phaseBox?.classList.add('done');
+        this.resultBox?.classList.toggle('confirmed', s.phase === 'done');
 
-        this.resultBox?.classList.remove('confirmed');
-        if (s.phase === 'done') this.resultBox?.classList.add('confirmed');
-
-        this.mainCells.forEach((cell, i) => {
-          const valSpan = cell.querySelector('.cell-val');
-          if (!valSpan) return;
-
-          valSpan.textContent = String(s.arrFull[i]);
-          valSpan.className = 'cell-val';
-
-          if (s.phase === 'done') {
-            valSpan.classList.add('success-val');
-          } else if (s.l !== -1 && i >= s.l && i <= s.r) {
-            if (s.phase === 'split') valSpan.classList.add('active-split');
-            if (s.phase === 'merge') valSpan.classList.add('active-merge');
-          } else {
-            valSpan.classList.add('visited');
+        const tree = s.tree ?? {};
+        this.nodeEls.forEach((el, key) => {
+          const vals: number[] | null = tree[key] ?? null;
+          el.className = 'sa-node';
+          if (!vals) {
+            el.classList.add('is-hidden-node');
+            el.innerHTML = '';
+            return;
           }
+          el.innerHTML = vals.map((v) => `<span class="sa-chip">${v}</span>`).join('');
+
+          const isActive =
+            s.activeNode === key ||
+            (s.activeNode === 'l-leaves' && (key === 'l0' || key === 'l1')) ||
+            (s.activeNode === 'r-leaves' && (key === 'r0' || key === 'r1'));
+          if (s.phase === 'done' && key === 'root') el.classList.add('node-done');
+          else if (isActive && s.phase === 'split') el.classList.add('node-split');
+          else if (isActive && s.phase === 'merge') el.classList.add('node-merge');
         });
 
-        if (!this.focusArray || !this.actionLabel) return;
-
-        if (s.phase === 'init' || s.phase === 'done' || !s.segment || s.segment.length === 0) {
-          this.focusArray.innerHTML = "<span class='sa-empty'>None</span>";
-          this.actionLabel.textContent = s.phase === 'done' ? 'Done!' : 'Starting...';
-          this.actionLabel.classList.remove('split', 'merge');
-          if (s.phase === 'done') this.actionLabel.classList.add('done');
-          else this.actionLabel.classList.remove('done');
-          this.focusArray.classList.remove('split', 'merge');
-        } else {
-          this.actionLabel.textContent = s.phase === 'split' ? 'Splitting' : 'Merging';
-          this.actionLabel.classList.remove('done');
-          this.actionLabel.classList.toggle('split', s.phase === 'split');
-          this.actionLabel.classList.toggle('merge', s.phase === 'merge');
-
-          this.focusArray.classList.toggle('split', s.phase === 'split');
-          this.focusArray.classList.toggle('merge', s.phase === 'merge');
-
-          this.focusArray.innerHTML = s.segment
-            .map((num) => {
-              return `
-                <div class="array-cell">
-                  <span class="cell-val ${s.phase === 'split' ? 'focus-split' : 'focus-merge'}">${num}</span>
-                </div>
-              `;
-            })
-            .join('');
+        if (this.mergeStage) {
+          const mv = s.mergeView;
+          if (!mv) {
+            this.mergeStage.innerHTML =
+              "<span class='sa-empty'>No active merge on this step</span>";
+          } else {
+            const renderHalf = (arr: number[], ptr: number, tag: string) =>
+              `<div class="sa-half"><span class="sa-half-lbl">${tag}</span>` +
+              arr
+                .map(
+                  (v, i) =>
+                    `<span class="sa-chip ${i === ptr ? 'sa-chip-ptr' : i < ptr ? 'sa-chip-done' : ''}">${v}</span>`,
+                )
+                .join('') +
+              `</div>`;
+            const outHtml =
+              `<div class="sa-half"><span class="sa-half-lbl">Out</span>` +
+              mv.out.map((v: number) => `<span class="sa-chip sa-chip-out">${v}</span>`).join('') +
+              `</div>`;
+            this.mergeStage.innerHTML =
+              `<div class="sa-merge-row">${renderHalf(mv.left, mv.lp, 'L')}<span class="sa-vs">+</span>${renderHalf(mv.right, mv.rp, 'R')}<span class="sa-vs">→</span>${outHtml}</div>` +
+              `<p class="sa-merge-note">${mv.note}</p>`;
+          }
         }
       });
     }
@@ -304,137 +287,169 @@ const steps: TeachingStep[] = [
     margin-bottom: 1rem;
   }
 
-  .sa-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
-  }
-
-  .sa-phase-box.split {
-    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
-  }
-
-  .sa-phase-box.merge {
-    border-color: color-mix(in srgb, var(--status-info) 55%, transparent);
-  }
-
-  .sa-phase-box.done {
-    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
-    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
-  }
-
+  .sa-phase-box.split { border-color: color-mix(in srgb, var(--status-hard) 55%, transparent); }
+  .sa-phase-box.merge { border-color: color-mix(in srgb, var(--status-info) 55%, transparent); }
+  .sa-phase-box.done,
   .sa-result-box.confirmed {
     border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
     background: color-mix(in srgb, var(--status-easy) 12%, transparent);
   }
 
-  .sa-layout {
-    margin-bottom: 2rem;
+  .sa-tree {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2rem;
-  }
-
-  .sa-main-wrap,
-  .sa-focus-wrap {
-    width: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-  }
-
-  .sa-focus-wrap {
-    min-height: 100px;
-  }
-
-  .sa-action-label {
-    color: var(--accent);
-    transition: color 0.3s;
-  }
-
-  .sa-action-label.split {
-    color: var(--status-hard);
-  }
-
-  .sa-action-label.merge {
-    color: var(--status-info);
-  }
-
-  .sa-action-label.done {
-    color: var(--status-easy);
-  }
-
-  .sa-focus-array {
-    padding: 1rem;
+    gap: 0.25rem;
+    padding: 0.75rem 0.5rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
     background: var(--surface-strong);
-    border: 1px dashed var(--border);
-    border-radius: 4px;
-    min-width: 150px;
+  }
+
+  .sa-level {
+    display: flex;
     justify-content: center;
-    min-height: 4rem;
+    gap: 0.75rem;
+    width: 100%;
+    flex-wrap: wrap;
   }
 
-  .sa-focus-array.split {
-    border-color: var(--status-hard);
-  }
+  .sa-level-2 { gap: 2rem; }
+  .sa-level-4 { gap: 0.85rem; }
 
-  .sa-focus-array.merge {
-    border-color: var(--status-info);
-  }
-
-  .sa-empty {
+  .sa-connectors {
+    display: flex;
+    justify-content: center;
+    gap: 4.5rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
     color: var(--muted);
-    opacity: 0.5;
-    font-style: italic;
+    opacity: 0.55;
+    line-height: 1;
   }
 
-  .focus-split {
+  .sa-conn-4 { gap: 2.1rem; }
+
+  .sa-node {
+    display: inline-flex;
+    gap: 0.25rem;
+    padding: 0.35rem 0.45rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-base);
+    min-height: 2.2rem;
+    align-items: center;
+    transition: border-color 0.2s, background-color 0.2s, opacity 0.2s;
+  }
+
+  .sa-node.is-hidden-node {
+    opacity: 0.15;
+    border-style: dashed;
+    min-width: 2.5rem;
+  }
+
+  .sa-node.node-split {
     border-color: var(--status-hard);
-    color: var(--status-hard);
-    background: color-mix(in srgb, var(--status-hard) 15%, transparent);
-    animation: pop-in 0.2s;
+    background: color-mix(in srgb, var(--status-hard) 10%, var(--surface-base));
   }
 
-  .focus-merge {
+  .sa-node.node-merge {
     border-color: var(--status-info);
-    color: var(--status-info);
-    background: color-mix(in srgb, var(--status-info) 15%, transparent);
-    animation: pop-in 0.2s;
+    background: color-mix(in srgb, var(--status-info) 12%, var(--surface-base));
   }
 
-  .cell-val.visited {
+  .sa-node.node-done {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, var(--surface-base));
+  }
+
+  sort-array-visuals :global(.sa-chip) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-strong);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  sort-array-visuals :global(.sa-chip-ptr) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  sort-array-visuals :global(.sa-chip-done) {
     opacity: var(--dim-hard);
+    text-decoration: line-through;
   }
 
-  .cell-val.active-split {
-    border-color: var(--status-hard);
-    color: var(--status-hard);
-    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
-    transform: translateY(-4px);
+  sort-array-visuals :global(.sa-chip-out) {
+    border-color: var(--status-easy);
+    color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, transparent);
   }
 
-  .cell-val.active-merge {
-    border-color: var(--status-info);
-    color: var(--status-info);
-    background: color-mix(in srgb, var(--status-info) 10%, transparent);
-    transform: translateY(4px);
+  .sa-merge-wrap {
+    margin-top: 1rem;
   }
 
-  .cell-val.success-val {
-    border-color: var(--status-easy) !important;
-    color: var(--status-easy) !important;
-    background: color-mix(in srgb, var(--status-easy) 15%, transparent) !important;
+  .sa-merge-stage {
+    padding: 0.75rem 1rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+    min-height: 4.2rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
   }
 
-  @keyframes pop-in {
-    from {
-      transform: scale(0.94);
-      opacity: var(--dim-soft);
-    }
+  .sa-merge-stage :global(.sa-merge-row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+  }
 
-    to {
-      transform: scale(1);
-      opacity: 1;
-    }
+  .sa-merge-stage :global(.sa-half) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .sa-merge-stage :global(.sa-half-lbl) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+    margin-right: 0.2rem;
+  }
+
+  .sa-merge-stage :global(.sa-vs) {
+    font-family: var(--font-mono);
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .sa-merge-stage :global(.sa-merge-note) {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--accent);
+  }
+
+  .sa-merge-stage :global(.sa-empty) {
+    color: var(--muted);
+    opacity: 0.55;
+    font-style: italic;
+    font-size: var(--fs-sm);
   }
 </style>

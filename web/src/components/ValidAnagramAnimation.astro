@@ -23,7 +23,7 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'phase-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
+      { target: 'formula-box', kind: 'focus' },
       { target: 'map-box', kind: 'focus' },
       { target: 'status-box', kind: 'focus' },
     ],
@@ -178,7 +178,7 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 't-box', kind: 'focus' },
       { target: 'phase-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
+      { target: 'formula-box', kind: 'focus' },
       { target: 'map-box', kind: 'focus' },
     ],
   },
@@ -572,8 +572,8 @@ const allKeys = ['a', 'g', 'm', 'n', 'r'];
 
   .cell-val.active-sub {
     border-color: var(--status-medium);
-    color: #e0bc5c;
-    background: var(--accent-dim);
+    color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 14%, transparent);
     transform: translateY(4px);
   }
 
@@ -585,8 +585,8 @@ const allKeys = ['a', 'g', 'm', 'n', 'r'];
 
   .highlight-sub {
     border-color: var(--status-medium) !important;
-    background: var(--accent-dim) !important;
-    color: #e0bc5c !important;
+    background: color-mix(in srgb, var(--status-medium) 14%, transparent) !important;
+    color: var(--status-medium) !important;
   }
 
   .zero-count {

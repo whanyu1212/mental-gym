@@ -1,0 +1,369 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+// Chain positions: 0 = dummy, 1..5 = [1, 2, 3, 4, 5], 6 = None
+const chain = [
+  { label: 'D', isDummy: true },
+  { label: '1', isDummy: false },
+  { label: '2', isDummy: false },
+  { label: '3', isDummy: false },
+  { label: '4', isDummy: false },
+  { label: '5', isDummy: false },
+  { label: '∅', isNull: true },
+];
+const n = 2;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    left: 0,
+    right: 1,
+    removed: -1,
+    phase: 'init',
+    action: 'write',
+    exp: 'Attach dummy → 1 → 2 → 3 → 4 → 5 → ∅. Start left at dummy (index 0) and right at head (index 1).',
+    reason: 'Starting left one step behind head handles removing the head node with the exact same relinking code.',
+    invariant: 'Gap between left and right starts at 1; we will widen it to n + 1 = 3.',
+    formula: 'dummy.next = head;  left = dummy, right = head',
+    highlights: [
+      { target: 'gap-box', kind: 'focus' },
+      { target: 'node-0', kind: 'focus' },
+      { target: 'node-1', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'advance-r-1',
+    left: 0,
+    right: 2,
+    removed: -1,
+    phase: 'gap',
+    action: 'expand',
+    exp: 'Advance right 1 of n=2 steps: right moves from 1 to 2 while left stays on dummy.',
+    reason: 'Building an exact fixed gap lets us locate the nth-from-end predecessor in a single pass.',
+    invariant: 'Gap (right − left) = 2.',
+    formula: 'step 1/2: right = right.next (node 2)',
+    highlights: [
+      { target: 'node-2', kind: 'write' },
+      { target: 'gap-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'advance-r-2',
+    left: 0,
+    right: 3,
+    removed: -1,
+    phase: 'gap',
+    action: 'expand',
+    exp: 'Advance right 2 of n=2 steps: right lands on node 3. The fixed gap is now n + 1 = 3 nodes!',
+    reason: 'When right eventually reaches ∅, left will sit exactly 3 steps behind ∅ — i.e., right BEFORE the 2nd node from the end.',
+    invariant: 'Fixed gap = n + 1 = 3 locked in.',
+    formula: 'step 2/2: right = node 3  (gap = 3)',
+    highlights: [
+      { target: 'node-3', kind: 'confirmed' },
+      { target: 'gap-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'walk-1',
+    left: 1,
+    right: 4,
+    removed: -1,
+    phase: 'walk',
+    action: 'compare',
+    exp: 'Move both pointers together: left → 1, right → 4. Gap stays 3.',
+    reason: 'Slide the rigid 3-step ruler toward the tail.',
+    invariant: 'right != None, so keep walking both pointers.',
+    formula: 'left = 1, right = 4  (gap = 3)',
+    highlights: [
+      { target: 'node-1', kind: 'focus' },
+      { target: 'node-4', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'walk-2',
+    left: 2,
+    right: 5,
+    removed: -1,
+    phase: 'walk',
+    action: 'compare',
+    exp: 'Move both together: left → 2, right → 5. Still not at None.',
+    reason: 'One more step puts right onto None.',
+    invariant: 'Gap stays 3.',
+    formula: 'left = 2, right = 5  (gap = 3)',
+    highlights: [
+      { target: 'node-2', kind: 'focus' },
+      { target: 'node-5', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'walk-3',
+    left: 3,
+    right: 6,
+    removed: -1,
+    phase: 'ready',
+    action: 'confirm',
+    exp: 'Move both together: right hits ∅ (None) and left lands on node 3 — the exact predecessor of target node 4!',
+    reason: 'Because gap == n + 1, left.next is guaranteed to be the nth node from the end (node 4).',
+    invariant: 'left = 3, left.next = 4 (target to remove).',
+    formula: 'right is None  ->  left.next (4) is 2nd from end',
+    highlights: [
+      { target: 'node-3', kind: 'confirmed' },
+      { target: 'node-4', kind: 'discard' },
+      { target: 'node-6', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'unlink',
+    left: 3,
+    right: 6,
+    removed: 4,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Rewire left.next = left.next.next (3 → 5), bypassing node 4! Return dummy.next = [1 → 2 → 3 → 5].',
+    reason: 'Single O(n) pass, O(1) extra space — no length pre-count required.',
+    invariant: 'Node 4 is unlinked; remaining chain is [1 → 2 → 3 → 5].',
+    formula: '3.next = 5;  return dummy.next',
+    highlights: [
+      { target: 'node-3', kind: 'confirmed' },
+      { target: 'node-4', kind: 'discard' },
+      { target: 'node-5', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<remove-nth-visuals>
+  <AlgorithmPlayer title={`head = [1 → 2 → 3 → 4 → 5], n = ${n} — Fixed-Gap Ruler`} steps={steps}>
+    <div class="stats-row rn-stats">
+      <div class="stat-box" data-teach-target="gap-box">
+        <span class="stat-label">Pointer Gap (R − L)</span>
+        <span class="stat-val rn-gap">1 (target n+1 = 3)</span>
+      </div>
+      <div class="stat-box rn-result-box" data-teach-target="result-box">
+        <span class="stat-label">Output</span>
+        <span class="stat-val rn-result">Advancing…</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Linked List — L stops at predecessor of the nth-from-end node when R reaches ∅</p>
+      <div class="rn-chain">
+        {chain.map((item, idx) => (
+          <>
+            <div class="rn-node-col" data-idx={idx}>
+              <div
+                class={`rn-node ${item.isDummy ? 'rn-dummy' : ''} ${item.isNull ? 'rn-null' : ''}`}
+                data-idx={idx}
+                data-teach-target={`node-${idx}`}
+              >
+                {item.label}
+              </div>
+              <span class="rn-sub">{item.isDummy ? 'dummy' : item.isNull ? 'None' : `pos ${idx}`}</span>
+              <div class="pointers-row rn-ptr-col" data-idx={idx}>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-r hidden">R</span>
+              </div>
+            </div>
+            {idx < chain.length - 1 && (
+              <span class="rn-arrow" data-arrow-idx={idx}>→</span>
+            )}
+          </>
+        ))}
+      </div>
+      <div class="rn-bypass-banner hidden">
+        <span>Bypass rewire:</span> <code>3.next = 5</code> <span>(node 4 unlinked)</span>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</remove-nth-visuals>
+
+<script>
+  class RemoveNthVisuals extends HTMLElement {
+    gapEl!: HTMLElement | null;
+    resultEl!: HTMLElement | null;
+    resultBox!: HTMLElement | null;
+    bypassBanner!: HTMLElement | null;
+    nodes!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+    arrows!: HTMLElement[];
+
+    connectedCallback() {
+      this.gapEl = this.querySelector('.rn-gap');
+      this.resultEl = this.querySelector('.rn-result');
+      this.resultBox = this.querySelector('.rn-result-box');
+      this.bypassBanner = this.querySelector('.rn-bypass-banner');
+      this.nodes = Array.from(this.querySelectorAll('.rn-node'));
+      this.ptrCols = Array.from(this.querySelectorAll('.rn-ptr-col'));
+      this.arrows = Array.from(this.querySelectorAll('.rn-arrow'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const gap = s.right - s.left;
+
+        if (this.gapEl) this.gapEl.textContent = `${gap} (target n+1 = 3)`;
+        if (this.resultEl) {
+          this.resultEl.textContent = s.phase === 'done' ? '[1, 2, 3, 5] ✓' : 'Scanning…';
+        }
+        this.resultBox?.classList.toggle('is-confirmed', s.phase === 'done');
+        this.bypassBanner?.classList.toggle('hidden', s.removed === -1);
+
+        this.nodes.forEach((node, idx) => {
+          node.classList.remove('is-left', 'is-right', 'is-between', 'is-removed');
+          if (idx === s.removed) {
+            node.classList.add('is-removed');
+          } else if (idx === s.left) {
+            node.classList.add('is-left');
+          } else if (idx === s.right) {
+            node.classList.add('is-right');
+          } else if (idx > s.left && idx < s.right) {
+            node.classList.add('is-between');
+          }
+        });
+
+        this.arrows.forEach((arrow, idx) => {
+          arrow.classList.toggle('is-cut', s.removed !== -1 && (idx === s.removed - 1 || idx === s.removed));
+        });
+
+        this.ptrCols.forEach((col, idx) => {
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', idx !== s.left);
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', idx !== s.right);
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('remove-nth-visuals')) {
+    customElements.define('remove-nth-visuals', RemoveNthVisuals);
+  }
+</script>
+
+<style>
+  remove-nth-visuals { display: block; }
+
+  .rn-stats { margin-bottom: 1.25rem; }
+
+  .rn-result-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+  .rn-result-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .rn-chain {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.3rem;
+    overflow-x: auto;
+    padding: 0.4rem 0;
+  }
+
+  .rn-node-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .rn-node {
+    width: 2.55rem;
+    height: 2.55rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-base);
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: var(--fs-base);
+    color: var(--text);
+    transition: border-color 0.2s, background-color 0.2s, opacity 0.2s, transform 0.2s;
+  }
+
+  .rn-dummy,
+  .rn-null {
+    border-style: dashed;
+    color: var(--muted);
+    background: var(--surface-strong);
+  }
+
+  .rn-node.is-left {
+    border-style: solid;
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 16%, var(--surface-base));
+    color: var(--status-info);
+    transform: translateY(-3px);
+  }
+
+  .rn-node.is-right {
+    border-style: solid;
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-3px);
+  }
+
+  .rn-node.is-between {
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--border));
+    background: color-mix(in srgb, var(--accent) 6%, var(--surface-base));
+  }
+
+  .rn-node.is-removed {
+    border-style: dashed;
+    border-color: var(--status-hard);
+    background: color-mix(in srgb, var(--status-hard) 16%, var(--surface-base));
+    color: var(--status-hard);
+    text-decoration: line-through;
+    opacity: 0.65;
+  }
+
+  .rn-sub {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+  }
+
+  .rn-arrow {
+    margin-top: 0.65rem;
+    font-family: var(--font-mono);
+    color: var(--muted);
+    transition: opacity 0.2s, color 0.2s;
+  }
+
+  .rn-arrow.is-cut {
+    color: var(--status-hard);
+    opacity: 0.35;
+    text-decoration: line-through;
+  }
+
+  .rn-bypass-banner {
+    margin-top: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+    text-align: center;
+    font-size: var(--fs-fine);
+    color: var(--status-easy);
+    font-family: var(--font-sans);
+  }
+
+  .rn-bypass-banner code {
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+
+  .rn-bypass-banner.hidden { display: none; }
+
+  .ptr-l {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
+  }
+
+  .ptr-r {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent);
+  }
+</style>

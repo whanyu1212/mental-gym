@@ -73,6 +73,7 @@ const steps: TeachingStep[] = [
       { target: 'window', kind: 'compare' },
       { target: 'char:2', kind: 'write' },
       { target: 'freq-panel', kind: 'write' },
+      { target: 'budget-meter', kind: 'compare' },
       { target: 'replacement-box', kind: 'compare' },
       { target: 'best-box', kind: 'confirmed' },
     ],
@@ -95,6 +96,7 @@ const steps: TeachingStep[] = [
       { target: 'window', kind: 'confirmed' },
       { target: 'char:3', kind: 'write' },
       { target: 'freq-panel', kind: 'match' },
+      { target: 'budget-meter', kind: 'confirmed' },
       { target: 'maxf-box', kind: 'confirmed' },
       { target: 'replacement-box', kind: 'confirmed' },
       { target: 'best-box', kind: 'confirmed' },
@@ -117,6 +119,7 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'char:4', kind: 'write' },
       { target: 'freq-panel', kind: 'write' },
+      { target: 'budget-meter', kind: 'discard' },
       { target: 'replacement-box', kind: 'discard' },
     ],
   },
@@ -143,6 +146,7 @@ const steps: TeachingStep[] = [
       { target: 'char:0', kind: 'discard' },
       { target: 'freq-panel', kind: 'write' },
       { target: 'maxf-box', kind: 'compare' },
+      { target: 'budget-meter', kind: 'discard' },
       { target: 'replacement-box', kind: 'discard' },
     ],
   },
@@ -164,6 +168,7 @@ const steps: TeachingStep[] = [
       { target: 'window', kind: 'confirmed' },
       { target: 'char:1', kind: 'discard' },
       { target: 'freq-panel', kind: 'write' },
+      { target: 'budget-meter', kind: 'confirmed' },
       { target: 'replacement-box', kind: 'confirmed' },
     ],
   },
@@ -185,6 +190,7 @@ const steps: TeachingStep[] = [
       { target: 'window', kind: 'confirmed' },
       { target: 'char:5', kind: 'write' },
       { target: 'freq-panel', kind: 'match' },
+      { target: 'budget-meter', kind: 'confirmed' },
       { target: 'maxf-box', kind: 'confirmed' },
       { target: 'replacement-box', kind: 'confirmed' },
     ],
@@ -206,6 +212,7 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'char:6', kind: 'write' },
       { target: 'freq-panel', kind: 'write' },
+      { target: 'budget-meter', kind: 'discard' },
       { target: 'replacement-box', kind: 'discard' },
     ],
   },
@@ -226,6 +233,7 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'char:2', kind: 'discard' },
       { target: 'freq-panel', kind: 'write' },
+      { target: 'budget-meter', kind: 'discard' },
       { target: 'replacement-box', kind: 'discard' },
     ],
   },
@@ -247,13 +255,14 @@ const steps: TeachingStep[] = [
       { target: 'window', kind: 'confirmed' },
       { target: 'char:3', kind: 'discard' },
       { target: 'freq-panel', kind: 'confirmed' },
+      { target: 'budget-meter', kind: 'confirmed' },
       { target: 'best-box', kind: 'confirmed' },
     ],
   },
 ];
 ---
 
-<character-replacement-visuals>
+<character-replacement-visuals data-k={k} data-str={s}>
   <AlgorithmPlayer title={`s = "AABABBA", k = ${k}`} steps={steps}>
     <div class="stats-row cr-stats">
       <div class="stat-box" data-teach-target="length-box">
@@ -265,8 +274,8 @@ const steps: TeachingStep[] = [
         <span class="stat-val cr-maxf">0</span>
       </div>
       <div class="stat-box cr-replacement-box" data-teach-target="replacement-box">
-        <span class="stat-label">Replacements Needed</span>
-        <span class="stat-val cr-replacements">0</span>
+        <span class="stat-label">Replacements / k</span>
+        <span class="stat-val cr-replacements">0 / 1</span>
       </div>
       <div class="stat-box cr-best-box" data-teach-target="best-box">
         <span class="stat-label">Best Length</span>
@@ -275,24 +284,32 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">String (Sliding Window)</p>
+      <p class="anim-label">String — amber = majority kept in window, blue = replaced within k, red = over budget</p>
       <div class="string-container" data-teach-target="window-track">
-        <div class="window-highlight cr-window" data-teach-target="window"></div>
-        <div class="array-row cr-chars" style="position: relative; z-index: 1;">
+        <div class="array-row cr-chars">
+          <div class="window-highlight cr-window" data-teach-target="window"></div>
           {s.split("").map((char, i) => (
-            <div class="array-col">
-              <div class="array-cell cr-cell" data-idx={i} data-teach-target={`char:${i}`}>
-                <span class="cell-val">{char}</span>
+            <div class="array-col cr-col">
+              <div class="array-cell cr-cell" data-idx={i}>
+                <span class="cell-val" data-teach-target={`char:${i}`}>{char}</span>
                 <span class="cell-idx">{i}</span>
               </div>
               <div class="pointers-row cr-ptr-col" data-idx={i}>
-                <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? "pointer:l" : undefined}>L</span>
-                <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? "pointer:r" : undefined}>R</span>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-r hidden">R</span>
               </div>
             </div>
           ))}
         </div>
       </div>
+    </div>
+
+    <div class="cr-budget-panel" data-teach-target="budget-meter">
+      <div class="cr-budget-head">
+        <span class="stat-label">Replacement Budget (k = {k})</span>
+        <span class="cr-budget-formula">len(1) − maxF(1) = 0 ≤ {k}</span>
+      </div>
+      <div class="cr-budget-slots"></div>
     </div>
 
     <div class="anim-row cr-map-row">
@@ -311,16 +328,23 @@ const steps: TeachingStep[] = [
     replacementsEl!: HTMLElement | null;
     bestEl!: HTMLElement | null;
     windowEl!: HTMLElement | null;
+    budgetFormulaEl!: HTMLElement | null;
+    budgetSlotsEl!: HTMLElement | null;
     cells!: HTMLElement[];
     ptrs!: HTMLElement[];
     mapEl!: HTMLElement | null;
     updateHighlight!: () => void;
     ro?: ResizeObserver;
     connectedCallback() {
+      const k = Number(this.dataset.k ?? 1);
+      const str = this.dataset.str ?? "";
+
       this.lenEl = this.querySelector(".cr-len");
       this.maxfEl = this.querySelector(".cr-maxf");
       this.replacementsEl = this.querySelector(".cr-replacements");
       this.bestEl = this.querySelector(".cr-best");
+      this.budgetFormulaEl = this.querySelector(".cr-budget-formula");
+      this.budgetSlotsEl = this.querySelector(".cr-budget-slots");
 
       this.windowEl = this.querySelector(".cr-window");
       this.cells = Array.from(this.querySelectorAll(".cr-cell"));
@@ -333,14 +357,18 @@ const steps: TeachingStep[] = [
         if (!lastStep || !this.windowEl) return;
 
         if (lastStep.l <= lastStep.r && this.cells.length > 0) {
-          const arrayRow = this.querySelector(".cr-chars");
+          const arrayRow = this.querySelector(".cr-chars") as HTMLElement | null;
           const leftCell = this.cells[lastStep.l];
           const rightCell = this.cells[lastStep.r];
 
           if (arrayRow && leftCell && rightCell) {
-            const left = leftCell.offsetLeft - arrayRow.scrollLeft - 4;
-            const width =
-              rightCell.offsetLeft + rightCell.offsetWidth - leftCell.offsetLeft + 8;
+            const rowRect = arrayRow.getBoundingClientRect();
+            const leftRect = leftCell.getBoundingClientRect();
+            const rightRect = rightCell.getBoundingClientRect();
+            if (rowRect.width === 0) return;
+
+            const left = leftRect.left - rowRect.left + arrayRow.scrollLeft - arrayRow.clientLeft - 4;
+            const width = rightRect.right - leftRect.left + 8;
             this.windowEl.style.left = `${left}px`;
             this.windowEl.style.width = `${width}px`;
             this.windowEl.style.opacity = "1";
@@ -368,16 +396,39 @@ const steps: TeachingStep[] = [
         const currentLen = step.r - step.l + 1;
         const replacements = currentLen - step.maxF;
 
+        // Pick a single canonical majority char (prefer highest count; tie -> first alphabetically)
+        const keys = Object.keys(step.count).sort();
+        const majorityChar = keys.find((key) => step.count[key] === step.maxF) ?? "";
+
         if (this.lenEl) this.lenEl.textContent = currentLen.toString();
-        if (this.maxfEl) this.maxfEl.textContent = step.maxF.toString();
+        if (this.maxfEl) this.maxfEl.textContent = `${step.maxF} ('${majorityChar}')`;
         if (this.bestEl) this.bestEl.textContent = String(step.best ?? 0);
         if (this.replacementsEl) {
-          this.replacementsEl.textContent = replacements.toString();
-          if (!step.valid) {
-            this.replacementsEl.parentElement?.classList.add("conflict-box");
-          } else {
-            this.replacementsEl.parentElement?.classList.remove("conflict-box");
+          this.replacementsEl.textContent = `${replacements} / ${k}`;
+          this.replacementsEl.parentElement?.classList.toggle("conflict-box", !step.valid);
+        }
+
+        if (this.budgetFormulaEl) {
+          this.budgetFormulaEl.textContent =
+            `len(${currentLen}) − maxF(${step.maxF}) = ${replacements} ${step.valid ? '≤' : '>'} ${k}`;
+          this.budgetFormulaEl.classList.toggle("is-over", !step.valid);
+        }
+
+        if (this.budgetSlotsEl) {
+          const slots: string[] = [];
+          for (let i = 0; i < step.maxF; i++) {
+            slots.push(`<span class="cr-slot is-keep">${majorityChar}</span>`);
           }
+          for (let i = 0; i < replacements; i++) {
+            const over = i >= k;
+            slots.push(
+              `<span class="cr-slot ${over ? 'is-over' : 'is-replace'}">${over ? '✕' : '↻'}</span>`,
+            );
+          }
+          for (let i = replacements; i < k; i++) {
+            slots.push(`<span class="cr-slot is-free">free</span>`);
+          }
+          this.budgetSlotsEl.innerHTML = slots.join("");
         }
 
         this.cells.forEach((cell, i) => {
@@ -386,7 +437,13 @@ const steps: TeachingStep[] = [
 
           valSpan.className = "cell-val";
           if (i >= step.l && i <= step.r) {
-            valSpan.classList.add("in-window");
+            if (str[i] === majorityChar) {
+              valSpan.classList.add("in-window-major");
+            } else if (step.valid) {
+              valSpan.classList.add("in-window-replace");
+            } else {
+              valSpan.classList.add("in-window-overflow");
+            }
           }
         });
 
@@ -394,14 +451,19 @@ const steps: TeachingStep[] = [
           const lPtr = col.querySelector(".ptr-l");
           const rPtr = col.querySelector(".ptr-r");
 
-          lPtr?.classList.toggle("hidden", i !== step.l);
-          rPtr?.classList.toggle("hidden", i !== step.r);
+          const lActive = i === step.l;
+          const rActive = i === step.r;
+          lPtr?.classList.toggle("hidden", !lActive);
+          rPtr?.classList.toggle("hidden", !rActive);
+          if (lActive) lPtr?.setAttribute("data-teach-target", "pointer:l");
+          else lPtr?.removeAttribute("data-teach-target");
+          if (rActive) rPtr?.setAttribute("data-teach-target", "pointer:r");
+          else rPtr?.removeAttribute("data-teach-target");
         });
 
-        this.updateHighlight();
+        requestAnimationFrame(() => this.updateHighlight());
 
         if (this.mapEl) {
-          const keys = Object.keys(step.count).sort();
           if (keys.length === 0) {
             this.mapEl.innerHTML = "<span class='hashmap-empty'>empty</span>";
           } else {
@@ -439,7 +501,7 @@ const steps: TeachingStep[] = [
   }
 
   .cr-stats {
-    margin-bottom: 2rem;
+    margin-bottom: 1.4rem;
   }
 
   .stat-box.highlight {
@@ -452,12 +514,12 @@ const steps: TeachingStep[] = [
   }
 
   .cr-replacement-box {
-    border-color: color-mix(in srgb, var(--status-hard) 40%, transparent);
-    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
+    border-color: color-mix(in srgb, var(--status-info) 40%, transparent);
+    background: color-mix(in srgb, var(--status-info) 8%, transparent);
   }
 
   .cr-replacement-box .stat-val {
-    color: var(--status-hard);
+    color: var(--status-info);
   }
 
   .cr-best-box {
@@ -474,35 +536,137 @@ const steps: TeachingStep[] = [
     background: color-mix(in srgb, var(--status-hard) 15%, transparent) !important;
   }
 
+  .conflict-box .stat-val {
+    color: var(--status-hard) !important;
+  }
+
   .string-container {
     position: relative;
-    padding: 0.5rem 0;
+    padding: 0.25rem 0;
+  }
+
+  .cr-chars {
+    position: relative;
+    overflow-x: auto;
+    padding: 0.35rem 0.25rem 0.25rem;
+  }
+
+  .cr-col {
+    position: relative;
+    z-index: 1;
   }
 
   .window-highlight {
     position: absolute;
     top: 0;
-    bottom: 2rem;
+    bottom: 1.9rem;
     background: color-mix(in srgb, var(--status-info) 8%, transparent);
-    border: 1px solid color-mix(in srgb, var(--status-info) 30%, transparent);
-    border-radius: 4px;
+    border: 1px solid color-mix(in srgb, var(--status-info) 35%, transparent);
+    border-radius: var(--radius-xs);
     z-index: 0;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    transition: left 0.28s cubic-bezier(0.4, 0, 0.2, 1), width 0.28s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
   }
 
   .window-highlight.conflict-window {
     background: color-mix(in srgb, var(--status-hard) 10%, transparent);
-    border-color: color-mix(in srgb, var(--status-hard) 40%, transparent);
+    border-color: color-mix(in srgb, var(--status-hard) 45%, transparent);
   }
 
-  .cr-map-row {
-    margin-top: 2rem;
+  .cell-val.in-window-major {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: var(--accent-dim);
   }
 
-  .cell-val.in-window {
+  .cell-val.in-window-replace {
     color: var(--status-info);
     border-color: var(--status-info);
     background: color-mix(in srgb, var(--status-info) 15%, transparent);
+  }
+
+  .cell-val.in-window-overflow {
+    color: var(--status-hard);
+    border-color: var(--status-hard);
+    background: color-mix(in srgb, var(--status-hard) 15%, transparent);
+  }
+
+  .cr-budget-panel {
+    margin-top: 0.85rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .cr-budget-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .cr-budget-formula {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--status-easy);
+  }
+
+  .cr-budget-formula.is-over {
+    color: var(--status-hard);
+  }
+
+  .cr-budget-slots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .cr-budget-slots :global(.cr-slot) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2rem;
+    height: 1.55rem;
+    padding: 0 0.45rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+  }
+
+  .cr-budget-slots :global(.cr-slot.is-keep) {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .cr-budget-slots :global(.cr-slot.is-replace) {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 15%, transparent);
+    color: var(--status-info);
+  }
+
+  .cr-budget-slots :global(.cr-slot.is-over) {
+    border-color: var(--status-hard);
+    background: color-mix(in srgb, var(--status-hard) 18%, transparent);
+    color: var(--status-hard);
+  }
+
+  .cr-budget-slots :global(.cr-slot.is-free) {
+    border-style: dashed;
+    border-color: var(--border);
+    color: var(--muted);
+  }
+
+  .cr-map-row {
+    margin-top: 1.1rem;
   }
 
   .ptr-l {
@@ -515,7 +679,7 @@ const steps: TeachingStep[] = [
     color: var(--status-easy);
   }
 
-  .highlight-entry {
+  .cr-map :global(.highlight-entry) {
     border-color: var(--accent) !important;
     color: var(--accent) !important;
     background: var(--accent-dim) !important;

@@ -2,116 +2,170 @@
 import type { TeachingStep } from '../lib/teaching/types';
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 
-const tokens = ['2', '1', '+', '3', '*'];
+// Non-commutative expression: ["10", "2", "8", "*", "-", "3", "/"]
+// 2 * 8 = 16 -> 10 - 16 = -6 (order matters!) -> trunc(-6 / 3) = -2 (or use "4" -> trunc(-6 / 4) = -1!).
+// Using "4" demonstrates BOTH non-commutative subtraction (10 - 16 = -6) AND truncation toward zero (int(-6 / 4) = -1, NOT floor -2)!
+const tokens = ['10', '2', '8', '*', '-', '4', '/'];
 
 const steps: TeachingStep[] = [
   {
     i: -1,
     stack: [],
     action: 'write',
-    exp: 'Initialize with an empty stack.',
-    reason: 'Reverse Polish Notation evaluates left to right using a stack.',
-    invariant: 'Before each token, stack stores evaluated partial results.',
-    formula: 'number -> push, operator -> pop b then a, compute a op b, push result',
-    decision: 'Start with stack = [].',
-    targets: ['stack-box', 'rule-box'],
+    exp: 'Start with an empty stack. Numbers push onto the stack; operators pop TOP first as right operand `b`, then second-pop as left operand `a`, and push `a op b`.',
+    reason: 'For non-commutative operators (`-` and `/`), popping order determines the sign and quotient.',
+    invariant: 'Stack always holds pending operands and evaluated sub-expressions.',
+    formula: 'b = pop(); a = pop(); push(a op b)',
+    highlights: [{ target: 'stack-box', kind: 'focus' }],
   },
   {
     i: 0,
-    token: '2',
-    stack: [2],
+    token: '10',
+    stack: [10],
     action: 'write',
-    exp: "Token '2' is a number, so push it.",
-    reason: 'Numbers are operands and go directly onto the stack.',
-    invariant: 'Stack order preserves operand order for future operators.',
-    formula: 'push(2)',
-    decision: 'Stack becomes [2].',
-    targets: ['token-0', 'stack-box'],
+    exp: "Token '10' is a number → push 10 onto the stack.",
+    reason: 'Operands wait on the stack until an operator consumes them.',
+    invariant: 'Stack: [10].',
+    formula: 'push(10)',
+    highlights: [
+      { target: 'token-0', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 1,
-    token: '1',
-    stack: [2, 1],
+    token: '2',
+    stack: [10, 2],
     action: 'write',
-    exp: "Token '1' is a number, so push it.",
-    reason: 'Continue collecting operands until an operator appears.',
-    invariant: 'Top of stack is the most recent operand.',
-    formula: 'push(1)',
-    decision: 'Stack becomes [2, 1].',
-    targets: ['token-1', 'stack-box'],
+    exp: "Token '2' is a number → push 2 onto the stack.",
+    reason: 'Stack grows upward; 10 stays deeper for a later operator.',
+    invariant: 'Stack: [10, 2].',
+    formula: 'push(2)',
+    highlights: [
+      { target: 'token-1', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 2,
-    token: '+',
-    a: 2,
-    b: 1,
-    result: 3,
-    stack: [3],
-    action: 'compare',
-    exp: "Token '+' is an operator. Pop 1 and 2, compute 2 + 1 = 3, push 3.",
-    reason: 'Operators consume two most recent operands from stack top.',
-    invariant: 'For binary operators, evaluation order is a op b where b is popped first.',
-    formula: 'a=2, b=1 => a+b=3',
-    decision: 'Replace top two values with 3.',
-    targets: ['token-2', 'stack-box', 'calc-box'],
+    token: '8',
+    stack: [10, 2, 8],
+    action: 'write',
+    exp: "Token '8' is a number → push 8. Now top = 8, below it = 2.",
+    reason: 'The top two elements will be consumed by the next operator.',
+    invariant: 'Stack: [10, 2, 8].',
+    formula: 'push(8)',
+    highlights: [
+      { target: 'token-2', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 3,
-    token: '3',
-    stack: [3, 3],
-    action: 'write',
-    exp: "Token '3' is a number, so push it.",
-    reason: 'Operand appears after intermediate result, still pushed normally.',
-    invariant: 'Each push adds one unresolved value.',
-    formula: 'push(3)',
-    decision: 'Stack becomes [3, 3].',
-    targets: ['token-3', 'stack-box'],
-  },
-  {
-    i: 4,
     token: '*',
-    a: 3,
-    b: 3,
-    result: 9,
-    stack: [9],
+    a: 2,
+    b: 8,
+    result: 16,
+    stack: [10, 16],
     action: 'compare',
-    exp: "Token '*' is an operator. Pop 3 and 3, compute 3 * 3 = 9, push 9.",
-    reason: 'Apply operator to the top two values and reduce the stack.',
-    invariant: 'Each operator reduces stack size by one net element.',
-    formula: 'a=3, b=3 => a*b=9',
-    decision: 'Replace top two values with 9.',
-    targets: ['token-4', 'stack-box', 'calc-box'],
+    exp: "Operator '*': pop b = 8 (top), then a = 2 (deeper). Compute 2 * 8 = 16 and push 16.",
+    reason: '10 remains untouched underneath while 2 * 8 collapses into 16.',
+    invariant: 'Each operator reduces stack size by 1.',
+    formula: 'b = 8, a = 2  →  2 * 8 = 16  →  push(16)',
+    highlights: [
+      { target: 'token-3', kind: 'compare' },
+      { target: 'pop-stage', kind: 'compare' },
+      { target: 'stack-box', kind: 'write' },
+    ],
   },
   {
     i: 4,
-    token: '*',
-    stack: [9],
-    result: 9,
+    token: '-',
+    a: 10,
+    b: 16,
+    result: -6,
+    stack: [-6],
+    action: 'compare',
+    exp: "Operator '-' (order matters!): pop b = 16 (top) first, then a = 10. Compute a − b = 10 − 16 = −6 (NOT 16 − 10!), then push −6.",
+    reason: 'Because 10 appeared earlier in the expression, it sits deeper on the stack and MUST be the left operand `a`.',
+    invariant: 'Non-commutative ops always compute (second pop) op (first pop).',
+    formula: 'b = 16 (top), a = 10  →  10 − 16 = −6',
+    callout: {
+      title: 'Pop Order Matters',
+      body: 'Top of stack (16) is always the RIGHT operand `b`; deeper element (10) is the LEFT operand `a` → 10 − 16 = −6.',
+      tone: 'warning',
+    },
+    highlights: [
+      { target: 'token-4', kind: 'compare' },
+      { target: 'pop-stage', kind: 'compare' },
+      { target: 'stack-box', kind: 'write' },
+    ],
+  },
+  {
+    i: 5,
+    token: '4',
+    stack: [-6, 4],
+    action: 'write',
+    exp: "Token '4' is a number → push 4 onto the stack above −6.",
+    reason: '4 becomes the divisor (right operand `b`) for the upcoming division.',
+    invariant: 'Stack: [-6, 4].',
+    formula: 'push(4)',
+    highlights: [
+      { target: 'token-5', kind: 'focus' },
+      { target: 'stack-box', kind: 'write' },
+    ],
+  },
+  {
+    i: 6,
+    token: '/',
+    a: -6,
+    b: 4,
+    result: -1,
+    stack: [-1],
+    action: 'compare',
+    exp: "Operator '/': pop b = 4 (top), then a = −6. Compute trunc(−6 / 4) = −1 (truncates toward zero, NOT Python floor // which gives −2!). Push −1.",
+    reason: 'LC 150 requires integer division truncating toward zero: in Python use `int(a / b)`, not `a // b`.',
+    invariant: 'trunc(-1.5) = -1.',
+    formula: 'b = 4, a = −6  →  int(−6 / 4) = −1',
+    callout: {
+      title: 'Truncate Toward Zero',
+      body: '−6 / 4 = −1.5 truncates toward zero to −1 (use `int(a / b)` in Python, since `−6 // 4` floors to −2).',
+      tone: 'info',
+    },
+    highlights: [
+      { target: 'token-6', kind: 'compare' },
+      { target: 'pop-stage', kind: 'compare' },
+      { target: 'stack-box', kind: 'write' },
+    ],
+  },
+  {
+    i: 6,
+    token: '/',
+    stack: [-1],
+    result: -1,
     action: 'confirm',
-    exp: 'Evaluation complete. The single remaining value is the answer: 9.',
-    reason: 'A valid RPN expression ends with exactly one value on stack.',
-    invariant: 'Final stack length must be 1.',
-    formula: 'answer = stack[top] = 9',
-    decision: 'Return 9.',
-    targets: ['stack-box', 'result-box'],
+    exp: 'Done! One value remains on the stack: return −1. Total time O(n), space O(n).',
+    reason: 'Every valid RPN expression finishes with exactly one evaluated result on the stack.',
+    invariant: 'stack.length == 1 → answer = stack[0].',
+    formula: 'return -1 ✓',
+    highlights: [
+      { target: 'stack-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
 
 <rpn-visuals>
-  <AlgorithmPlayer title='tokens = ["2", "1", "+", "3", "*"]' steps={steps}>
+  <AlgorithmPlayer title='tokens = ["10", "2", "8", "*", "-", "4", "/"]' steps={steps}>
     <div class="stats-row rpn-meta-row">
-      <div class="stat-box rpn-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">number: push | operator: pop2 → eval → push</span>
-      </div>
-      <div class="stat-box rpn-calc-box" data-teach-target="calc-box">
-        <span class="stat-label">Current Eval</span>
-        <span class="stat-val rpn-calc">-</span>
+      <div class="stat-box rpn-pop-stage" data-teach-target="pop-stage">
+        <span class="stat-label">Popped Operands (a op b)</span>
+        <span class="stat-val rpn-calc">—</span>
       </div>
       <div class="stat-box rpn-result-box" data-teach-target="result-box">
         <span class="stat-label">Final Result</span>
-        <span class="stat-val rpn-result">-</span>
+        <span class="stat-val rpn-result">—</span>
       </div>
     </div>
 
@@ -121,14 +175,31 @@ const steps: TeachingStep[] = [
         <div class="array-row">
           {tokens.map((t, idx) => (
             <div class="array-col">
-              <div class="array-cell rpn-cell" data-idx={idx} data-teach-target={`token-${idx}`}>
-                <span class="cell-val">{t}</span>
+              <div class="array-cell rpn-cell" data-idx={idx}>
+                <span class="cell-val" data-teach-target={`token-${idx}`}>{t}</span>
               </div>
               <div class="pointers-row rpn-ptr-col" data-idx={idx}>
                 <span class="ptr ptr-up hidden">↑</span>
               </div>
             </div>
           ))}
+        </div>
+
+        <div class="rpn-operand-strip" aria-live="polite">
+          <div class="rpn-slot">
+            <span class="rpn-slot-lbl">a (2nd pop)</span>
+            <span class="rpn-slot-val rpn-a">—</span>
+          </div>
+          <span class="rpn-op-badge rpn-op">op</span>
+          <div class="rpn-slot">
+            <span class="rpn-slot-lbl">b (top pop)</span>
+            <span class="rpn-slot-val rpn-b">—</span>
+          </div>
+          <span class="rpn-eq">=</span>
+          <div class="rpn-slot rpn-slot-res">
+            <span class="rpn-slot-lbl">push</span>
+            <span class="rpn-slot-val rpn-res">—</span>
+          </div>
         </div>
       </div>
 
@@ -150,14 +221,24 @@ const steps: TeachingStep[] = [
     resultEl!: HTMLElement | null;
     calcBox!: HTMLElement | null;
     resultBox!: HTMLElement | null;
+    aEl!: HTMLElement | null;
+    bEl!: HTMLElement | null;
+    opEl!: HTMLElement | null;
+    resEl!: HTMLElement | null;
+    stripEl!: HTMLElement | null;
     connectedCallback() {
       this.stackEl = this.querySelector('.rpn-stack');
       this.cells = Array.from(this.querySelectorAll('.rpn-cell'));
       this.ptrs = Array.from(this.querySelectorAll('.rpn-ptr-col'));
       this.calcEl = this.querySelector('.rpn-calc');
       this.resultEl = this.querySelector('.rpn-result');
-      this.calcBox = this.querySelector('.rpn-calc-box');
+      this.calcBox = this.querySelector('.rpn-pop-stage');
       this.resultBox = this.querySelector('.rpn-result-box');
+      this.aEl = this.querySelector('.rpn-a');
+      this.bEl = this.querySelector('.rpn-b');
+      this.opEl = this.querySelector('.rpn-op');
+      this.resEl = this.querySelector('.rpn-res');
+      this.stripEl = this.querySelector('.rpn-operand-strip');
 
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
@@ -181,34 +262,35 @@ const steps: TeachingStep[] = [
             this.stackEl.innerHTML = "<span class='stack-empty'>Empty</span>";
           } else {
             const reversed = [...s.stack].reverse();
+            const isPush = s.i >= 0 && s.action !== 'confirm';
             this.stackEl.innerHTML = reversed
-              .map((num, idx) => {
+              .map((num: number, idx: number) => {
                 const isTop = idx === 0;
-                return `<div class='stack-item ${isTop ? 'stack-top' : ''}'>${num}</div>`;
+                const cls = isTop
+                  ? `stack-item stack-top${isPush ? ' stack-item-new' : ''}`
+                  : 'stack-item';
+                return `<div class='${cls}'>${num}</div>`;
               })
               .join('');
           }
         }
 
-        if (this.calcBox) this.calcBox.classList.remove('pulse', 'confirmed');
-        if (this.resultBox) this.resultBox.classList.remove('pulse', 'confirmed');
+        const isEval = s.action === 'compare' && s.a !== undefined && s.b !== undefined;
+        this.calcBox?.classList.toggle('pulse', isEval);
+        this.resultBox?.classList.toggle('confirmed', s.action === 'confirm');
+        this.stripEl?.classList.toggle('is-active', isEval);
 
         if (this.calcEl) {
-          if (s.action === 'compare' && s.a !== undefined && s.b !== undefined) {
-            this.calcEl.textContent = `${s.a} ${s.token} ${s.b} = ${s.result}`;
-            this.calcBox?.classList.add('pulse');
-          } else {
-            this.calcEl.textContent = '-';
-          }
+          this.calcEl.textContent = isEval ? `${s.a} ${s.token} ${s.b} = ${s.result}` : '—';
         }
+        if (this.aEl) this.aEl.textContent = isEval ? String(s.a) : '—';
+        if (this.opEl) this.opEl.textContent = isEval ? String(s.token) : 'op';
+        if (this.bEl) this.bEl.textContent = isEval ? String(s.b) : '—';
+        if (this.resEl) this.resEl.textContent = isEval ? String(s.result) : '—';
 
         if (this.resultEl) {
-          if (s.action === 'confirm' && s.result !== undefined) {
-            this.resultEl.textContent = String(s.result);
-            this.resultBox?.classList.add('confirmed');
-          } else {
-            this.resultEl.textContent = '-';
-          }
+          this.resultEl.textContent =
+            s.action === 'confirm' && s.result !== undefined ? String(s.result) : '—';
         }
       });
     }
@@ -230,14 +312,16 @@ const steps: TeachingStep[] = [
 
   .rpn-grid {
     display: flex;
-    gap: 4rem;
+    flex-wrap: wrap;
+    gap: 1.5rem 2.5rem;
     justify-content: center;
-    min-height: 200px;
+    align-items: flex-start;
+    min-height: 190px;
   }
 
   .rpn-col {
-    flex: 1;
-    max-width: 400px;
+    flex: 1 1 18rem;
+    min-width: 0;
   }
 
   .stack-col {
@@ -248,12 +332,7 @@ const steps: TeachingStep[] = [
     align-items: center;
   }
 
-  .rpn-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
-  }
-
-  .rpn-calc-box .stat-val {
+  .rpn-pop-stage .stat-val {
     color: var(--accent);
   }
 
@@ -271,18 +350,86 @@ const steps: TeachingStep[] = [
     background: color-mix(in srgb, var(--status-easy) 12%, transparent);
   }
 
+  .rpn-operand-strip {
+    margin-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 0.85rem;
+    border-radius: var(--radius-sm);
+    border: 1px dashed var(--border);
+    background: var(--surface-base);
+    opacity: 0.55;
+    transition: opacity 0.2s, border-color 0.2s, background-color 0.2s;
+  }
+
+  .rpn-operand-strip.is-active {
+    opacity: 1;
+    border-style: solid;
+    border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    background: color-mix(in srgb, var(--accent) 8%, var(--surface-base));
+  }
+
+  .rpn-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.25rem 0.55rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-strong);
+    min-width: 4.5rem;
+  }
+
+  .rpn-slot-res {
+    border-color: color-mix(in srgb, var(--status-easy) 50%, transparent);
+  }
+
+  .rpn-slot-lbl {
+    font-size: var(--fs-micro);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .rpn-slot-val {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: var(--fs-base);
+    color: var(--text);
+  }
+
+  .rpn-slot-res .rpn-slot-val {
+    color: var(--status-easy);
+  }
+
+  .rpn-op-badge {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: var(--fs-lg);
+    color: var(--accent);
+    padding: 0 0.25rem;
+  }
+
+  .rpn-eq {
+    font-family: var(--font-mono);
+    color: var(--muted);
+    font-weight: 700;
+  }
+
   .array-cell.visited {
     opacity: 0.4;
   }
 
-  .array-cell.active-num {
+  .array-cell.active-num .cell-val {
     border-color: var(--status-info);
     color: var(--status-info);
     background: color-mix(in srgb, var(--status-info) 12%, transparent);
     transform: translateY(-4px);
   }
 
-  .array-cell.active-op {
+  .array-cell.active-op .cell-val {
     border-color: var(--accent);
     color: var(--accent);
     background: color-mix(in srgb, var(--accent) 12%, transparent);
@@ -302,7 +449,7 @@ const steps: TeachingStep[] = [
     border-left: 2px solid var(--border);
     border-right: 2px solid var(--border);
     border-bottom: 2px solid var(--border);
-    background: #0a0a0a;
+    background: var(--surface-strong);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -322,30 +469,35 @@ const steps: TeachingStep[] = [
     margin-top: 2px;
   }
 
-  .stack-item {
+  .stack-container :global(.stack-item) {
     width: 100%;
     height: 2rem;
     min-height: 2rem;
     display: flex;
     align-items: center;
     justify-content: center;
-    background: #1a1a1a;
-    border: 1px solid #333;
+    background: var(--surface-base);
+    border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     font-family: var(--font-mono);
     font-size: var(--fs-base);
     color: var(--text);
-    animation: drop-in 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  .stack-top {
+  .stack-container :global(.stack-top) {
     border-color: var(--accent);
     color: var(--accent);
-    background: rgb(var(--accent-rgb) / 10%);
+    background: var(--accent-soft);
     box-shadow: 0 0 8px var(--accent-veil);
   }
 
-  .stack-empty {
+  @media (prefers-reduced-motion: no-preference) {
+    .stack-container :global(.stack-item-new) {
+      animation: drop-in 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  }
+
+  .stack-container :global(.stack-empty) {
     font-size: var(--fs-fine);
     color: var(--muted);
     font-style: italic;
@@ -354,14 +506,7 @@ const steps: TeachingStep[] = [
   }
 
   @keyframes drop-in {
-    from {
-      transform: translateY(-20px);
-      opacity: 0;
-    }
-
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
+    from { transform: translateY(-20px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
   }
 </style>

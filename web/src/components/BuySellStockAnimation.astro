@@ -10,132 +10,164 @@ const steps: TeachingStep[] = [
     i: -1,
     min: null,
     minIdx: -1,
+    bestBuyIdx: -1,
+    bestSellIdx: -1,
     maxP: 0,
     dayProfit: 0,
     phase: 'init',
     action: 'write',
-    exp: "Initial state. We haven't seen any prices yet.",
-    reason: 'Track lowest buy price so far and best sell profit so far.',
-    invariant: 'maxProfit is best (price - minSeenBeforeDay) among processed days.',
-    formula: 'maxProfit = max(maxProfit, price[i] - minPrice)',
-    decision: 'Start with min unset and profit 0.',
-    targets: ['min-box', 'profit-box', 'chart-box', 'rule-box'],
+    exp: "Initial state. We track the lowest buy price seen so far (red MIN line) and the largest vertical jump above it.",
+    reason: 'Buying must happen before selling, so each day pairs with the cheapest earlier price.',
+    invariant: 'maxProfit is best (price[i] − minSeenBeforeDay) among processed days.',
+    formula: 'maxProfit = max(maxProfit, price[i] − minPrice)',
+    highlights: [
+      { target: 'min-box', kind: 'focus' },
+      { target: 'profit-box', kind: 'focus' },
+    ],
   },
   {
     i: 0,
     min: 7,
     minIdx: 0,
+    bestBuyIdx: -1,
+    bestSellIdx: -1,
     maxP: 0,
     dayProfit: 0,
     phase: 'scan',
     action: 'write',
-    exp: 'Day 1: price is 7. First seen price becomes current minimum.',
-    reason: 'Need a candidate buy price before computing profitable sells.',
-    invariant: 'minPrice is the smallest value seen up to current day.',
-    formula: 'minPrice = min(minPrice, 7)',
-    decision: 'Set min=7 at day 1.',
-    targets: ['bar-0', 'min-box'],
+    exp: 'Day 1: price is 7. First seen price sets the initial MIN floor at 7.',
+    reason: 'We need a candidate buy price before computing profitable sells.',
+    invariant: 'minPrice is the smallest value seen up to Day 1.',
+    formula: 'minPrice = min(∞, 7) = 7',
+    highlights: [
+      { target: 'bar-0', kind: 'write' },
+      { target: 'min-box', kind: 'write' },
+    ],
   },
   {
     i: 1,
     min: 1,
     minIdx: 1,
+    bestBuyIdx: -1,
+    bestSellIdx: -1,
     maxP: 0,
     dayProfit: 0,
     phase: 'scan',
     action: 'write',
-    exp: 'Day 2: price is 1. New lower minimum found.',
-    reason: 'Buying lower improves future potential profit.',
-    invariant: 'Only update min when a smaller price appears.',
-    formula: '1 < 7 -> minPrice = 1',
-    decision: 'Move best buy day to day 2.',
-    targets: ['bar-1', 'min-box'],
+    exp: 'Day 2: price drops to 1. The dashed MIN line drops to 1 — a much better buy floor for every future day!',
+    reason: 'Buying lower strictly increases potential profit for every later sell day.',
+    invariant: 'Only update minPrice when a strictly lower price appears.',
+    formula: '1 < 7  ->  minPrice = 1',
+    highlights: [
+      { target: 'bar-1', kind: 'write' },
+      { target: 'min-box', kind: 'write' },
+    ],
   },
   {
     i: 2,
     min: 1,
     minIdx: 1,
+    bestBuyIdx: 1,
+    bestSellIdx: 2,
     maxP: 4,
     dayProfit: 4,
     phase: 'scan',
     action: 'compare',
-    exp: 'Day 3: price is 5. Profit if sold today = 5 - 1 = 4. New max profit.',
-    reason: 'Selling today with best prior buy gives candidate answer.',
-    invariant: 'maxProfit stores best realized candidate so far.',
-    formula: 'profitToday = 5 - 1 = 4',
-    decision: 'Update maxProfit to 4.',
-    targets: ['bar-2', 'profit-box', 'day-profit-box'],
+    exp: 'Day 3: price is 5. The vertical span above MIN = 1 is +4 (5 − 1 = 4) — new max profit!',
+    reason: 'Selling today paired with the lowest prior buy (Day 2) earns +4.',
+    invariant: 'maxProfit stores the tallest vertical jump above an earlier MIN seen so far.',
+    formula: 'profitToday = 5 − 1 = 4  ->  maxProfit = 4',
+    highlights: [
+      { target: 'bar-2', kind: 'match' },
+      { target: 'day-profit-box', kind: 'compare' },
+      { target: 'profit-box', kind: 'write' },
+    ],
   },
   {
     i: 3,
     min: 1,
     minIdx: 1,
+    bestBuyIdx: 1,
+    bestSellIdx: 2,
     maxP: 4,
     dayProfit: 2,
     phase: 'scan',
     action: 'compare',
-    exp: 'Day 4: price is 3. Profit today = 3 - 1 = 2, less than 4.',
-    reason: 'Candidate is weaker than current best.',
+    exp: 'Day 4: price is 3. Vertical profit span above MIN = 1 is +2, smaller than maxProfit = 4.',
+    reason: 'Keep scanning — 3 is neither a new minimum nor a better sell day.',
     invariant: 'maxProfit never decreases.',
-    formula: 'profitToday = 2 < maxProfit(4)',
-    decision: 'Keep maxProfit at 4.',
-    targets: ['bar-3', 'profit-box', 'day-profit-box'],
+    formula: 'profitToday = 3 − 1 = 2 < maxProfit(4)',
+    highlights: [
+      { target: 'bar-3', kind: 'compare' },
+      { target: 'day-profit-box', kind: 'compare' },
+    ],
   },
   {
     i: 4,
     min: 1,
     minIdx: 1,
+    bestBuyIdx: 1,
+    bestSellIdx: 4,
     maxP: 5,
     dayProfit: 5,
     phase: 'scan',
     action: 'confirm',
-    exp: 'Day 5: price is 6. Profit today = 6 - 1 = 5. New max profit.',
-    reason: 'Best sell point so far paired with minimum buy.',
-    invariant: 'Profit uses earlier buy day only (buy before sell).',
-    formula: 'profitToday = 6 - 1 = 5',
-    decision: 'Update maxProfit to 5.',
-    targets: ['bar-4', 'profit-box', 'day-profit-box'],
+    exp: 'Day 5: price is 6. Vertical span above MIN = 1 jumps to +5 (6 − 1 = 5) — new best profit!',
+    reason: 'Best sell day so far paired with Day 2 buy (price 1).',
+    invariant: 'Every candidate uses a strictly earlier buy day.',
+    formula: 'profitToday = 6 − 1 = 5  ->  maxProfit = 5',
+    highlights: [
+      { target: 'bar-4', kind: 'confirmed' },
+      { target: 'day-profit-box', kind: 'confirmed' },
+      { target: 'profit-box', kind: 'confirmed' },
+    ],
   },
   {
     i: 5,
     min: 1,
     minIdx: 1,
+    bestBuyIdx: 1,
+    bestSellIdx: 4,
     maxP: 5,
     dayProfit: 3,
     phase: 'scan',
     action: 'compare',
-    exp: 'Day 6: price is 4. Profit today = 4 - 1 = 3. Max profit stays 5.',
-    reason: 'Not better than existing best transaction.',
-    invariant: 'Best answer retained after each day.',
-    formula: 'profitToday = 3 < maxProfit(5)',
-    decision: 'No update.',
-    targets: ['bar-5', 'profit-box', 'day-profit-box'],
+    exp: 'Day 6: price is 4. Vertical profit span is +3, below maxProfit = 5.',
+    reason: 'Not better than the Day 2 -> Day 5 transaction.',
+    invariant: 'Best answer (+5) is preserved.',
+    formula: 'profitToday = 4 − 1 = 3 < maxProfit(5)',
+    highlights: [
+      { target: 'bar-5', kind: 'compare' },
+      { target: 'day-profit-box', kind: 'compare' },
+    ],
   },
   {
-    i: 5,
+    i: 4,
     min: 1,
     minIdx: 1,
+    bestBuyIdx: 1,
+    bestSellIdx: 4,
     maxP: 5,
-    dayProfit: 3,
+    dayProfit: 5,
     phase: 'done',
     action: 'confirm',
-    exp: 'Done! Maximum profit is 5 (buy at 1, sell at 6).',
-    reason: 'Single pass evaluated every legal sell day.',
-    invariant: 'Final maxProfit is optimal over entire array.',
-    formula: 'answer = 5',
-    decision: 'Return 5.',
-    targets: ['profit-box', 'result-box', 'chart-box'],
+    exp: 'Done! Maximum profit is +5: buy on Day 2 (price 1) and sell on Day 5 (price 6).',
+    reason: 'One O(n) pass evaluated every valid buy-before-sell pair.',
+    invariant: 'Final maxProfit = 5 is optimal over the entire price series.',
+    formula: 'answer = 6 − 1 = 5',
+    highlights: [
+      { target: 'bar-1', kind: 'confirmed' },
+      { target: 'bar-4', kind: 'confirmed' },
+      { target: 'profit-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
 
-<buy-sell-stock-visuals data-max-price={JSON.stringify(maxPrice)}>
+<buy-sell-stock-visuals data-max-price={JSON.stringify(maxPrice)} data-prices={JSON.stringify(prices)}>
   <AlgorithmPlayer title="prices = [7, 1, 5, 3, 6, 4]" steps={steps}>
     <div class="stats-row bss-meta-row">
-      <div class="stat-box bss-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">profitToday = price - minSeen; maximize it</span>
-      </div>
       <div class="stat-box bss-min-box" data-teach-target="min-box">
         <span class="stat-label">Min Price Seen</span>
         <span class="stat-val bss-min">-</span>
@@ -155,24 +187,38 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row" data-teach-target="chart-box">
-      <p class="anim-label">Price Chart</p>
+      <p class="anim-label">Price Chart — green vertical band shows profit (price − MIN) on the active day</p>
       <div class="chart-container">
-        <div class="min-line bss-min-line"></div>
-        <div class="bars-row">
-          {prices.map((p, idx) => (
-            <div class="bar-col">
-              <span class="bar-val">{p}</span>
-              <div class="bar-wrapper">
-                <div
-                  class="bar bss-bar"
-                  data-idx={idx}
-                  data-teach-target={`bar-${idx}`}
-                  style={`height: ${(p / maxPrice) * 100}%`}
-                ></div>
+        <div class="bars-plot">
+          <div class="min-line bss-min-line"></div>
+          <div class="bars-row">
+            {prices.map((p, idx) => (
+              <div class="bar-col">
+                <div class="bar-wrapper">
+                  <div
+                    class="bar bss-bar"
+                    data-idx={idx}
+                    data-teach-target={`bar-${idx}`}
+                    style={`height: ${(p / maxPrice) * 100}%`}
+                  >
+                    <span class="bar-val">{p}</span>
+                    <div class="bss-profit-band" data-idx={idx}>
+                      <span class="bss-profit-badge"></span>
+                    </div>
+                  </div>
+                </div>
               </div>
+            ))}
+          </div>
+        </div>
+        <div class="bars-footer">
+          {prices.map((_, idx) => (
+            <div class="bar-footer-col">
               <span class="bar-idx">Day {idx + 1}</span>
               <div class="pointer-container bss-ptr-col" data-idx={idx}>
                 <span class="ptr ptr-up hidden">↑</span>
+                <span class="ptr ptr-buy hidden">BUY</span>
+                <span class="ptr ptr-sell hidden">SELL</span>
               </div>
             </div>
           ))}
@@ -191,11 +237,11 @@ const steps: TeachingStep[] = [
     minLine!: HTMLElement | null;
     resultBox!: HTMLElement | null;
     bars!: HTMLElement[];
+    profitBands!: HTMLElement[];
     ptrs!: HTMLElement[];
     connectedCallback() {
-      // These live in the frontmatter, which runs at build time; the client
-      // script cannot see them, so they arrive through data attributes.
       const maxPrice = JSON.parse(this.dataset.maxPrice ?? "null");
+      const prices: number[] = JSON.parse(this.dataset.prices ?? "[]");
       this.minEl = this.querySelector('.bss-min');
       this.maxpEl = this.querySelector('.bss-maxp');
       this.dayProfitEl = this.querySelector('.bss-day-profit');
@@ -203,20 +249,24 @@ const steps: TeachingStep[] = [
       this.minLine = this.querySelector('.bss-min-line');
       this.resultBox = this.querySelector('.bss-result-box');
       this.bars = Array.from(this.querySelectorAll('.bss-bar'));
+      this.profitBands = Array.from(this.querySelectorAll('.bss-profit-band'));
       this.ptrs = Array.from(this.querySelectorAll('.bss-ptr-col'));
 
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
+        const isDone = s.phase === 'done';
 
         if (this.minEl) this.minEl.textContent = s.min !== null ? String(s.min) : '-';
         if (this.maxpEl) this.maxpEl.textContent = String(s.maxP);
-        if (this.dayProfitEl) this.dayProfitEl.textContent = String(s.dayProfit ?? 0);
+        if (this.dayProfitEl) {
+          this.dayProfitEl.textContent = s.dayProfit > 0 ? `+${s.dayProfit}` : '0';
+        }
         if (this.statusEl) {
-          this.statusEl.textContent = s.phase === 'done' ? 'Complete' : 'In Progress';
+          this.statusEl.textContent = isDone ? 'Complete' : 'In Progress';
         }
 
         this.resultBox?.classList.remove('confirmed');
-        if (s.phase === 'done') this.resultBox?.classList.add('confirmed');
+        if (isDone) this.resultBox?.classList.add('confirmed');
 
         if (this.minLine) {
           if (s.min !== null) {
@@ -227,19 +277,54 @@ const steps: TeachingStep[] = [
           }
         }
 
+        const spanIdx = isDone ? s.bestSellIdx : s.i;
+
         this.bars.forEach((bar, idx) => {
           bar.className = 'bar bss-bar';
-          if (idx === s.i) bar.classList.add('active');
-          else if (idx < s.i) bar.classList.add('visited');
+          if (isDone) {
+            if (idx === s.bestBuyIdx) bar.classList.add('buy-marker');
+            else if (idx === s.bestSellIdx) bar.classList.add('best-sell');
+            else bar.classList.add('visited');
+          } else {
+            if (idx === s.i) bar.classList.add('active');
+            else if (idx < s.i) bar.classList.add('visited');
+            if (s.minIdx !== undefined && s.minIdx !== -1 && idx === s.minIdx) {
+              bar.classList.add('buy-marker');
+            }
+          }
 
-          if (s.minIdx !== undefined && s.minIdx !== -1 && idx === s.minIdx) {
-            bar.classList.add('buy-marker');
+          const band = this.profitBands[idx];
+          if (band) {
+            const badge = band.querySelector('.bss-profit-badge');
+            const p = prices[idx];
+            if (idx === spanIdx && s.min !== null && p > s.min) {
+              const profit = p - s.min;
+              const bandPct = (profit / p) * 100;
+              band.style.height = `${bandPct}%`;
+              band.style.opacity = '1';
+              band.classList.toggle('is-best', profit === s.maxP && profit > 0);
+              if (badge) badge.textContent = `+${profit}`;
+            } else {
+              band.style.height = '0%';
+              band.style.opacity = '0';
+              if (badge) badge.textContent = '';
+            }
           }
         });
 
         this.ptrs.forEach((col, idx) => {
-          const ptr = col.querySelector('.ptr-up');
-          if (ptr) ptr.className = `ptr ptr-up ${idx === s.i ? '' : 'hidden'}`;
+          const up = col.querySelector('.ptr-up');
+          const buy = col.querySelector('.ptr-buy');
+          const sell = col.querySelector('.ptr-sell');
+          if (isDone) {
+            up?.classList.add('hidden');
+            buy?.classList.toggle('hidden', idx !== s.bestBuyIdx);
+            sell?.classList.toggle('hidden', idx !== s.bestSellIdx);
+          } else {
+            up?.classList.toggle('hidden', idx !== s.i);
+            buy?.classList.toggle('hidden', idx !== s.minIdx || idx === s.i);
+            sell?.classList.add('hidden');
+          }
         });
       });
     }
@@ -256,12 +341,7 @@ const steps: TeachingStep[] = [
   }
 
   .bss-meta-row {
-    margin-bottom: 1rem;
-  }
-
-  .bss-rule-box .stat-val {
-    color: var(--muted);
-    font-size: var(--fs-eyebrow);
+    margin-bottom: 1.25rem;
   }
 
   .bss-min-box .stat-val {
@@ -287,12 +367,14 @@ const steps: TeachingStep[] = [
   }
 
   .chart-container {
+    padding-top: 1.4rem;
+  }
+
+  .bars-plot {
     position: relative;
-    padding: 1rem 0;
+    height: 156px;
     border-bottom: 1px solid var(--border);
     border-left: 1px solid var(--border);
-    height: 180px;
-    margin-bottom: 1.5rem;
     display: flex;
     align-items: flex-end;
   }
@@ -301,46 +383,59 @@ const steps: TeachingStep[] = [
     position: absolute;
     left: 0;
     right: 0;
-    height: 1px;
-    background: color-mix(in srgb, var(--status-hard) 35%, transparent);
-    border-top: 1px dashed var(--status-hard);
+    height: 0;
+    border-top: 1.5px dashed var(--status-hard);
     transition: bottom 0.3s ease, opacity 0.3s;
-    z-index: 0;
+    z-index: 3;
+    pointer-events: none;
   }
 
   .min-line::after {
     content: 'MIN';
     position: absolute;
-    right: 5px;
-    bottom: 2px;
+    right: 6px;
+    bottom: 3px;
     font-size: var(--fs-micro);
+    font-weight: 700;
     color: var(--status-hard);
-    font-family: var(--font-sans);
+    font-family: var(--font-mono);
   }
 
-  .bars-row {
+  .bars-row,
+  .bars-footer {
     display: flex;
     justify-content: space-around;
     width: 100%;
-    height: 100%;
     position: relative;
     z-index: 1;
   }
 
-  .bar-col {
+  .bars-row {
+    height: 100%;
+  }
+
+  .bar-col,
+  .bar-footer-col {
     display: flex;
     flex-direction: column;
     align-items: center;
+    width: 2.6rem;
+  }
+
+  .bar-col {
     height: 100%;
-    width: 2.5rem;
     justify-content: flex-end;
   }
 
   .bar-val {
+    position: absolute;
+    bottom: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
     font-size: var(--fs-fine);
     font-family: var(--font-mono);
+    font-weight: 600;
     color: var(--text);
-    margin-bottom: 0.3rem;
   }
 
   .bar-wrapper {
@@ -351,38 +446,82 @@ const steps: TeachingStep[] = [
   }
 
   .bar {
+    position: relative;
     width: 100%;
-    background: #1a1a1a;
+    background: color-mix(in srgb, var(--text) 14%, var(--surface-base));
     border: 1px solid var(--border);
     border-bottom: none;
-    border-radius: 2px 2px 0 0;
-    transition: all 0.3s ease;
+    border-radius: 4px 4px 0 0;
+    transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+  }
+
+  .bss-profit-band {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    opacity: 0;
+    background: color-mix(in srgb, var(--status-info) 32%, transparent);
+    border-bottom: 1.5px solid var(--status-info);
+    border-radius: 3px 3px 0 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+    transition: height 0.25s ease, opacity 0.2s ease;
+  }
+
+  .bss-profit-band.is-best {
+    background: color-mix(in srgb, var(--status-easy) 35%, transparent);
+    border-bottom-color: var(--status-easy);
+  }
+
+  .bss-profit-badge {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 800;
+    color: var(--text);
   }
 
   .bar.visited {
-    background: rgba(255, 255, 255, 0.05);
+    background: color-mix(in srgb, var(--text) 7%, var(--surface-base));
+    opacity: 0.72;
   }
 
   .bar.active {
-    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
     border-color: var(--accent);
     box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 22%, transparent);
+    opacity: 1;
+  }
+
+  .bar.best-sell {
+    background: color-mix(in srgb, var(--status-easy) 16%, transparent);
+    border-color: var(--status-easy);
+    box-shadow: 0 0 12px color-mix(in srgb, var(--status-easy) 26%, transparent);
+    opacity: 1;
   }
 
   .bar.buy-marker {
-    border-color: color-mix(in srgb, var(--status-hard) 70%, transparent);
+    border-color: color-mix(in srgb, var(--status-hard) 80%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 18%, transparent);
+    opacity: 1;
   }
 
   .bar-idx {
     font-size: var(--fs-micro);
     color: var(--muted);
-    margin-top: 0.5rem;
+    margin-top: 0.45rem;
     font-family: var(--font-sans);
   }
 
   .pointer-container {
-    height: 1.5rem;
-    margin-top: 0.2rem;
+    min-height: 1.5rem;
+    margin-top: 0.15rem;
+    display: flex;
+    align-items: center;
+    gap: 0.2rem;
   }
 
   .ptr-up {
@@ -392,7 +531,17 @@ const steps: TeachingStep[] = [
     transition: opacity 0.2s;
   }
 
-  .ptr-up.hidden {
-    opacity: 0;
+  .ptr-buy {
+    background: color-mix(in srgb, var(--status-hard) 20%, transparent);
+    color: var(--status-hard);
+  }
+
+  .ptr-sell {
+    background: color-mix(in srgb, var(--status-easy) 20%, transparent);
+    color: var(--status-easy);
+  }
+
+  .ptr.hidden {
+    display: none;
   }
 </style>

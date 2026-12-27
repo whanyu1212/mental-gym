@@ -2,14 +2,14 @@
 import type { TeachingStep } from '../lib/teaching/types';
 import AlgorithmPlayer from "./framework/AlgorithmPlayer.astro";
 
-const nums = [5, -3, 5];
+const nums = [5, -3, -2, 5];
 
 const steps: TeachingStep[] = [
 	{
 		phase: "init",
 		i: -1,
-		curMax: 0,
-		curMin: 0,
+		curMax: null,
+		curMin: null,
 		globalMax: null,
 		globalMin: null,
 		total: 0,
@@ -17,9 +17,9 @@ const steps: TeachingStep[] = [
 		wrapped: null,
 		choice: "Initialize both Kadane passes",
 		action: "write",
-		exp: "Track a maximum subarray and a minimum subarray in the same pass. The maximum gives the usual answer; the minimum becomes the gap removed from a wrapped answer.",
-		reason: "A circular maximum has two possible shapes: it stays linear, or it crosses the end-to-start seam.",
-		invariant: "Before scanning, total is the prefix sum; curMax and curMin describe the best and worst subarrays ending at the previous index.",
+		exp: "Track a maximum subarray and a minimum subarray in the same pass. The maximum gives the straight answer; the minimum becomes the contiguous gap removed from a wrapped answer.",
+		reason: "A circular maximum has two shapes: it stays inside [0..n-1], or it wraps across the end-to-start seam.",
+		invariant: "Before scanning, total is the prefix sum; curMax and curMin track the best and worst subarrays ending at index i.",
 		formula: "wrapped candidate = total − globalMin",
 		highlights: [
 			{ target: "rule-box", kind: "write" },
@@ -39,9 +39,9 @@ const steps: TeachingStep[] = [
 		wrapped: null,
 		choice: "Start both at 5",
 		action: "write",
-		exp: "At the first value, both the best and worst subarrays ending here are simply [5].",
+		exp: "At index 0 (5), both the best and worst subarrays ending here are [5].",
 		reason: "There is no prior subarray to extend yet.",
-		invariant: "globalMax = 5 and globalMin = 5 after index 0.",
+		invariant: "curMax = globalMax = 5; curMin = globalMin = 5; total = 5.",
 		formula: "curMax = curMin = total = 5",
 		highlights: [
 			{ target: "cell-0", kind: "write" },
@@ -62,87 +62,112 @@ const steps: TeachingStep[] = [
 		wrapped: null,
 		choice: "Extend max; restart min",
 		action: "compare",
-		exp: "For the max pass, 5 + (-3) = 2 beats restarting at -3. For the min pass, restarting at -3 is smaller than extending to 2, so [-3] becomes the worst gap seen.",
-		reason: "The max and min recurrences are mirror images: one preserves helpful prefixes, the other preserves harmful prefixes.",
-		invariant: "globalMin identifies the most negative contiguous block available to exclude later.",
+		exp: "At -3: curMax extends [5] to 2, while curMin restarts at -3 (smaller than 2), setting globalMin = -3.",
+		reason: "Max-Kadane keeps positive prefixes; min-Kadane keeps negative prefixes.",
+		invariant: "globalMin tracks the most negative contiguous gap found so far.",
 		formula: "curMax = max(5−3, −3) = 2; curMin = min(5−3, −3) = −3",
 		highlights: [
 			{ target: "cell-0", kind: "compare" },
 			{ target: "cell-1", kind: "region-subtract" },
 			{ target: "max-box", kind: "compare" },
-			{ target: "min-box", kind: "confirmed" },
+			{ target: "min-box", kind: "write" },
 		],
 	},
 	{
 		phase: "scan",
 		i: 2,
-		curMax: 7,
-		curMin: 2,
-		globalMax: 7,
-		globalMin: -3,
-		total: 7,
+		curMax: 0,
+		curMin: -5,
+		globalMax: 5,
+		globalMin: -5,
+		total: 0,
 		straight: null,
 		wrapped: null,
-		choice: "Extend max; extend min",
-		action: "confirm",
-		exp: "Adding the final 5 gives a normal maximum of 7 for [5, -3, 5]. The minimum gap remains [-3], and total is now 7.",
-		reason: "The linear candidate can include every element; the wrapping candidate will exclude the worst middle gap.",
-		invariant: "After the scan, globalMax is the best non-wrapping sum, while globalMin is the smallest block to skip.",
-		formula: "globalMax = 7; globalMin = −3; total = 7",
+		gap: [1, 2],
+		choice: "Extend negative gap [-3, -2]",
+		action: "compare",
+		exp: "At -2: curMin extends [-3] into [-3, -2] = -5! A multi-element negative block beats any single element, dropping globalMin to -5.",
+		reason: "Min-Kadane finds the worst contiguous gap — here two adjacent negatives combined (-5).",
+		invariant: "globalMin = -5 across indices [1..2]; globalMax remains 5.",
+		formula: "curMin = min(−3 + −2, −2) = −5; curMax = max(2 − 2, −2) = 0",
 		highlights: [
-			{ target: "cell-2", kind: "confirmed" },
-			{ target: "max-box", kind: "confirmed" },
+			{ target: "cell-1", kind: "region-subtract" },
+			{ target: "cell-2", kind: "region-subtract" },
 			{ target: "min-box", kind: "confirmed" },
+		],
+	},
+	{
+		phase: "scan",
+		i: 3,
+		curMax: 5,
+		curMin: 0,
+		globalMax: 5,
+		globalMin: -5,
+		total: 5,
+		straight: null,
+		wrapped: null,
+		gap: [1, 2],
+		choice: "Max reaches 5; scan done",
+		action: "confirm",
+		exp: "At the final 5: curMax = max(0 + 5, 5) = 5 (globalMax stays 5), curMin rises to 0 (globalMin stays -5), and total = 5.",
+		reason: "No linear subarray exceeds 5, because crossing the middle forces you to pay the -5 gap.",
+		invariant: "After scanning: globalMax = 5, globalMin = -5, total = 5.",
+		formula: "globalMax = 5; globalMin = −5; total = 5",
+		highlights: [
+			{ target: "cell-3", kind: "confirmed" },
+			{ target: "max-box", kind: "confirmed" },
 			{ target: "total-box", kind: "confirmed" },
 		],
 	},
 	{
 		phase: "compare",
-		i: 2,
-		curMax: 7,
-		curMin: 2,
-		globalMax: 7,
-		globalMin: -3,
-		total: 7,
-		straight: 7,
+		i: 3,
+		curMax: 5,
+		curMin: 0,
+		globalMax: 5,
+		globalMin: -5,
+		total: 5,
+		straight: 5,
 		wrapped: 10,
-		gap: [1],
-		kept: [0, 2],
-		choice: "Compare linear vs. wrapped",
-		action: "derive",
-		exp: "A wrapped arc is the entire ring minus one contiguous gap. Exclude the minimum gap [-3], leaving the final 5 connected to the first 5: 5 + 5 = 10.",
-		reason: "Because total is fixed, maximizing what remains is equivalent to minimizing what is removed.",
-		invariant: "Every valid wrapped answer is a suffix plus prefix, which is exactly total minus one non-wrapping middle gap.",
-		formula: "wrapped = total − globalMin = 7 − (−3) = 10",
+		gap: [1, 2],
+		kept: [0, 3],
+		choice: "Wrap across seam: skip [-3, -2]",
+		action: "expand",
+		exp: "Cut out the minimum gap [-3, -2] = -5 from the ring! What remains wraps index 3 (5) right into index 0 (5) for sum 5 − (−5) = 10.",
+		reason: "Since total is fixed, maximizing the kept wrap-around arc is identical to minimizing the removed middle gap.",
+		invariant: "Every wrapped arc is a suffix + prefix = total − one contiguous middle gap.",
+		formula: "wrapped = total − globalMin = 5 − (−5) = 10",
 		highlights: [
 			{ target: "cell-1", kind: "region-subtract" },
+			{ target: "cell-2", kind: "region-subtract" },
 			{ target: "cell-0", kind: "region-add" },
-			{ target: "cell-2", kind: "region-add" },
+			{ target: "cell-3", kind: "region-add" },
 			{ target: "wrapped-box", kind: "confirmed" },
 		],
 	},
 	{
 		phase: "done",
-		i: 2,
-		curMax: 7,
-		curMin: 2,
-		globalMax: 7,
-		globalMin: -3,
-		total: 7,
-		straight: 7,
+		i: 3,
+		curMax: 5,
+		curMin: 0,
+		globalMax: 5,
+		globalMin: -5,
+		total: 5,
+		straight: 5,
 		wrapped: 10,
-		gap: [1],
-		kept: [0, 2],
-		choice: "Return 10",
+		gap: [1, 2],
+		kept: [0, 3],
+		choice: "Return max(5, 10) = 10",
 		action: "confirm",
-		exp: "Choose max(7, 10) = 10. The all-negative guard matters in general: if globalMax is not positive, total − globalMin would mean taking an invalid empty arc.",
-		reason: "With at least one positive value, removing globalMin leaves a non-empty valid wrapped arc.",
-		invariant: "The final answer is the larger of the non-wrapping maximum and the wrapped complement candidate.",
-		formula: "globalMax > 0 ? max(7, 10) : globalMax = 10",
+		exp: "Choose max(straight=5, wrapped=10) = 10. Guard: if globalMax <= 0 (all numbers non-positive), return globalMax because total − globalMin = 0 would represent an empty subarray.",
+		reason: "Because globalMax > 0, removing globalMin leaves a guaranteed non-empty wrapped arc.",
+		invariant: "Final answer = globalMax > 0 ? max(globalMax, total − globalMin) : globalMax.",
+		formula: "max(5, 10) = 10",
 		highlights: [
 			{ target: "cell-1", kind: "region-subtract" },
+			{ target: "cell-2", kind: "region-subtract" },
 			{ target: "cell-0", kind: "confirmed" },
-			{ target: "cell-2", kind: "confirmed" },
+			{ target: "cell-3", kind: "confirmed" },
 			{ target: "result-box", kind: "confirmed" },
 		],
 	},
@@ -150,18 +175,18 @@ const steps: TeachingStep[] = [
 ---
 
 <maximum-circular-visuals>
-	<AlgorithmPlayer title="nums = [5, -3, 5]" steps={steps}>
+	<AlgorithmPlayer title="nums = [5, -3, -2, 5]" steps={steps}>
 		<div class="stats-row mcs-stats">
 			<div class="stat-box mcs-rule-box" data-teach-target="rule-box">
 				<span class="stat-label">Two Shapes</span>
 				<span class="stat-val mcs-decision">Initialize</span>
 			</div>
 			<div class="stat-box mcs-max-box" data-teach-target="max-box">
-				<span class="stat-label">Global Max</span>
+				<span class="stat-label">Global Max (cur)</span>
 				<span class="stat-val mcs-global-max">—</span>
 			</div>
 			<div class="stat-box mcs-min-box" data-teach-target="min-box">
-				<span class="stat-label">Global Min Gap</span>
+				<span class="stat-label">Global Min Gap (cur)</span>
 				<span class="stat-val mcs-global-min">—</span>
 			</div>
 			<div class="stat-box" data-teach-target="total-box">
@@ -175,18 +200,43 @@ const steps: TeachingStep[] = [
 		</div>
 
 		<div class="anim-row">
-			<p class="anim-label">Linear scan — the red cell is the minimum gap to remove</p>
-			<div class="array-row mcs-array">
-				{
-					nums.map((num, index) => (
-						<div class="array-col">
-							<div class="array-cell mcs-cell" data-index={index} data-teach-target={`cell-${index}`}>
-								<span class="cell-val">{num}</span>
+			<p class="anim-label">Circular ring — red crossed cells are the removed min-gap; arc joins tail back to head</p>
+			<div class="mcs-ring-stage">
+				<div class="array-row mcs-array">
+					{
+						nums.map((num, index) => (
+							<div class="array-col mcs-col">
+								<div class="array-cell mcs-cell" data-index={index}>
+									<span class="cell-val" data-teach-target={`cell-${index}`}>{num}</span>
+								</div>
+								<span class="cell-idx">{index}</span>
 							</div>
-							<span class="cell-idx">{index}</span>
-						</div>
-					))
-				}
+						))
+					}
+				</div>
+				<svg
+					class="mcs-wrap-arc"
+					viewBox="0 0 280 42"
+					fill="none"
+					aria-label="Circular seam connecting index 3 back to index 0"
+				>
+					<defs>
+						<marker id="mcs-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+							<path d="M 1 1 L 9 5 L 1 9 z" fill="currentColor"></path>
+						</marker>
+					</defs>
+					<path
+						class="mcs-arc-path"
+						d="M 244 4 C 244 34, 36 34, 36 6"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-dasharray="5 4"
+						marker-end="url(#mcs-arrow)"
+					></path>
+					<text x="140" y="38" text-anchor="middle" class="mcs-arc-label">
+						index 3 wraps to index 0
+					</text>
+				</svg>
 			</div>
 		</div>
 
@@ -200,12 +250,6 @@ const steps: TeachingStep[] = [
 				<code class="mcs-wrapped-value">total − globalMin</code>
 			</div>
 		</div>
-
-		<p class="mcs-seam">
-			<span class="mcs-seam-arrow">index 2</span>
-			<span>wraps to</span>
-			<span class="mcs-seam-arrow">index 0</span>
-		</p>
 	</AlgorithmPlayer>
 </maximum-circular-visuals>
 
@@ -218,6 +262,8 @@ const steps: TeachingStep[] = [
 	  statusEl!: HTMLElement | null;
 	  straightEl!: HTMLElement | null;
 	  wrappedEl!: HTMLElement | null;
+	  wrapArcEl!: SVGElement | null;
+	  arcLabelEl!: SVGTextElement | null;
 	  cells!: HTMLElement[];
 	  resultBox!: HTMLElement | null;
 		connectedCallback() {
@@ -228,15 +274,23 @@ const steps: TeachingStep[] = [
 			this.statusEl = this.querySelector(".mcs-status");
 			this.straightEl = this.querySelector(".mcs-straight-value");
 			this.wrappedEl = this.querySelector(".mcs-wrapped-value");
+			this.wrapArcEl = this.querySelector(".mcs-wrap-arc");
+			this.arcLabelEl = this.querySelector(".mcs-arc-label");
 			this.cells = Array.from(this.querySelectorAll(".mcs-cell"));
 			this.resultBox = this.querySelector(".mcs-result-box");
 
 			this.addEventListener("step-change", (event) => {
 				const step = event.detail.step;
 
-				if (this.globalMaxEl) this.globalMaxEl.textContent = step.globalMax ?? "—";
-				if (this.globalMinEl) this.globalMinEl.textContent = step.globalMin ?? "—";
-				if (this.totalEl) this.totalEl.textContent = step.total;
+				if (this.globalMaxEl) {
+					this.globalMaxEl.textContent =
+						step.globalMax === null ? "—" : `${step.globalMax} (${step.curMax})`;
+				}
+				if (this.globalMinEl) {
+					this.globalMinEl.textContent =
+						step.globalMin === null ? "—" : `${step.globalMin} (${step.curMin})`;
+				}
+				if (this.totalEl) this.totalEl.textContent = String(step.total);
 				if (this.decisionEl) this.decisionEl.textContent = step.choice;
 				if (this.statusEl) {
 					this.statusEl.textContent =
@@ -253,6 +307,14 @@ const steps: TeachingStep[] = [
 						step.wrapped === null || step.wrapped === undefined
 							? "total − globalMin"
 							: `${step.total} − (${step.globalMin}) = ${step.wrapped}`;
+				}
+
+				const isWrappedActive = step.phase === "compare" || step.phase === "done";
+				this.wrapArcEl?.classList.toggle("is-active", isWrappedActive);
+				if (this.arcLabelEl) {
+					this.arcLabelEl.textContent = isWrappedActive
+						? "wrapped arc: [5] ↪ [5] = 10"
+						: "index 3 wraps to index 0";
 				}
 
 				this.resultBox?.classList.toggle("is-complete", step.phase === "done");
@@ -315,6 +377,17 @@ const steps: TeachingStep[] = [
 		color: var(--status-easy);
 	}
 
+	.mcs-ring-stage {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+	}
+
+	.mcs-array {
+		justify-content: center;
+		gap: 0.75rem;
+	}
+
 	.mcs-cell {
 		opacity: 0.42;
 	}
@@ -340,6 +413,30 @@ const steps: TeachingStep[] = [
 		border-color: var(--status-easy);
 		background: color-mix(in srgb, var(--status-easy) 16%, transparent);
 		color: var(--status-easy);
+	}
+
+	.mcs-wrap-arc {
+		width: min(280px, 100%);
+		height: 44px;
+		color: var(--muted);
+		margin-top: 0.15rem;
+		transition: color 0.25s ease;
+	}
+
+	.mcs-wrap-arc.is-active {
+		color: var(--status-easy);
+	}
+
+	.mcs-wrap-arc.is-active .mcs-arc-path {
+		stroke-dasharray: none;
+		stroke-width: 2.5;
+	}
+
+	.mcs-arc-label {
+		fill: currentColor;
+		font-family: var(--font-mono);
+		font-size: 10.5px;
+		font-weight: 600;
 	}
 
 	.mcs-candidates {
@@ -370,23 +467,6 @@ const steps: TeachingStep[] = [
 
 	.mcs-wrapped {
 		border-color: color-mix(in srgb, var(--status-easy) 42%, var(--border));
-	}
-
-	.mcs-seam {
-		display: flex;
-		justify-content: center;
-		align-items: center;
-		gap: 0.55rem;
-		margin: 1rem 0 0;
-		color: var(--muted);
-		font-size: var(--fs-fine);
-		font-family: var(--font-sans);
-	}
-
-	.mcs-seam-arrow {
-		color: var(--accent);
-		font-family: var(--font-mono);
-		font-weight: 700;
 	}
 
 	@media (max-width: 600px) {

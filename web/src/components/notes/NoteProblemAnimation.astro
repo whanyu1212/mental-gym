@@ -1,0 +1,18 @@
+---
+import type { NoteAnimSpec } from '../../lib/teaching/noteAnimTypes';
+import BinaryTreePlayer from './players/BinaryTreePlayer.astro';
+import StackSequencePlayer from './players/StackSequencePlayer.astro';
+import LinkedListPlayer from './players/LinkedListPlayer.astro';
+import ArrayTracePlayer from './players/ArrayTracePlayer.astro';
+
+interface Props {
+  spec: NoteAnimSpec;
+}
+
+const { spec } = Astro.props;
+---
+
+{spec.kind === 'tree' && <BinaryTreePlayer spec={spec} />}
+{spec.kind === 'stack' && <StackSequencePlayer spec={spec} />}
+{spec.kind === 'linked-list' && <LinkedListPlayer spec={spec} />}
+{spec.kind === 'array' && <ArrayTracePlayer spec={spec} />}

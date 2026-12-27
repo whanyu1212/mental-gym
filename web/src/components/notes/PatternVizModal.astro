@@ -195,7 +195,19 @@ const isPill = variant === "pill";
     flex-direction: column;
   }
 
-  /* Stick the player header (title + Prev/Next) to the top of the modal */
+  /* Inside the modal, the dialog itself is the outer card; keep the player flush */
+  .viz-dialog-inner :global(algo-player.animation) {
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    padding: 0;
+    margin-bottom: 0;
+  }
+
+  /* Stick the player header to the top of the modal (below .viz-close z-index: 3) */
   .viz-dialog-inner :global(algo-player .anim-header) {
     position: sticky;
     top: 0;
@@ -203,16 +215,34 @@ const isPill = variant === "pill";
     background: var(--panel);
     border-bottom: 1px solid var(--border);
     margin-bottom: 0;
-    padding: 0.9rem 3.25rem 0.9rem 1.5rem;
+    padding: 0.85rem 3.25rem 0.85rem 1.5rem;
   }
 
-  .viz-dialog-inner :global(algo-player .teaching-content),
-  .viz-dialog-inner :global(algo-player .anim-visuals) {
-    padding: 0 1.5rem;
+  .viz-dialog-inner :global(algo-player .anim-stage) {
+    margin: 1rem 1.5rem 0.75rem;
   }
 
-  .viz-dialog-inner :global(algo-player .anim-visuals) {
-    padding-bottom: 1.5rem;
+  .viz-dialog-inner :global(algo-player .anim-transport) {
+    margin: 0 1.5rem 0.85rem;
+  }
+
+  .viz-dialog-inner :global(algo-player .teaching-content) {
+    padding: 0 1.5rem 1.5rem;
+  }
+
+  @media (max-width: 640px) {
+    .viz-dialog-inner :global(algo-player .anim-header) {
+      padding: 0.75rem 3rem 0.75rem 1rem;
+    }
+    .viz-dialog-inner :global(algo-player .anim-stage) {
+      margin: 0.75rem 1rem 0.65rem;
+    }
+    .viz-dialog-inner :global(algo-player .anim-transport) {
+      margin: 0 1rem 0.75rem;
+    }
+    .viz-dialog-inner :global(algo-player .teaching-content) {
+      padding: 0 1rem 1rem;
+    }
   }
 
   .viz-dialog-inner > * {

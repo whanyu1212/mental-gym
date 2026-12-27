@@ -1,0 +1,292 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const nodes = [1, 2, 3, 4];
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    reversed: [],
+    remaining: [1, 2, 3, 4],
+    moving: null,
+    phase: 'init',
+    action: 'write',
+    exp: 'Think of reversing a linked list like dealing cards: start with reversed_head = None and head at node 1.',
+    reason: 'We detach one node at a time from the front of remaining and push it onto the front of reversed in O(1) space.',
+    invariant: 'Reversed prefix + remaining suffix contain every original node without losing any reference.',
+    formula: 'reversed_head = None;  head = 1',
+    highlights: [
+      { target: 'rev-box', kind: 'focus' },
+      { target: 'rem-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'deal-1',
+    reversed: [1],
+    remaining: [2, 3, 4],
+    moving: 1,
+    phase: 'step',
+    action: 'write',
+    exp: 'Pop node 1 from remaining (advance head to 2), then flip 1.next = None and set reversed_head = 1.',
+    reason: 'Advancing head BEFORE rewriting node.next guarantees we never lose the rest of the list.',
+    invariant: 'Reversed: [1 → None]; Remaining: [2 → 3 → 4].',
+    formula: 'head = 1.next (2);  1.next = None;  reversed_head = 1',
+    highlights: [
+      { target: 'rev-lane', kind: 'write' },
+      { target: 'rem-lane', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'deal-2',
+    reversed: [2, 1],
+    remaining: [3, 4],
+    moving: 2,
+    phase: 'step',
+    action: 'write',
+    exp: 'Pop node 2 (head advances to 3), point 2.next = 1, and update reversed_head = 2.',
+    reason: 'Each dealt card becomes the new front of the reversed stack.',
+    invariant: 'Reversed: [2 → 1 → None]; Remaining: [3 → 4].',
+    formula: 'head = 3;  2.next = 1;  reversed_head = 2',
+    highlights: [
+      { target: 'rev-lane', kind: 'write' },
+      { target: 'rem-lane', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'deal-3',
+    reversed: [3, 2, 1],
+    remaining: [4],
+    moving: 3,
+    phase: 'step',
+    action: 'write',
+    exp: 'Pop node 3 (head advances to 4), point 3.next = 2, and update reversed_head = 3.',
+    reason: 'Only one node remains in the original list.',
+    invariant: 'Reversed: [3 → 2 → 1 → None]; Remaining: [4].',
+    formula: 'head = 4;  3.next = 2;  reversed_head = 3',
+    highlights: [
+      { target: 'rev-lane', kind: 'write' },
+      { target: 'rem-lane', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'deal-4',
+    reversed: [4, 3, 2, 1],
+    remaining: [],
+    moving: 4,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Pop final node 4 (head becomes None), point 4.next = 3, and return reversed_head = 4: [4 → 3 → 2 → 1 → None]!',
+    reason: 'When head is None, every link has been reversed in place in O(n) time and O(1) space.',
+    invariant: 'Final reversed list is [4 → 3 → 2 → 1].',
+    formula: 'head is None  ->  return reversed_head (4)',
+    highlights: [
+      { target: 'rev-lane', kind: 'confirmed' },
+      { target: 'rev-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<reverse-ll-visuals>
+  <AlgorithmPlayer title={`head = [${nodes.join(' → ')}] — Dealing-Cards Reversal`} steps={steps}>
+    <div class="stats-row rll-stats">
+      <div class="stat-box rll-rev-box" data-teach-target="rev-box">
+        <span class="stat-label">reversed_head</span>
+        <span class="stat-val rll-rev-val">None</span>
+      </div>
+      <div class="stat-box rll-rem-box" data-teach-target="rem-box">
+        <span class="stat-label">head (remaining)</span>
+        <span class="stat-val rll-rem-val">1</span>
+      </div>
+    </div>
+
+    <div class="rll-lanes">
+      <div class="anim-row rll-lane" data-teach-target="rev-lane">
+        <p class="anim-label rll-rev-lbl">Reversed Chain (pushed onto front)</p>
+        <div class="rll-chain rll-rev-chain"></div>
+      </div>
+
+      <div class="anim-row rll-lane" data-teach-target="rem-lane">
+        <p class="anim-label rll-rem-lbl">Remaining Original List (popped from front)</p>
+        <div class="rll-chain rll-rem-chain"></div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</reverse-ll-visuals>
+
+<script>
+  class ReverseLLVisuals extends HTMLElement {
+    revVal!: HTMLElement | null;
+    remVal!: HTMLElement | null;
+    revBox!: HTMLElement | null;
+    revChain!: HTMLElement | null;
+    remChain!: HTMLElement | null;
+
+    connectedCallback() {
+      this.revVal = this.querySelector('.rll-rev-val');
+      this.remVal = this.querySelector('.rll-rem-val');
+      this.revBox = this.querySelector('.rll-rev-box');
+      this.revChain = this.querySelector('.rll-rev-chain');
+      this.remChain = this.querySelector('.rll-rem-chain');
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const rev: number[] = s.reversed ?? [];
+        const rem: number[] = s.remaining ?? [];
+
+        if (this.revVal) this.revVal.textContent = rev.length ? String(rev[0]) : 'None';
+        if (this.remVal) this.remVal.textContent = rem.length ? String(rem[0]) : 'None';
+        this.revBox?.classList.toggle('is-confirmed', s.phase === 'done');
+
+        if (this.revChain) {
+          if (rev.length === 0) {
+            this.revChain.innerHTML = `<span class="rll-null">None</span>`;
+          } else {
+            this.revChain.innerHTML =
+              rev
+                .map(
+                  (v, i) =>
+                    `<div class="rll-node-wrap">` +
+                    `<div class="rll-node rll-node-rev ${i === 0 && s.moving === v ? 'is-new' : ''}">${v}</div>` +
+                    `<span class="rll-tag">${i === 0 ? 'rev_head' : '&nbsp;'}</span>` +
+                    `</div><span class="rll-arrow rll-arrow-rev">→</span>`,
+                )
+                .join('') + `<span class="rll-null">None</span>`;
+          }
+        }
+
+        if (this.remChain) {
+          if (rem.length === 0) {
+            this.remChain.innerHTML = `<span class="rll-null">None (empty)</span>`;
+          } else {
+            this.remChain.innerHTML =
+              rem
+                .map(
+                  (v, i) =>
+                    `<div class="rll-node-wrap">` +
+                    `<div class="rll-node rll-node-rem ${i === 0 ? 'is-head' : ''}">${v}</div>` +
+                    `<span class="rll-tag">${i === 0 ? 'head' : '&nbsp;'}</span>` +
+                    `</div><span class="rll-arrow">→</span>`,
+                )
+                .join('') + `<span class="rll-null">None</span>`;
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('reverse-ll-visuals')) {
+    customElements.define('reverse-ll-visuals', ReverseLLVisuals);
+  }
+</script>
+
+<style>
+  reverse-ll-visuals { display: block; }
+
+  .rll-stats { margin-bottom: 1.25rem; }
+
+  .rll-rev-box .stat-val { color: var(--status-easy); }
+  .rll-rem-box .stat-val { color: var(--status-info); }
+
+  .rll-rev-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .rll-lanes {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .rll-lane {
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+  }
+
+  .rll-rev-lbl { color: var(--status-easy); }
+  .rll-rem-lbl { color: var(--status-info); }
+
+  .rll-chain {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.35rem;
+    overflow-x: auto;
+    padding: 0.35rem 0 0.1rem;
+    min-height: 3.8rem;
+  }
+
+  .rll-chain :global(.rll-node-wrap) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+  }
+
+  .rll-chain :global(.rll-node) {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: var(--fs-base);
+    font-weight: 700;
+  }
+
+  .rll-chain :global(.rll-node-rev) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, var(--surface-strong));
+    color: var(--status-easy);
+  }
+
+  .rll-chain :global(.rll-node-rem) {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 10%, var(--surface-strong));
+    color: var(--status-info);
+  }
+
+  .rll-chain :global(.rll-node-rem.is-head) {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .rll-chain :global(.rll-tag) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+  }
+
+  .rll-chain :global(.rll-arrow) {
+    margin-top: 0.65rem;
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+
+  .rll-chain :global(.rll-arrow-rev) { color: var(--status-easy); }
+
+  .rll-chain :global(.rll-null) {
+    margin-top: 0.6rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .rll-chain :global(.is-new) {
+      animation: rll-pop 0.22s ease-out;
+    }
+  }
+
+  @keyframes rll-pop {
+    from { transform: translateY(-6px) scale(0.92); opacity: 0.4; }
+    to { transform: translateY(0) scale(1); opacity: 1; }
+  }
+</style>

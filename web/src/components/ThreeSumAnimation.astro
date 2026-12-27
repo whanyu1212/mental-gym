@@ -31,7 +31,6 @@ const steps: TeachingStep[] = [
       { target: 'fixed-box', kind: 'focus' },
       { target: 'target-box', kind: 'focus' },
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'results-box', kind: 'focus' },
       { target: 'cell:0', kind: 'focus' },
       { target: 'cell:1', kind: 'focus' },
@@ -61,7 +60,6 @@ const steps: TeachingStep[] = [
     action: 'expand',
     highlights: [
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:2', kind: 'write' },
       { target: 'pointer:l', kind: 'focus' },
     ],
@@ -86,7 +84,6 @@ const steps: TeachingStep[] = [
     action: 'expand',
     highlights: [
       { target: 'sum-box', kind: 'compare' },
-      { target: 'formula-box', kind: 'derive' },
       { target: 'cell:3', kind: 'focus' },
       { target: 'cell:5', kind: 'focus' },
       { target: 'pointer:l', kind: 'focus' },
@@ -112,7 +109,6 @@ const steps: TeachingStep[] = [
     action: 'shrink',
     highlights: [
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:4', kind: 'focus' },
       { target: 'cell:5', kind: 'focus' },
       { target: 'pointer:l', kind: 'focus' },
@@ -183,8 +179,8 @@ const steps: TeachingStep[] = [
   {
     id: 'skip-duplicate-i',
     i: 2,
-    l: 3,
-    r: 4,
+    l: -1,
+    r: -1,
     fixedValue: -1,
     target: 1,
     pair: null,
@@ -200,7 +196,6 @@ const steps: TeachingStep[] = [
     action: 'discard',
     highlights: [
       { target: 'fixed-box', kind: 'discard' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'duplicate-box', kind: 'discard' },
       { target: 'cell:2', kind: 'discard' },
       { target: 'pointer:i', kind: 'focus' },
@@ -228,7 +223,6 @@ const steps: TeachingStep[] = [
       { target: 'fixed-box', kind: 'focus' },
       { target: 'target-box', kind: 'focus' },
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:3', kind: 'focus' },
       { target: 'cell:4', kind: 'focus' },
       { target: 'cell:5', kind: 'focus' },
@@ -255,7 +249,6 @@ const steps: TeachingStep[] = [
     invariant: 'No unseen pair remains once L >= R.',
     action: 'shrink',
     highlights: [
-      { target: 'decision-box', kind: 'focus' },
       { target: 'cell:4', kind: 'focus' },
       { target: 'pointer:l', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
@@ -263,11 +256,11 @@ const steps: TeachingStep[] = [
   },
   {
     id: 'finished',
-    i: 4,
-    l: 5,
-    r: 5,
-    fixedValue: 1,
-    target: -1,
+    i: -1,
+    l: -1,
+    r: -1,
+    fixedValue: null,
+    target: null,
     pair: null,
     sum: null,
     relation: 'done',
@@ -275,13 +268,12 @@ const steps: TeachingStep[] = [
     skippedDuplicate: false,
     results: ['[-1, -1, 2]', '[-1, 0, 1]'],
     formula: 'Search complete',
-    exp: 'Advance i one last time, but there is no longer room for a valid L-R window. The algorithm finishes with two unique triplets.',
+    exp: 'Done! No remaining index has room for a valid L-R window. The algorithm finishes with two unique triplets.',
     reason: 'Every viable fixed index has been processed or skipped by duplicate rules.',
     invariant: 'The collected triplets are the final deduplicated answer set.',
     action: 'confirm',
     highlights: [
       { target: 'results-box', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
       { target: 'duplicate-box', kind: 'confirmed' },
       { target: 'result:0', kind: 'confirmed' },
       { target: 'result:1', kind: 'confirmed' },
@@ -305,14 +297,6 @@ const steps: TeachingStep[] = [
         <span class="stat-label">L + R Sum</span>
         <span class="stat-val ts-sum">-</span>
       </div>
-      <div class="stat-box" data-teach-target="formula-box">
-        <span class="stat-label">Pair Check</span>
-        <span class="stat-val ts-formula">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val ts-decision">-</span>
-      </div>
       <div class="stat-box" data-teach-target="duplicate-box">
         <span class="stat-label">Duplicate Rule</span>
         <span class="stat-val ts-duplicate">No duplicate to skip</span>
@@ -333,9 +317,9 @@ const steps: TeachingStep[] = [
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row ts-ptr-col" data-idx={i}>
-              <span class="ptr ptr-i hidden" data-teach-target={i === 0 ? 'pointer:i' : undefined}>i</span>
-              <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? 'pointer:l' : undefined}>L</span>
-              <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? 'pointer:r' : undefined}>R</span>
+              <span class="ptr ptr-i hidden">i</span>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-r hidden">R</span>
             </div>
           </div>
         ))}
@@ -356,35 +340,34 @@ const steps: TeachingStep[] = [
     fixedEl!: HTMLElement | null;
     targetEl!: HTMLElement | null;
     sumEl!: HTMLElement | null;
-    formulaEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     duplicateEl!: HTMLElement | null;
     resultsEl!: HTMLElement | null;
     cells!: HTMLElement[];
     ptrCols!: HTMLElement[];
     sumBox!: HTMLElement | null;
     resultsBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     duplicateBox!: HTMLElement | null;
     connectedCallback() {
       this.fixedEl = this.querySelector(".ts-fixed");
       this.targetEl = this.querySelector(".ts-target");
       this.sumEl = this.querySelector(".ts-sum");
-      this.formulaEl = this.querySelector(".ts-formula");
-      this.decisionEl = this.querySelector(".ts-decision");
       this.duplicateEl = this.querySelector(".ts-duplicate");
       this.resultsEl = this.querySelector(".ts-results");
       this.cells = Array.from(this.querySelectorAll(".ts-cell"));
       this.ptrCols = Array.from(this.querySelectorAll(".ts-ptr-col"));
       this.sumBox = this.querySelector('[data-teach-target="sum-box"]');
       this.resultsBox = this.querySelector('[data-teach-target="results-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
       this.duplicateBox = this.querySelector('[data-teach-target="duplicate-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
 
-        if (this.fixedEl) this.fixedEl.textContent = `${step.i} → ${step.fixedValue}`;
+        if (this.fixedEl) {
+          this.fixedEl.textContent =
+            step.i >= 0 && step.fixedValue !== null && step.fixedValue !== undefined
+              ? `${step.i} → ${step.fixedValue}`
+              : '—';
+        }
         if (this.targetEl) {
           this.targetEl.textContent =
             step.target !== null && step.target !== undefined
@@ -397,23 +380,6 @@ const steps: TeachingStep[] = [
               ? String(step.sum)
               : '-';
         }
-        if (this.formulaEl) {
-          this.formulaEl.textContent = step.formula ?? '-';
-        }
-
-        if (this.decisionEl) {
-          if (step.skippedDuplicate) {
-            this.decisionEl.textContent = 'Skip duplicate fixed value';
-          } else if (step.relation === '<') {
-            this.decisionEl.textContent = 'Sum too small → move L right';
-          } else if (step.relation === '>') {
-            this.decisionEl.textContent = 'Sum too large → move R left';
-          } else if (step.relation === '=') {
-            this.decisionEl.textContent = 'Triplet found → record and shrink both';
-          } else {
-            this.decisionEl.textContent = 'Current window finished';
-          }
-        }
 
         if (this.duplicateEl) {
           this.duplicateEl.textContent = step.skippedDuplicate
@@ -423,7 +389,6 @@ const steps: TeachingStep[] = [
 
         this.sumBox?.classList.toggle('success-box', Boolean(step.found));
         this.resultsBox?.classList.toggle('success-box', step.relation === 'done');
-        this.decisionBox?.classList.toggle('success-box', step.relation === 'done');
         this.duplicateBox?.classList.toggle('warning-box', Boolean(step.skippedDuplicate));
 
         this.cells.forEach((cell, i) => {
@@ -447,9 +412,24 @@ const steps: TeachingStep[] = [
           const ptrL = col.querySelector(".ptr-l");
           const ptrR = col.querySelector(".ptr-r");
 
-          if (ptrI) ptrI.className = `ptr ptr-i ${i === step.i ? "" : "hidden"}`;
-          if (ptrL) ptrL.className = `ptr ptr-l ${i === step.l ? "" : "hidden"}`;
-          if (ptrR) ptrR.className = `ptr ptr-r ${i === step.r ? "" : "hidden"}`;
+          if (ptrI) {
+            const active = i === step.i;
+            ptrI.className = `ptr ptr-i ${active ? "" : "hidden"}`;
+            if (active) ptrI.setAttribute("data-teach-target", "pointer:i");
+            else ptrI.removeAttribute("data-teach-target");
+          }
+          if (ptrL) {
+            const active = i === step.l;
+            ptrL.className = `ptr ptr-l ${active ? "" : "hidden"}`;
+            if (active) ptrL.setAttribute("data-teach-target", "pointer:l");
+            else ptrL.removeAttribute("data-teach-target");
+          }
+          if (ptrR) {
+            const active = i === step.r;
+            ptrR.className = `ptr ptr-r ${active ? "" : "hidden"}`;
+            if (active) ptrR.setAttribute("data-teach-target", "pointer:r");
+            else ptrR.removeAttribute("data-teach-target");
+          }
         });
 
         if (this.resultsEl) {
@@ -555,7 +535,7 @@ const steps: TeachingStep[] = [
     color: var(--status-easy);
   }
 
-  .result-entry {
+  three-sum-visuals :global(.result-entry) {
     background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
     border-color: var(--status-easy) !important;
     color: var(--status-easy) !important;
