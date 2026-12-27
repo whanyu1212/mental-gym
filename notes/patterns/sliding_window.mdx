@@ -17,14 +17,6 @@ import StudySection from '../../web/src/components/notes/StudySection.astro';
 import PatternSprint from '../../web/src/components/notes/PatternSprint.astro';
 import ProblemBrief from '../../web/src/components/notes/ProblemBrief.astro';
 import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.astro';
-import PatternVizModal from '../../web/src/components/notes/PatternVizModal.astro';
-import BuySellStockAnimation from '../../web/src/components/BuySellStockAnimation.astro';
-import LongestSubstringAnimation from '../../web/src/components/LongestSubstringAnimation.astro';
-import CharacterReplacementAnimation from '../../web/src/components/CharacterReplacementAnimation.astro';
-import PermutationInStringAnimation from '../../web/src/components/PermutationInStringAnimation.astro';
-import SlidingWindowMaximumAnimation from '../../web/src/components/SlidingWindowMaximumAnimation.astro';
-import ContainsDuplicate2Animation from '../../web/src/components/ContainsDuplicate2Animation.astro';
-import SubarrayAvgThresholdAnimation from '../../web/src/components/SubarrayAvgThresholdAnimation.astro';
 
 # Sliding Window
 
@@ -64,10 +56,6 @@ Work through these **6 NeetCode 150** sprints in order. *(New to fixed-width win
 > **Rule:** Compress all eligible earlier buy days into one running scalar—`lowest_price` seen on or before today—and evaluate selling today.
 >
 > **Signals:** "buy before sell", "one transaction", maximize `sell - buy` in a single forward pass
-
-<PatternVizModal label="Best Time to Buy and Sell Stock" hint="Watch lowest_price update as each day is tested as a sell day (~15s)">
-  <BuySellStockAnimation />
-</PatternVizModal>
 
 **Worked trace (`prices = [7, 1, 5, 3, 6, 4]`):**
 
@@ -161,10 +149,6 @@ On strictly decreasing prices like `[7, 6, 4, 3, 1]`, no profitable trade exists
 > **Rule:** For a `set`-based longest window, shrink `left` with a `while` loop **before** `seen.add(char)`, and record `max` **after** repair.
 >
 > **Signals:** "longest substring without repeating characters", "all distinct", downward-closed validity
-
-<PatternVizModal label="Variable-Size Unique Window" hint='Step through the "abba" duplicate-eviction trap (~20s)'>
-  <LongestSubstringAnimation />
-</PatternVizModal>
 
 **Worked trace (`s = "abba"`):**
 
@@ -283,10 +267,6 @@ At `R = 3 ('a')`, stale `last_seen['a'] + 1 = 1` drags `left` backward from `2` 
 > **Rule:** Keep the single most frequent letter inside the window and replace every other letter: `replacements_needed = (right - left + 1) - max_freq <= k`.
 >
 > **Signals:** "at most `k` replacements / flips / deletions", "longest substring achievable after limited edits"
-
-<PatternVizModal label="Budgeted Character Window" hint='Watch window length - max_freq trigger shrink on "AABABBA" (~25s)'>
-  <CharacterReplacementAnimation />
-</PatternVizModal>
 
 **Worked trace (`s = "AABABBA", k = 1`):**
 
@@ -412,10 +392,6 @@ With `if`, the current range `s[left:right + 1]` can stay temporarily invalid. A
 > **Rule:** Pin the window width to `len(pattern)` with a single `if` eviction, and **delete keys when their count hits `0`** so `window == needed` works cleanly.
 >
 > **Signals:** "contains a permutation / anagram", "every substring of exact length `k`", exact multiset match
-
-<PatternVizModal label="Fixed-Size Frequency Window" hint='Watch the width-2 frequency window slide across "eidbaooo" (~20s)'>
-  <PermutationInStringAnimation />
-</PatternVizModal>
 
 **Worked trace (`pattern = "ab", text = "eidbaooo"`):**
 
@@ -644,10 +620,6 @@ The early guard `if not t or len(s) < len(t): return ""` exits immediately in $O
 >
 > **Signals:** "maximum / minimum of every window of size `k`", "repeated extreme queries as a fixed window slides"
 
-<PatternVizModal label="Monotonic Deque Window" hint="Watch front expiration promote backup candidates and back pops evict dominated values (~25s)">
-  <SlidingWindowMaximumAnimation />
-</PatternVizModal>
-
 **Worked trace (`nums = [1, 3, 2, -1, 1, 5, 3], k = 3`):**
 
 ```text
@@ -785,10 +757,6 @@ Use Sprints 1–2 as gentle fixed-width warmups before [Permutation in String](#
 >
 > **Signals:** "duplicate within `k` positions", "`abs(i - j) <= k`", predicate over the last `k` neighbors
 
-<PatternVizModal label="Fixed-Size Membership Window" hint="Watch eviction keep exactly k prior neighbors in the set (~15s)">
-  <ContainsDuplicate2Animation />
-</PatternVizModal>
-
 **Worked trace (`nums = [1, 2, 3, 1, 2, 3], k = 2`):**
 
 ```text
@@ -875,10 +843,6 @@ At `R = 3`, `L` becomes `1`, removing `nums[1] = 2` instead of `nums[0] = 1`. Th
 > **Rule:** Default to **Form A** (explicit `left` + `right`) because its exact structure carries straight into variable-size windows; rewrite `window_sum / k >= threshold` as `window_sum >= threshold * k` to avoid floats.
 >
 > **Signals:** "every block of size `k`", "rolling sum or average over fixed width `k`"
-
-<PatternVizModal label="Fixed-Size Rolling Sum" hint="Watch add-right / evict-left maintain a rolling block sum (~15s)">
-  <SubarrayAvgThresholdAnimation />
-</PatternVizModal>
 
 <ProblemBrief
   kicker="Anchor"

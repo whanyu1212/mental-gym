@@ -248,3 +248,49 @@ test("all pattern notes use ProblemBrief with valid NeetCode, LeetCode, and loca
 
 	assert.ok(totalBriefs >= 90, `expected at least 90 ProblemBrief blocks across pattern notes, found ${totalBriefs}`);
 });
+
+test("shared animation registry stays synced with problems.ts and pattern notes avoid duplicate imports", () => {
+	const registryRaw = readFileSync(
+		new URL("../src/components/animations.ts", import.meta.url),
+		"utf8",
+	);
+	const problemPageRaw = readFileSync(
+		new URL("../src/pages/algorithms/[slug].astro", import.meta.url),
+		"utf8",
+	);
+	const briefRaw = readFileSync(
+		new URL("../src/components/notes/ProblemBrief.astro", import.meta.url),
+		"utf8",
+	);
+
+	assert.match(problemPageRaw, /getAnimationForSlug/, "[slug].astro should read from shared animation registry");
+	assert.match(briefRaw, /getAnimationForSlug/, "ProblemBrief.astro should read from shared animation registry");
+
+	const mapMatch = registryRaw.match(/export const animationBySlug = \{([\s\S]*?)\} as const;/);
+	assert.ok(mapMatch, "animations.ts missing animationBySlug map");
+
+	const knownSlugs = new Set(problems.map((p) => p.slug));
+	const registeredSlugs = [...mapMatch[1].matchAll(/"([^"]+)":\s*(\w+)/g)];
+	assert.ok(registeredSlugs.length >= 40, `expected at least 40 registered animations, found ${registeredSlugs.length}`);
+
+	for (const [, slug] of registeredSlugs) {
+		assert.ok(knownSlugs.has(slug), `animations.ts registers unknown problem slug "${slug}"`);
+	}
+
+	const registeredFiles = new Set(
+		[...registryRaw.matchAll(/import\s+\w+\s+from\s+"(\.[^"]+\.astro)";/g)].map(
+			([, relPath]) => relPath.split("/").pop()!,
+		),
+	);
+	const patternsRoot = new URL("../../notes/patterns/", import.meta.url);
+	for (const file of readdirSync(patternsRoot).filter((name) => name.endsWith(".mdx"))) {
+		const raw = readFileSync(new URL(file, patternsRoot), "utf8");
+		for (const [, importPath] of raw.matchAll(/import\s+\w+\s+from\s+["']([^"']+\.astro)["'];/g)) {
+			const basename = importPath.split("/").pop()!;
+			assert.ok(
+				!registeredFiles.has(basename),
+				`${file} duplicates registered animation ${basename} (ProblemBrief renders it automatically)`,
+			);
+		}
+	}
+});

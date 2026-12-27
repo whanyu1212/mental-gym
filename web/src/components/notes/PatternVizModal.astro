@@ -2,19 +2,29 @@
 interface Props {
   label: string;
   hint?: string;
+  variant?: "default" | "pill";
+  ariaLabel?: string;
 }
-const { label, hint } = Astro.props;
+const { label, hint, variant = "default", ariaLabel } = Astro.props;
+const isPill = variant === "pill";
 ---
 
-<pattern-viz-modal>
-  <button class:list={["viz-trigger", { "viz-trigger--card": Boolean(hint) }]} type="button">
+<pattern-viz-modal class:list={[{ "is-pill": isPill }]}>
+  <button
+    class:list={[
+      "viz-trigger",
+      { "viz-trigger--card": !isPill && Boolean(hint), "viz-trigger--pill": isPill },
+    ]}
+    type="button"
+    aria-label={ariaLabel}
+  >
     <span class="viz-trigger__main">▶ {label}</span>
-    {hint && <span class="viz-trigger__hint">{hint}</span>}
-    {hint && <span class="viz-trigger__cta" aria-hidden="true">Open →</span>}
+    {!isPill && hint && <span class="viz-trigger__hint">{hint}</span>}
+    {!isPill && hint && <span class="viz-trigger__cta" aria-hidden="true">Open →</span>}
   </button>
   <dialog class="viz-dialog">
     <div class="viz-dialog-inner">
-      <button class="viz-close" aria-label="Close">✕</button>
+      <button class="viz-close" type="button" aria-label="Close">✕</button>
       <slot />
     </div>
   </dialog>
@@ -23,6 +33,9 @@ const { label, hint } = Astro.props;
 <script>
   class PatternVizModal extends HTMLElement {
     connectedCallback() {
+      if (this.dataset.bound === 'true') return;
+      this.dataset.bound = 'true';
+
       const trigger = this.querySelector('.viz-trigger');
       const dialog = this.querySelector('.viz-dialog');
       const close = this.querySelector('.viz-close');
@@ -50,6 +63,11 @@ const { label, hint } = Astro.props;
     margin: 1rem 0;
   }
 
+  pattern-viz-modal.is-pill {
+    display: inline-flex;
+    margin: 0;
+  }
+
   .viz-trigger {
     border: 1px solid var(--accent);
     color: var(--accent);
@@ -60,7 +78,7 @@ const { label, hint } = Astro.props;
     font-family: var(--font-sans);
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s, color 0.15s, transform 0.15s;
+    transition: background 0.15s, color 0.15s, border-color 0.15s, transform 0.15s;
   }
 
   .viz-trigger:hover {
@@ -69,8 +87,38 @@ const { label, hint } = Astro.props;
     transform: translateY(-1px);
   }
 
+  .viz-trigger:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
   .viz-trigger:active {
     transform: scale(0.98);
+  }
+
+  .viz-trigger--pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.22rem 0.62rem;
+    border-radius: var(--radius-pill);
+    border-color: var(--accent-ring);
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-size: var(--fs-eyebrow);
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .viz-trigger--pill .viz-trigger__main {
+    color: inherit;
+  }
+
+  .viz-trigger--pill:hover,
+  .viz-trigger--pill:focus-visible {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    transform: none;
   }
 
   .viz-trigger--card {
@@ -155,7 +203,7 @@ const { label, hint } = Astro.props;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
     margin-bottom: 0;
-    padding: 0.9rem 1.5rem;
+    padding: 0.9rem 3.25rem 0.9rem 1.5rem;
   }
 
   .viz-dialog-inner :global(algo-player .teaching-content),
@@ -176,7 +224,7 @@ const { label, hint } = Astro.props;
     position: absolute;
     top: 0.75rem;
     right: 0.75rem;
-    background: transparent;
+    background: var(--panel);
     border: 1px solid var(--border);
     color: var(--muted);
     width: 1.75rem;
@@ -188,7 +236,7 @@ const { label, hint } = Astro.props;
     font-size: var(--fs-eyebrow);
     cursor: pointer;
     transition: border-color 0.15s, color 0.15s;
-    z-index: 1;
+    z-index: 3;
   }
 
   .viz-close:hover {

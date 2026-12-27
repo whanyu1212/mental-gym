@@ -3,49 +3,7 @@ import { Code } from "astro:components";
 import { problems } from "../../data/problems";
 import { getProblemSolutions } from "../../lib/problem-solutions";
 import { withBase } from "../../lib/url";
-import TwoSumAnimation from "../../components/TwoSumAnimation.astro";
-import SortColorsAnimation from "../../components/SortColorsAnimation.astro";
-import LongestSubstringAnimation from "../../components/LongestSubstringAnimation.astro";
-import BuySellStockAnimation from "../../components/BuySellStockAnimation.astro";
-import RPNAnimation from "../../components/RPNAnimation.astro";
-import TrappingRainWaterAnimation from "../../components/TrappingRainWaterAnimation.astro";
-import ValidSudokuAnimation from "../../components/ValidSudokuAnimation.astro";
-import ContainerWithMostWaterAnimation from "../../components/ContainerWithMostWaterAnimation.astro";
-import ValidPalindromeAnimation from "../../components/ValidPalindromeAnimation.astro";
-import ValidPalindrome2Animation from "../../components/ValidPalindrome2Animation.astro";
-import ThreeSumAnimation from "../../components/ThreeSumAnimation.astro";
-import MinStackAnimation from "../../components/MinStackAnimation.astro";
-import TwoSumIIAnimation from "../../components/TwoSumIIAnimation.astro";
-import ProductExceptSelfAnimation from "../../components/ProductExceptSelfAnimation.astro";
-import CharacterReplacementAnimation from "../../components/CharacterReplacementAnimation.astro";
-import ContainsDuplicate2Animation from "../../components/ContainsDuplicate2Animation.astro";
-import SubarrayAvgThresholdAnimation from "../../components/SubarrayAvgThresholdAnimation.astro";
-import PermutationInStringAnimation from "../../components/PermutationInStringAnimation.astro";
-import ContainsDuplicateAnimation from "../../components/ContainsDuplicateAnimation.astro";
-import ValidAnagramAnimation from "../../components/ValidAnagramAnimation.astro";
-import ConcatenationOfArrayAnimation from "../../components/ConcatenationOfArrayAnimation.astro";
-import LongestCommonPrefixAnimation from "../../components/LongestCommonPrefixAnimation.astro";
-import MajorityElementAnimation from "../../components/MajorityElementAnimation.astro";
-import MajorityElementIIAnimation from "../../components/MajorityElementIIAnimation.astro";
-import GroupAnagramsAnimation from "../../components/GroupAnagramsAnimation.astro";
-import LongestConsecutiveSequenceAnimation from "../../components/LongestConsecutiveSequenceAnimation.astro";
-import EncodeDecodeStringsAnimation from "../../components/EncodeDecodeStringsAnimation.astro";
-import TopKFrequentElementsAnimation from "../../components/TopKFrequentElementsAnimation.astro";
-import RangeSumQuery2DImmutableAnimation from "../../components/RangeSumQuery2DImmutableAnimation.astro";
-import SlidingWindowMaximumAnimation from "../../components/SlidingWindowMaximumAnimation.astro";
-import MergeTwoSortedListsAnimation from "../../components/MergeTwoSortedListsAnimation.astro";
-import DesignHashSetAnimation from "../../components/DesignHashSetAnimation.astro";
-import DesignHashMapAnimation from "../../components/DesignHashMapAnimation.astro";
-import SortAnArrayAnimation from "../../components/SortAnArrayAnimation.astro";
-import MaximumSubarrayAnimation from "../../components/MaximumSubarrayAnimation.astro";
-import MaximumSumCircularSubarrayAnimation from "../../components/MaximumSumCircularSubarrayAnimation.astro";
-import SubarraySumAnimation from "../../components/notes/PrefixSumHashmapViz.astro";
-import XorQueriesAnimation from "../../components/notes/PrefixXorViz.astro";
-import RemoveDuplicatesAnimation from "../../components/RemoveDuplicatesAnimation.astro";
-import RemoveDuplicatesIIAnimation from "../../components/RemoveDuplicatesIIAnimation.astro";
-import MergeSortedArrayAnimation from "../../components/MergeSortedArrayAnimation.astro";
-import ReverseStringAnimation from "../../components/ReverseStringAnimation.astro";
-import MergeStringsAlternatelyAnimation from "../../components/MergeStringsAlternatelyAnimation.astro";
+import { getAnimationForSlug } from "../../components/animations";
 import RecallRating from "../../components/RecallRating.astro";
 import AttemptMode from "../../components/AttemptMode.astro";
 import LastVisited from "../../components/LastVisited.astro";
@@ -62,56 +20,7 @@ export function getStaticPaths() {
 const { problem } = Astro.props;
 const solutions = getProblemSolutions(problem.solutions);
 
-// slug → animation component. Replaces the old animatedSlugs Set + ~35
-// duplicated `{slug === "…" && <X/>}` branches with a single lookup.
-const animationBySlug = {
-	"1-two-sum": TwoSumAnimation,
-	"75-sort-colors": SortColorsAnimation,
-	"3-longest-substring-without-repeating-characters": LongestSubstringAnimation,
-	"121-best-time-to-buy-and-sell-stock": BuySellStockAnimation,
-	"150-evaluate-reverse-polish-notation": RPNAnimation,
-	"36-valid-sudoku": ValidSudokuAnimation,
-	"42-trapping-rain-water": TrappingRainWaterAnimation,
-	"11-container-with-most-water": ContainerWithMostWaterAnimation,
-	"125-valid-palindrome": ValidPalindromeAnimation,
-	"680-valid-palindrome-ii": ValidPalindrome2Animation,
-	"15-3sum": ThreeSumAnimation,
-	"155-min-stack": MinStackAnimation,
-	"167-two-sum-ii-input-array-is-sorted": TwoSumIIAnimation,
-	"238-product-of-array-except-self": ProductExceptSelfAnimation,
-	"424-longest-repeating-character-replacement": CharacterReplacementAnimation,
-	"219-contains-duplicate-ii": ContainsDuplicate2Animation,
-	"1343-number-of-sub-arrays-of-size-k-and-average-greater-than-or-equal-to-threshold":
-		SubarrayAvgThresholdAnimation,
-	"567-permutation-in-string": PermutationInStringAnimation,
-	"217-contains-duplicate": ContainsDuplicateAnimation,
-	"242-valid-anagram": ValidAnagramAnimation,
-	"1929-concatenation-of-array": ConcatenationOfArrayAnimation,
-	"14-longest-common-prefix": LongestCommonPrefixAnimation,
-	"169-majority-element": MajorityElementAnimation,
-	"229-majority-element-ii": MajorityElementIIAnimation,
-	"49-group-anagrams": GroupAnagramsAnimation,
-	"128-longest-consecutive-sequence": LongestConsecutiveSequenceAnimation,
-	"271-encode-and-decode-strings": EncodeDecodeStringsAnimation,
-	"304-range-sum-query-2d-immutable": RangeSumQuery2DImmutableAnimation,
-	"347-top-k-frequent-elements": TopKFrequentElementsAnimation,
-	"239-sliding-window-maximum": SlidingWindowMaximumAnimation,
-	"21-merge-two-sorted-lists": MergeTwoSortedListsAnimation,
-	"705-design-hashset": DesignHashSetAnimation,
-	"706-design-hashmap": DesignHashMapAnimation,
-	"912-sort-an-array": SortAnArrayAnimation,
-	"53-maximum-subarray": MaximumSubarrayAnimation,
-	"918-maximum-sum-circular-subarray": MaximumSumCircularSubarrayAnimation,
-	"560-subarray-sum-equals-k": SubarraySumAnimation,
-	"1310-xor-queries-of-a-subarray": XorQueriesAnimation,
-	"26-remove-duplicates-from-sorted-array": RemoveDuplicatesAnimation,
-	"80-remove-duplicates-from-sorted-array-ii": RemoveDuplicatesIIAnimation,
-	"88-merge-sorted-array": MergeSortedArrayAnimation,
-	"344-reverse-string": ReverseStringAnimation,
-	"1768-merge-strings-alternately": MergeStringsAlternatelyAnimation,
-} as const;
-
-const Animation = animationBySlug[problem.slug as keyof typeof animationBySlug];
+const Animation = getAnimationForSlug(problem.slug);
 const hasAnimation = Boolean(Animation);
 
 const guide = getGuide(problem.slug);
