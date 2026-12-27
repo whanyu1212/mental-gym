@@ -6,13 +6,17 @@ import pytest
 from add_two_numbers import ListNode as DigitNode
 from add_two_numbers import Solution as AddTwoNumbers
 from copy_list_w_random_pointer import Node as RandomNode
-from copy_list_w_random_pointer import copy_random_list
+from copy_list_w_random_pointer import Solution as CopyRandomList
 from find_duplicate import Solution as FindDuplicate
 from has_cycle import ListNode as CycleNode
 from has_cycle import Solution as HasCycle
 from lru_cache import LRUCache
+from merge_k_sorted_lists import ListNode as MergeKNode
+from merge_k_sorted_lists import Solution as MergeKLists
 from merge_sorted_list import ListNode as MergeNode
 from merge_sorted_list import Solution as MergeTwoLists
+from remove_nth_node_from_end_of_list import ListNode as RemoveNthNode
+from remove_nth_node_from_end_of_list import Solution as RemoveNthFromEnd
 from reorder_linked_list import ListNode as ReorderNode
 from reorder_linked_list import Solution as ReorderList
 from reverse_k_group import ListNode as GroupNode
@@ -20,7 +24,9 @@ from reverse_k_group import Solution as ReverseKGroup
 from reverse_linked_list import ListNode
 from reverse_linked_list import Solution as ReverseLinkedList
 
-NodeT = TypeVar("NodeT", ListNode, DigitNode, MergeNode, ReorderNode)
+NodeT = TypeVar(
+    "NodeT", ListNode, DigitNode, MergeNode, MergeKNode, RemoveNthNode, ReorderNode
+)
 
 
 def to_linked(values: list[int], node_type: type[NodeT]) -> NodeT | None:
@@ -30,7 +36,15 @@ def to_linked(values: list[int], node_type: type[NodeT]) -> NodeT | None:
     return head
 
 
-def to_list(head: ListNode | DigitNode | MergeNode | ReorderNode | None) -> list[int]:
+def to_list(
+    head: ListNode
+    | DigitNode
+    | MergeNode
+    | MergeKNode
+    | RemoveNthNode
+    | ReorderNode
+    | None,
+) -> list[int]:
     values = []
     while head:
         values.append(head.val)
@@ -122,7 +136,7 @@ def test_copy_random_list(targets: list[int | None]) -> None:
     for node, target in zip(nodes, targets):
         node.random = nodes[target] if target is not None else None
 
-    copy = copy_random_list(nodes[0] if nodes else None)
+    copy = CopyRandomList().copyRandomList(nodes[0] if nodes else None)
     clones = []
     for original in nodes:
         assert copy is not None and copy not in nodes
@@ -132,6 +146,38 @@ def test_copy_random_list(targets: list[int | None]) -> None:
     assert copy is None
     for clone, target in zip(clones, targets):
         assert clone.random is (clones[target] if target is not None else None)
+
+
+@pytest.mark.parametrize(
+    "values, n, expected",
+    [
+        ([1, 2, 3, 4, 5], 2, [1, 2, 3, 5]),
+        ([1], 1, []),
+        ([1, 2], 1, [1]),
+        ([1, 2], 2, [2]),
+        ([], 1, []),
+    ],
+)
+def test_remove_nth_from_end(values: list[int], n: int, expected: list[int]) -> None:
+    result = RemoveNthFromEnd().removeNthFromEnd(to_linked(values, RemoveNthNode), n)
+    assert to_list(result) == expected
+
+
+@pytest.mark.parametrize(
+    "groups, expected",
+    [
+        ([], []),
+        ([[]], []),
+        ([[], []], []),
+        ([[1, 2, 3]], [1, 2, 3]),
+        ([[1, 4, 5], [1, 3, 4], [2, 6]], [1, 1, 2, 3, 4, 4, 5, 6]),
+        ([[], [2, 5], [], [-1, 2]], [-1, 2, 2, 5]),
+    ],
+)
+def test_merge_k_lists(groups: list[list[int]], expected: list[int]) -> None:
+    heads = [to_linked(group, MergeKNode) for group in groups]
+    result = MergeKLists().mergeKLists(heads)
+    assert to_list(result) == expected
 
 
 @pytest.mark.parametrize(
