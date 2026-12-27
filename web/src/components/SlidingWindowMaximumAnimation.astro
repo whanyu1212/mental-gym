@@ -186,12 +186,12 @@ const steps: TeachingStep[] = [
       <div class="swm-main">
         <p class="anim-label">Array & Sliding Window (k=3)</p>
         <div class="string-container" data-teach-target="window-track">
-          <div class="window-highlight swm-window" data-teach-target="window"></div>
-          <div class="array-row swm-chars" style="position: relative; z-index: 1;">
+          <div class="array-row swm-chars">
+            <div class="window-highlight swm-window" data-teach-target="window"></div>
             {nums.map((n, i) => (
               <div class="array-col">
-                <div class="array-cell swm-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-                  <span class="cell-val">{n}</span>
+                <div class="array-cell swm-cell" data-idx={i}>
+                  <span class="cell-val" data-teach-target={`cell:${i}`}>{n}</span>
                   <span class="cell-idx">{i}</span>
                 </div>
                 <div class="pointers-row swm-ptr-col" data-idx={i}>
@@ -254,9 +254,14 @@ const steps: TeachingStep[] = [
           const rightCell = this.cells[rightIndex];
 
           if (arrayRow && leftCell && rightCell) {
-            const left = leftCell.offsetLeft - arrayRow.scrollLeft - 4;
-            const width =
-              rightCell.offsetLeft + rightCell.offsetWidth - leftCell.offsetLeft + 8;
+            const rowRect = arrayRow.getBoundingClientRect();
+            const leftRect = leftCell.getBoundingClientRect();
+            const rightRect = rightCell.getBoundingClientRect();
+            if (rowRect.width === 0 || leftRect.width === 0) return;
+
+            const left =
+              leftRect.left - rowRect.left + arrayRow.scrollLeft - arrayRow.clientLeft - 4;
+            const width = rightRect.right - leftRect.left + 8;
             this.windowEl.style.left = `${left}px`;
             this.windowEl.style.width = `${width}px`;
             this.windowEl.style.opacity = "1";
@@ -268,12 +273,9 @@ const steps: TeachingStep[] = [
 
       window.addEventListener("resize", this.updateWindowHighlight);
       const arrayRow = this.querySelector(".swm-chars");
-      if (arrayRow) {
-        arrayRow.addEventListener("scroll", this.updateWindowHighlight);
-        if (typeof ResizeObserver !== "undefined") {
-          this.ro = new ResizeObserver(() => this.updateWindowHighlight());
-          this.ro.observe(arrayRow);
-        }
+      if (arrayRow && typeof ResizeObserver !== "undefined") {
+        this.ro = new ResizeObserver(() => this.updateWindowHighlight());
+        this.ro.observe(arrayRow);
       }
 
       this.addEventListener("step-change", (e) => {
@@ -311,8 +313,16 @@ const steps: TeachingStep[] = [
               .map((idx: number, queuePos: number) => {
                 const val = nums[idx];
                 const isFront = queuePos === 0;
+                const isBack = queuePos === step.deque.length - 1;
+                const isNew = idx === step.i;
+                const roleTag = isFront
+                  ? '<span class="deque-role">FRONT · MAX</span>'
+                  : isBack
+                    ? '<span class="deque-role">BACK</span>'
+                    : '';
                 return `
-                  <div class="deque-item ${isFront ? "deque-front" : ""}">
+                  <div class="deque-item ${isFront ? "deque-front" : ""} ${isNew ? "deque-item-new" : ""}">
+                    ${roleTag}
                     <span class="deque-meta">idx ${idx}:</span>
                     <span class="deque-value">${val}</span>
                   </div>
@@ -329,10 +339,10 @@ const steps: TeachingStep[] = [
           } else {
             this.resEl.innerHTML = step.res
               .map(
-                (n: number) => `
+                (n: number, rIdx: number) => `
                   <div class="array-col">
                     <div class="array-cell">
-                      <span class="cell-val success-val" style="animation: pop-in 0.2s;">${n}</span>
+                      <span class="cell-val success-val ${rIdx === step.res.length - 1 ? "res-item-new" : ""}">${n}</span>
                     </div>
                   </div>
                 `,
@@ -347,10 +357,6 @@ const steps: TeachingStep[] = [
       this.ro?.disconnect();
       if (this.updateWindowHighlight) {
         window.removeEventListener("resize", this.updateWindowHighlight);
-        const arrayRow = this.querySelector(".swm-chars");
-        if (arrayRow) {
-          arrayRow.removeEventListener("scroll", this.updateWindowHighlight);
-        }
       }
     }
   }
@@ -367,19 +373,20 @@ const steps: TeachingStep[] = [
 
   .swm-layout {
     display: flex;
-    gap: 4rem;
+    gap: 1.5rem 2.5rem;
     justify-content: center;
     flex-wrap: wrap;
   }
 
   .swm-main {
-    flex: 2;
-    min-width: 300px;
+    flex: 2 1 18rem;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .swm-side {
-    flex: 1;
-    min-width: 150px;
+    flex: 1 1 11rem;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -387,7 +394,16 @@ const steps: TeachingStep[] = [
 
   .string-container {
     position: relative;
-    padding: 0.5rem 0;
+  }
+
+  .swm-chars {
+    position: relative;
+    padding: 0.5rem 0.35rem;
+  }
+
+  .swm-chars .array-col {
+    position: relative;
+    z-index: 1;
   }
 
   .window-highlight {
@@ -398,7 +414,8 @@ const steps: TeachingStep[] = [
     border: 1px solid color-mix(in srgb, var(--status-info) 35%, transparent);
     border-radius: 4px;
     z-index: 0;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
   }
 
   .swm-results-label {
@@ -441,50 +458,76 @@ const steps: TeachingStep[] = [
     gap: 0.5rem;
   }
 
-  .deque-item {
+  .deque-container :global(.deque-item) {
     background: var(--surface-base);
     border: 1px solid var(--border);
-    padding: 0.5rem;
+    padding: 0.45rem 0.55rem;
     border-radius: var(--radius-xs);
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: center;
-    animation: slide-in 0.2s ease-out;
+    gap: 0.3rem;
   }
 
-  .deque-front {
+  @media (prefers-reduced-motion: no-preference) {
+    .deque-container :global(.deque-item-new) {
+      animation: slide-in 0.2s ease-out;
+    }
+    sliding-window-max-visuals :global(.res-item-new) {
+      animation: pop-in 0.2s ease-out;
+    }
+  }
+
+  .deque-container :global(.deque-role) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    padding: 0.05rem 0.3rem;
+    border-radius: var(--radius-xs);
+    background: var(--surface-strong);
+  }
+
+  .deque-container :global(.deque-front .deque-role) {
+    color: var(--accent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+
+  .deque-container :global(.deque-front) {
     border-color: var(--accent);
     background: var(--accent-dim);
     box-shadow: var(--shadow-sm);
   }
 
-  .deque-meta {
+  .deque-container :global(.deque-meta) {
     font-size: var(--fs-eyebrow);
     color: var(--muted);
     margin-right: 0.5rem;
   }
 
-  .deque-value {
+  .deque-container :global(.deque-value) {
     font-weight: bold;
     color: var(--text);
   }
 
-  .deque-front .deque-value {
+  .deque-container :global(.deque-front .deque-value) {
     color: var(--accent);
   }
 
-  .deque-empty,
-  .results-empty {
+  .deque-container :global(.deque-empty),
+  sliding-window-max-visuals :global(.results-empty) {
     color: var(--muted);
     font-style: italic;
     opacity: 0.5;
   }
 
-  .results-empty {
+  sliding-window-max-visuals :global(.results-empty) {
     padding: 1rem;
   }
 
-  .success-val {
+  sliding-window-max-visuals :global(.success-val) {
     border-color: var(--status-easy) !important;
     color: var(--status-easy) !important;
     background: color-mix(in srgb, var(--status-easy) 15%, transparent) !important;

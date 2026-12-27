@@ -80,7 +80,7 @@ const steps: TeachingStep[] = [
 		bestEnd: 1,
 		choice: "Extend [1]",
 		action: "compare",
-		exp: "At -3, extending [1] gives -2, which is better than restarting at -3. Keep the less-bad running segment, but best stays 1.",
+		exp: "At -3, extending [1] gives -2, which is better than restarting at -3. Keep the less-bad running segment, while best stays [1] = 1.",
 		reason: "current answers only 'what is best ending here'; it does not have to beat the global best.",
 		invariant: "best never decreases, while current is allowed to become negative.",
 		formula: "max(1 + -3, -3) = -2",
@@ -124,7 +124,7 @@ const steps: TeachingStep[] = [
 		bestEnd: 3,
 		choice: "Extend [4]",
 		action: "expand",
-		exp: "Adding -1 leaves a positive running sum of 3, so keep [4, -1] alive for later elements.",
+		exp: "Adding -1 leaves a positive running sum of 3, so keep [4, -1] alive for later elements. Notice the blue current track now extends past the green best track.",
 		reason: "Although -1 lowers the sum, the prefix is still helpful rather than harmful.",
 		invariant: "A positive current sum remains a useful prefix for the next index.",
 		formula: "max(4 + -1, -1) = 3",
@@ -190,7 +190,7 @@ const steps: TeachingStep[] = [
 		bestEnd: 6,
 		choice: "Extend [4, -1, 2, 1]",
 		action: "compare",
-		exp: "Adding -5 drops current to 1. It is still non-negative, so keep it, but it cannot improve best = 6.",
+		exp: "Adding -5 drops current to 1. Both tracks overlap on [3..6], while the blue current track stretches to index 7.",
 		reason: "Only reset after a running sum becomes harmful; being smaller than best is not enough to reset.",
 		invariant: "current and best answer different questions: ending-here versus anywhere-so-far.",
 		formula: "max(6 + -5, -5) = 1",
@@ -211,7 +211,7 @@ const steps: TeachingStep[] = [
 		bestEnd: 6,
 		choice: "Extend the positive prefix",
 		action: "compare",
-		exp: "Adding 4 produces 5, still below best = 6. The scan is complete, so the earlier range remains the answer.",
+		exp: "Adding 4 produces 5, still below best = 6. The scan is complete, so the earlier range [3..6] remains the answer.",
 		reason: "Kadane considers every possible ending position once; no candidate ending at index 8 wins.",
 		invariant: "After the last index, best is the maximum subarray sum over the whole array.",
 		formula: "max(1 + 4, 4) = 5; best stays 6",
@@ -268,37 +268,53 @@ const steps: TeachingStep[] = [
 		</div>
 
 		<div class="anim-row">
-			<p class="anim-label">Array scan — blue is the current ending-here segment; green is the best answer</p>
+			<p class="anim-label">Array scan — dual tracks below show current (blue) and best (green) even when they overlap</p>
 			<div class="array-row msa-array">
 				{
 					nums.map((num, index) => (
-						<div class="array-col">
+						<div class="array-col msa-col" data-index={index}>
 							<div class="array-cell msa-cell" data-index={index}>
 								<span class="cell-val" data-teach-target={`cell-${index}`}>{num}</span>
 							</div>
+							<div class="msa-tracks">
+								<span class="msa-track msa-track-cur" title="Current segment"></span>
+								<span class="msa-track msa-track-best" title="Global best segment"></span>
+							</div>
 							<span class="cell-idx">{index}</span>
+							<div class="pointers-row msa-ptr-col" data-index={index}>
+								<span class="ptr ptr-i hidden">i</span>
+							</div>
 						</div>
 					))
 				}
 			</div>
 		</div>
 
-		<div class="msa-candidate">
-			<span class="stat-label">Current candidate</span>
-			<code class="msa-candidate-value">Choose a step to begin.</code>
+		<div class="msa-candidates">
+			<div class="msa-candidate msa-cand-cur">
+				<span class="stat-label">Current segment (blue track)</span>
+				<code class="msa-candidate-value">Choose a step to begin.</code>
+			</div>
+			<div class="msa-candidate msa-cand-best">
+				<span class="stat-label">Global best segment (green track)</span>
+				<code class="msa-best-value">—</code>
+			</div>
 		</div>
 	</AlgorithmPlayer>
 </maximum-subarray-visuals>
 
 <script>
 	class MaximumSubarrayVisuals extends HTMLElement {
-	  nums!: any;
+	  nums!: number[];
 	  currentEl!: HTMLElement | null;
 	  bestEl!: HTMLElement | null;
 	  decisionEl!: HTMLElement | null;
 	  statusEl!: HTMLElement | null;
 	  candidateEl!: HTMLElement | null;
+	  bestCandidateEl!: HTMLElement | null;
+	  cols!: HTMLElement[];
 	  cells!: HTMLElement[];
+	  ptrCols!: HTMLElement[];
 	  resultBox!: HTMLElement | null;
 		connectedCallback() {
 			this.nums = JSON.parse(this.dataset.nums ?? "[]");
@@ -307,7 +323,10 @@ const steps: TeachingStep[] = [
 			this.decisionEl = this.querySelector(".msa-decision");
 			this.statusEl = this.querySelector(".msa-status");
 			this.candidateEl = this.querySelector(".msa-candidate-value");
+			this.bestCandidateEl = this.querySelector(".msa-best-value");
+			this.cols = Array.from(this.querySelectorAll(".msa-col"));
 			this.cells = Array.from(this.querySelectorAll(".msa-cell"));
+			this.ptrCols = Array.from(this.querySelectorAll(".msa-ptr-col"));
 			this.resultBox = this.querySelector(".msa-result-box");
 
 			this.addEventListener("step-change", (event) => {
@@ -324,25 +343,46 @@ const steps: TeachingStep[] = [
 				this.resultBox?.classList.toggle("is-complete", step.phase === "done");
 
 				this.cells.forEach((cell, index) => {
-					cell.classList.remove("is-active", "is-visited", "is-current", "is-best");
+					const inCur = step.currentStart >= 0 && index >= step.currentStart && index <= step.currentEnd;
+					const inBest = step.bestStart >= 0 && index >= step.bestStart && index <= step.bestEnd;
 
+					cell.classList.remove("is-active", "is-visited", "is-current", "is-best", "is-both");
 					if (index <= step.i) cell.classList.add("is-visited");
-					if (index === step.i) cell.classList.add("is-active");
-					if (index >= step.currentStart && index <= step.currentEnd) {
-						cell.classList.add("is-current");
-					}
-					if (index >= step.bestStart && index <= step.bestEnd) {
-						cell.classList.add("is-best");
+					if (index === step.i && step.phase === "scan") cell.classList.add("is-active");
+					if (inCur && inBest) cell.classList.add("is-both");
+					else if (inCur) cell.classList.add("is-current");
+					else if (inBest) cell.classList.add("is-best");
+
+					const col = this.cols[index];
+					if (col) {
+						const curBar = col.querySelector(".msa-track-cur");
+						const bestBar = col.querySelector(".msa-track-best");
+						curBar?.classList.toggle("on", inCur);
+						bestBar?.classList.toggle("on", inBest);
 					}
 				});
 
-				if (step.currentStart >= 0) {
-					const segment = this.nums
-						.slice(step.currentStart, step.currentEnd + 1)
-						.join(", ");
-					this.candidateEl.textContent = `[${segment}] = ${step.cur}`;
-				} else {
-					this.candidateEl.textContent = "current = max(previous current + n, n)";
+				this.ptrCols.forEach((col, index) => {
+					const ptr = col.querySelector(".ptr-i");
+					ptr?.classList.toggle("hidden", index !== step.i || step.phase !== "scan");
+				});
+
+				if (this.candidateEl) {
+					if (step.currentStart >= 0) {
+						const segment = this.nums.slice(step.currentStart, step.currentEnd + 1).join(", ");
+						this.candidateEl.textContent = `[${segment}] = ${step.cur}`;
+					} else {
+						this.candidateEl.textContent = "current = max(previous current + n, n)";
+					}
+				}
+
+				if (this.bestCandidateEl) {
+					if (step.bestStart >= 0) {
+						const bestSeg = this.nums.slice(step.bestStart, step.bestEnd + 1).join(", ");
+						this.bestCandidateEl.textContent = `[${bestSeg}] = ${step.best}`;
+					} else {
+						this.bestCandidateEl.textContent = "—";
+					}
 				}
 			});
 		}
@@ -392,7 +432,12 @@ const steps: TeachingStep[] = [
 	}
 
 	.msa-array {
-		padding: 0.4rem 0 0.8rem;
+		padding: 0.4rem 0 0.4rem;
+		overflow-x: auto;
+	}
+
+	.msa-col {
+		gap: 0.25rem;
 	}
 
 	.msa-cell {
@@ -412,6 +457,7 @@ const steps: TeachingStep[] = [
 	.msa-cell.is-current .cell-val {
 		border-color: var(--status-info);
 		background: color-mix(in srgb, var(--status-info) 14%, transparent);
+		color: var(--status-info);
 	}
 
 	.msa-cell.is-best .cell-val {
@@ -420,18 +466,73 @@ const steps: TeachingStep[] = [
 		color: var(--status-easy);
 	}
 
+	.msa-cell.is-both .cell-val {
+		border-color: var(--status-easy);
+		background: color-mix(in srgb, var(--status-easy) 14%, transparent);
+		color: var(--status-easy);
+		box-shadow: inset 0 -3px 0 0 var(--status-info);
+	}
+
+	.msa-tracks {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		width: 100%;
+		padding: 0 2px;
+	}
+
+	.msa-track {
+		height: 4px;
+		border-radius: var(--radius-pill);
+		background: transparent;
+		transition: background-color 0.2s ease;
+	}
+
+	.msa-track-cur.on {
+		background: var(--status-info);
+	}
+
+	.msa-track-best.on {
+		background: var(--status-easy);
+	}
+
+	.ptr-i {
+		background: var(--accent-dim);
+		color: var(--accent);
+	}
+
+	.msa-candidates {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0.75rem;
+	}
+
 	.msa-candidate {
 		display: flex;
 		flex-direction: column;
 		gap: 0.35rem;
-		padding: 0.85rem 1rem;
+		padding: 0.75rem 0.95rem;
 		border: 1px solid var(--border);
 		border-radius: var(--radius-xs);
 		background: var(--surface-base);
 	}
 
+	.msa-cand-cur {
+		border-color: color-mix(in srgb, var(--status-info) 40%, var(--border));
+	}
+
+	.msa-cand-best {
+		border-color: color-mix(in srgb, var(--status-easy) 40%, var(--border));
+	}
+
 	.msa-candidate-value {
-		color: var(--text);
+		color: var(--status-info);
+		font-family: var(--font-mono);
+		font-size: var(--fs-fine);
+	}
+
+	.msa-best-value {
+		color: var(--status-easy);
 		font-family: var(--font-mono);
 		font-size: var(--fs-fine);
 	}
@@ -444,6 +545,10 @@ const steps: TeachingStep[] = [
 		.msa-stats .stat-box {
 			min-width: calc(50% - 0.5rem);
 			flex: 1;
+		}
+
+		.msa-candidates {
+			grid-template-columns: 1fr;
 		}
 	}
 </style>

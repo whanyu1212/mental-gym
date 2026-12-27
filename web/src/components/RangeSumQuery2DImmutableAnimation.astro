@@ -15,18 +15,19 @@ const prefix = [
   [0, 9, 17, 21],
 ];
 
+// Each step can annotate every M[r][c] cell with a net inclusion-exclusion weight:
+//  1 = included (+1), 0 = canceled out, -1 = double-subtracted (needs +P[1][1]!), null = neutral.
 const steps: TeachingStep[] = [
   {
     id: 'prefix-intro',
     phase: 'init',
-    exp: 'We precompute a padded prefix matrix so any later rectangle sum can be answered in O(1) time.',
-    reason: 'Spend O(mn) once up front, then every query becomes constant time.',
-    invariant: 'Each prefix cell P[r+1][c+1] stores the sum of matrix rows 0..r and cols 0..c.',
-    action: 'derive',
-    formula: {
-      mode: 'block',
-      latex: 'P[r+1][c+1] = P[r][c+1] + P[r+1][c] - P[r][c] + M[r][c]',
-    },
+    runningSum: '—',
+    weights: null,
+    exp: 'Precompute a padded (m+1)×(n+1) prefix matrix P where P[r+1][c+1] stores the sum of rectangle M[0..r][0..c]. Row 0 and Col 0 are 0s so boundary formulas never go out of bounds.',
+    reason: 'Spend O(m·n) once up front so every future rectangular sum query finishes in O(1) using just 4 lookups.',
+    invariant: 'P[r+1][c+1] = sum of all M[i][j] with 0 <= i <= r and 0 <= j <= c.',
+    action: 'compare',
+    formula: 'P[r+1][c+1] = P[r][c+1] + P[r+1][c] − P[r][c] + M[r][c]',
     highlights: [
       { target: 'matrix-grid', kind: 'compare' },
       { target: 'prefix-grid', kind: 'focus' },
@@ -35,32 +36,40 @@ const steps: TeachingStep[] = [
   {
     id: 'build-cell',
     phase: 'build',
-    exp: 'To compute P[2][2], combine the prefix from above and left, subtract the overlap once, then add the current matrix value 6.',
-    reason: 'Above and left both include the top-left overlap, so subtracting it avoids double counting.',
-    invariant: [
-      'Every finished prefix cell equals the sum of its rectangle from the top-left corner.',
-      'The overlap region must be added exactly once overall.',
+    runningSum: '3 + 8 − 3 + 6 = 14',
+    weights: [
+      [1, 1, null],
+      [1, 1, null],
+      [null, null, null],
     ],
+    overlapCell: [0, 0],
+    exp: 'Build P[2][2]: add top P[1][2] (3) + left P[2][1] (8), subtract the overlap P[1][1] (3) counted twice, then add M[1][1] (6) → P[2][2] = 14.',
+    reason: 'Both P[1][2] and P[2][1] include M[0][0], so subtracting P[1][1] ensures every cell in M[0..1][0..1] is counted exactly once.',
+    invariant: 'P[2][2] = 3 + 0 + 5 + 6 = 14.',
     action: 'write',
-    formula: {
-      mode: 'block',
-      latex: 'P[2][2] = P[1][2] + P[2][1] - P[1][1] + M[1][1] = 3 + 8 - 3 + 6 = 14',
-    },
+    formula: 'P[2][2] = 3 + 8 − 3 + 6 = 14',
     highlights: [
-      { target: 'matrix:1,1', kind: 'focus', label: 'Current matrix cell' },
+      { target: 'matrix:1,1', kind: 'focus', label: 'M[1][1]' },
       { target: 'prefix:1,2', kind: 'region-add', label: 'Above' },
       { target: 'prefix:2,1', kind: 'region-add', label: 'Left' },
-      { target: 'prefix:1,1', kind: 'region-subtract', label: 'Subtract overlap' },
-      { target: 'prefix:2,2', kind: 'write', label: 'Write result' },
+      { target: 'prefix:1,1', kind: 'region-subtract', label: 'Overlap' },
+      { target: 'prefix:2,2', kind: 'write', label: 'Write 14' },
     ],
   },
   {
-    id: 'query-region',
-    phase: 'query-region',
-    exp: 'Now query the rectangle from (1,1) to (2,2). The covered cells are 6, 3, 2, and 0.',
-    reason: 'The visual region is the exact area we want the range query to recover.',
-    invariant: 'The answer must equal the sum of the highlighted query cells.',
+    id: 'query-target',
+    phase: 'query',
+    runningSum: 'target = 6+3+2+0 = 11',
+    weights: [
+      [null, null, null],
+      [null, 1, 1],
+      [null, 1, 1],
+    ],
+    exp: 'Goal: query rectangle (1, 1) → (2, 2) in O(1) — the 4 green cells [6, 3, 2, 0] summing to 11. Watch inclusion-exclusion carve out this exact region on M!',
+    reason: 'Every prefix entry P[r][c] is anchored at (0, 0), so we combine 4 corner rectangles to isolate any interior rectangle.',
+    invariant: 'Target sum = 6 + 3 + 2 + 0 = 11.',
     action: 'compare',
+    formula: 'sumRegion(1, 1, 2, 2) = P[3][3] − P[1][3] − P[3][1] + P[1][1]',
     highlights: [
       { target: 'matrix:1,1', kind: 'match' },
       { target: 'matrix:1,2', kind: 'match' },
@@ -69,74 +78,222 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    id: 'query-formula',
-    phase: 'query-formula',
-    exp: 'Use inclusion-exclusion on the prefix matrix: take the bottom-right total, subtract the top and left excess regions, then add the overlap back once.',
-    reason: 'This is why prefix sums turn a large rectangular sum into four table lookups.',
-    invariant: 'Rectangle sum = bottom-right - top strip - left strip + overlap.',
-    action: 'confirm',
-    formula: {
-      mode: 'block',
-      latex: 'sum = P[3][3] - P[1][3] - P[3][1] + P[1][1] = 21 - 4 - 9 + 3 = 11',
+    id: 'ie-add-full',
+    phase: 'query',
+    runningSum: '+21',
+    weights: [
+      [1, 1, 1],
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+    exp: '1/4 — Start with +P[3][3] = 21: covers the ENTIRE 3×3 matrix (every cell has count +1). Now we need to trim off the extra top row and left column.',
+    reason: 'P[r2+1][c2+1] covers our target region plus everything above and to the left of it.',
+    invariant: 'All 9 cells currently have multiplicity +1.',
+    action: 'expand',
+    formula: '+P[3][3] = 21',
+    highlights: [
+      { target: 'prefix:3,3', kind: 'region-add', label: '+21 (all)' },
+      { target: 'ie-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'ie-sub-top',
+    phase: 'query',
+    runningSum: '21 − 4 = 17',
+    weights: [
+      [0, 0, 0],
+      [1, 1, 1],
+      [1, 1, 1],
+    ],
+    exp: '2/4 — Subtract −P[1][3] = −4 (top strip M[0][0..2]): row 0 drops from +1 to 0! Running total = 21 − 4 = 17.',
+    reason: 'Removing the top strip leaves rows 1–2.',
+    invariant: 'Row 0 is canceled (0); rows 1–2 still have +1.',
+    action: 'shrink',
+    formula: '21 − P[1][3] = 21 − 4 = 17',
+    highlights: [
+      { target: 'prefix:1,3', kind: 'region-subtract', label: '−4 (top)' },
+      { target: 'ie-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'ie-sub-left',
+    phase: 'query',
+    runningSum: '17 − 9 = 8 (corner −1!)',
+    weights: [
+      [-1, 0, 0],
+      [0, 1, 1],
+      [0, 1, 1],
+    ],
+    exp: '3/4 — Subtract −P[3][1] = −9 (left strip M[0..2][0]): col 0 drops by 1. Look at corner M[0][0] = 3 — it was subtracted TWICE (net −1)! Running total = 8.',
+    reason: 'Because M[0][0] sits in BOTH the top strip and left strip, subtracting both removes it twice.',
+    invariant: 'Target cells are +1, borders are 0, and top-left corner M[0][0] is −1.',
+    action: 'discard',
+    callout: {
+      title: 'Double Subtraction!',
+      body: 'M[0][0] = 3 now has net count −1 because both −P[1][3] and −P[3][1] subtracted it. Adding +P[1][1] restores it to 0.',
+      tone: 'warning',
     },
     highlights: [
-      { target: 'prefix:3,3', kind: 'confirmed', label: 'Bottom-right total' },
-      { target: 'prefix:1,3', kind: 'region-subtract', label: 'Top strip' },
-      { target: 'prefix:3,1', kind: 'region-subtract', label: 'Left strip' },
-      { target: 'prefix:1,1', kind: 'region-add', label: 'Overlap back' },
+      { target: 'prefix:3,1', kind: 'region-subtract', label: '−9 (left)' },
+      { target: 'matrix:0,0', kind: 'region-subtract', label: '−1!' },
+      { target: 'ie-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'ie-add-overlap',
+    phase: 'done',
+    runningSum: '8 + 3 = 11 ✓',
+    weights: [
+      [0, 0, 0],
+      [0, 1, 1],
+      [0, 1, 1],
+    ],
+    exp: '4/4 — Add back +P[1][1] = +3: M[0][0] returns from −1 to 0! ONLY the 4 target cells remain at +1 → 21 − 4 − 9 + 3 = 11 in O(1)!',
+    reason: 'Inclusion-exclusion guarantees every cell outside the target sums to net weight 0, and every cell inside sums to +1.',
+    invariant: 'sumRegion(1, 1, 2, 2) = 11 ✓.',
+    action: 'confirm',
+    formula: '21 − 4 − 9 + 3 = 11 ✓',
+    highlights: [
+      { target: 'prefix:3,3', kind: 'confirmed', label: '+21' },
+      { target: 'prefix:1,3', kind: 'region-subtract', label: '−4' },
+      { target: 'prefix:3,1', kind: 'region-subtract', label: '−9' },
+      { target: 'prefix:1,1', kind: 'region-add', label: '+3' },
+      { target: 'ie-box', kind: 'confirmed' },
     ],
   },
 ];
 ---
 
-<AlgorithmPlayer title="Matrix: 3x3" steps={steps}>
-  <div class="anim-row matrices-row">
-    <div>
-      <p class="anim-label">Original Matrix (M)</p>
-      <div
-        class="matrix-grid orig-matrix"
-        data-teach-target="matrix-grid"
-      >
-        {matrix.map((row, r) =>
-          row.map((val, c) => (
-            <div
-              class="matrix-cell orig-cell"
-              data-teach-target={`matrix:${r},${c}`}
-            >
-              {val}
-            </div>
-          )),
-        )}
+<range-sum-2d-visuals>
+  <AlgorithmPlayer title="2D Prefix Sum — Inclusion-Exclusion on 3×3 Matrix" steps={steps}>
+    <div class="stats-row rs2-stats">
+      <div class="stat-box rs2-ie-box" data-teach-target="ie-box">
+        <span class="stat-label">Inclusion-Exclusion Total</span>
+        <span class="stat-val rs2-total">—</span>
       </div>
     </div>
 
-    <div>
-      <p class="anim-label highlight-label">Prefix Sum Matrix (P)</p>
-      <div
-        class="matrix-grid prefix-matrix"
-        data-teach-target="prefix-grid"
-      >
-        {prefix.map((row, r) =>
-          row.map((val, c) => (
-            <div
-              class="matrix-cell prefix-cell"
-              data-teach-target={`prefix:${r},${c}`}
-            >
-              {val}
-            </div>
-          )),
-        )}
+    <div class="anim-row matrices-row">
+      <div class="matrix-panel">
+        <p class="anim-label">Original Matrix M (cell badge = net weight)</p>
+        <div class="matrix-grid orig-matrix" data-teach-target="matrix-grid">
+          {matrix.map((row, r) =>
+            row.map((val, c) => (
+              <div
+                class="matrix-cell orig-cell"
+                data-r={r}
+                data-c={c}
+                data-teach-target={`matrix:${r},${c}`}
+              >
+                <span class="mc-val">{val}</span>
+                <span class="mc-weight" aria-hidden="true"></span>
+              </div>
+            )),
+          )}
+        </div>
+      </div>
+
+      <div class="matrix-panel">
+        <p class="anim-label highlight-label">Padded Prefix Matrix P (4×4)</p>
+        <div class="matrix-grid prefix-matrix" data-teach-target="prefix-grid">
+          {prefix.map((row, r) =>
+            row.map((val, c) => (
+              <div
+                class={`matrix-cell prefix-cell ${r === 0 || c === 0 ? 'pad-cell' : ''}`}
+                data-teach-target={`prefix:${r},${c}`}
+              >
+                {val}
+              </div>
+            )),
+          )}
+        </div>
       </div>
     </div>
-  </div>
-</AlgorithmPlayer>
+  </AlgorithmPlayer>
+</range-sum-2d-visuals>
+
+<script>
+  class RangeSum2DVisuals extends HTMLElement {
+    origCells!: HTMLElement[];
+    totalEl!: HTMLElement | null;
+    ieBox!: HTMLElement | null;
+    connectedCallback() {
+      this.origCells = Array.from(this.querySelectorAll('.orig-cell'));
+      this.totalEl = this.querySelector('.rs2-total');
+      this.ieBox = this.querySelector('.rs2-ie-box');
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.totalEl) this.totalEl.textContent = s.runningSum ?? '—';
+        this.ieBox?.classList.toggle('is-done', s.phase === 'done');
+
+        const weights: (number | null)[][] | null = s.weights ?? null;
+        const overlap: [number, number] | null = s.overlapCell ?? null;
+
+        this.origCells.forEach((cell) => {
+          const r = Number(cell.dataset.r ?? '0');
+          const c = Number(cell.dataset.c ?? '0');
+          const w = weights?.[r]?.[c] ?? null;
+          const badge = cell.querySelector<HTMLElement>('.mc-weight');
+
+          cell.classList.remove('w-pos', 'w-zero', 'w-neg', 'w-done', 'w-overlap');
+          if (w === 1) {
+            cell.classList.add(s.phase === 'done' ? 'w-done' : 'w-pos');
+            if (badge) badge.textContent = '+1';
+          } else if (w === 0) {
+            cell.classList.add('w-zero');
+            if (badge) badge.textContent = '0';
+          } else if (w === -1) {
+            cell.classList.add('w-neg');
+            if (badge) badge.textContent = '−1';
+          } else if (badge) {
+            badge.textContent = '';
+          }
+
+          if (overlap && overlap[0] === r && overlap[1] === c) {
+            cell.classList.add('w-overlap');
+          }
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('range-sum-2d-visuals')) {
+    customElements.define('range-sum-2d-visuals', RangeSum2DVisuals);
+  }
+</script>
 
 <style>
+  range-sum-2d-visuals {
+    display: block;
+  }
+
+  .rs2-stats {
+    margin-bottom: 1.25rem;
+  }
+
+  .rs2-ie-box.is-done {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+
+  .rs2-ie-box.is-done .stat-val {
+    color: var(--status-easy);
+  }
+
   .matrices-row {
     display: flex;
-    gap: 4rem;
+    gap: 2rem 3rem;
     justify-content: center;
     flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .matrix-panel {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
   }
 
   .highlight-label {
@@ -145,20 +302,20 @@ const steps: TeachingStep[] = [
 
   .matrix-grid {
     display: grid;
-    gap: 2px;
+    gap: 4px;
   }
 
   .orig-matrix {
-    grid-template-columns: repeat(3, 2.5rem);
+    grid-template-columns: repeat(3, 3.1rem);
   }
 
   .prefix-matrix {
-    grid-template-columns: repeat(4, 2.5rem);
+    grid-template-columns: repeat(4, 2.75rem);
   }
 
   .matrix-cell {
-    width: 2.5rem;
-    height: 2.5rem;
+    position: relative;
+    height: 3.1rem;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -166,7 +323,68 @@ const steps: TeachingStep[] = [
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     font-family: var(--font-mono);
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--text);
+    transition: background-color 0.25s, border-color 0.25s, color 0.25s, opacity 0.25s;
+  }
+
+  .prefix-cell {
+    height: 2.75rem;
     font-size: var(--fs-sm);
     color: var(--muted);
+  }
+
+  .prefix-cell.pad-cell {
+    background: var(--surface-strong);
+    border-style: dashed;
+    opacity: var(--dim-soft);
+  }
+
+  .mc-weight {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    font-size: 0.62rem;
+    font-weight: 700;
+    line-height: 1;
+    opacity: 0.9;
+  }
+
+  .orig-cell.w-pos {
+    background: color-mix(in srgb, var(--status-info) 16%, var(--surface-base));
+    border-color: color-mix(in srgb, var(--status-info) 65%, transparent);
+    color: var(--status-info);
+  }
+
+  .orig-cell.w-done {
+    background: color-mix(in srgb, var(--status-easy) 18%, var(--surface-base));
+    border-color: var(--status-easy);
+    color: var(--status-easy);
+  }
+
+  .orig-cell.w-zero {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--border) 35%, transparent) 0 4px,
+      transparent 4px 8px
+    );
+    opacity: var(--dim-soft);
+    color: var(--muted);
+  }
+
+  .orig-cell.w-neg {
+    background: repeating-linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--status-hard) 24%, transparent) 0 4px,
+      color-mix(in srgb, var(--status-hard) 10%, transparent) 4px 8px
+    );
+    border-color: var(--status-hard);
+    color: var(--status-hard);
+  }
+
+  .orig-cell.w-overlap {
+    border-style: dashed;
+    border-color: var(--status-medium);
   }
 </style>

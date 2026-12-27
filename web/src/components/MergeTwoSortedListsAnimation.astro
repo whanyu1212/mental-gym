@@ -2,19 +2,30 @@
 import type { TeachingStep } from '../lib/teaching/types';
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 
+// list2 has a 2-node remaining tail [5, 6] when list1 finishes, showing the O(1) tail splice `tail.next = l2`!
 const list1 = [1, 2, 4];
-const list2 = [1, 3, 4];
+const list2 = [1, 3, 5, 6];
+
+interface ChainNode {
+  val: number;
+  src: 'l1' | 'l2';
+  spliced?: boolean;
+}
 
 const steps: TeachingStep[] = [
   {
     i1: 0,
     i2: 0,
-    merged: [],
+    rewiredCount1: 0,
+    rewiredCount2: 0,
+    chosen: null,
+    compareText: 'l1(1) vs l2(1)',
+    chain: [] as ChainNode[],
     action: 'write',
-    exp: 'Create a dummy head and use two pointers, one per list.',
-    reason: 'At each step, append the smaller head to keep output sorted.',
-    invariant: 'Merged list remains sorted after every append.',
-    formula: 'append min(list1[i1], list2[i2])',
+    exp: 'Create a sentinel `dummy` node and set `tail = dummy`. Instead of copying values into a new list, we rewire `tail.next` to point directly at the smaller existing head node.',
+    reason: 'A dummy sentinel eliminates special-case code for the very first node; at the end we simply return `dummy.next`.',
+    invariant: 'dummy → … → tail is a sorted linked chain of rewired nodes; l1 and l2 point to the remaining unmerged heads.',
+    formula: 'dummy = ListNode();  tail = dummy',
     highlights: [
       { target: 'l1-0', kind: 'focus' },
       { target: 'l2-0', kind: 'focus' },
@@ -22,15 +33,18 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    i1: 1,
+    i1: 0,
     i2: 0,
+    rewiredCount1: 1,
+    rewiredCount2: 0,
     chosen: 'l1',
-    merged: [1],
-    action: 'compare',
-    exp: 'l1 (1) <= l2 (1), so append l1 value and move i1.',
-    reason: 'Tie can pick either; choosing l1 keeps correctness.',
-    invariant: 'Appended value is smallest available head.',
-    formula: '1 <= 1 -> take l1',
+    compareText: 'l1(1) <= l2(1) → wire l1',
+    chain: [{ val: 1, src: 'l1' }],
+    action: 'write',
+    exp: 'Compare l1 (1) vs l2 (1): 1 <= 1 → set `tail.next = l1` (rewiring blue node 1), advance `tail` and `l1` to node 2.',
+    reason: 'We reuse the existing list1 node in place — O(1) extra space.',
+    invariant: 'tail now sits on blue node 1.',
+    formula: 'tail.next = l1(1);  l1 = l1.next;  tail = tail.next',
     highlights: [
       { target: 'l1-0', kind: 'write' },
       { target: 'l2-0', kind: 'compare' },
@@ -39,14 +53,20 @@ const steps: TeachingStep[] = [
   },
   {
     i1: 1,
-    i2: 1,
+    i2: 0,
+    rewiredCount1: 1,
+    rewiredCount2: 1,
     chosen: 'l2',
-    merged: [1, 1],
-    action: 'compare',
-    exp: 'l2 (1) < l1 (2), so append l2 value and move i2.',
-    reason: 'Take the smaller current head to preserve order.',
-    invariant: 'Merged prefix is sorted.',
-    formula: '1 < 2 -> take l2',
+    compareText: 'l2(1) < l1(2) → wire l2',
+    chain: [
+      { val: 1, src: 'l1' },
+      { val: 1, src: 'l2' },
+    ],
+    action: 'write',
+    exp: 'Compare l1 (2) vs l2 (1): 1 < 2 → set `tail.next = l2` (amber node 1), advance `tail` and `l2` to node 3.',
+    reason: 'Always stitch the smaller head onto `tail.next` to keep the chain sorted.',
+    invariant: 'dummy → 1(l1) → 1(l2) [tail].',
+    formula: 'tail.next = l2(1);  l2 = l2.next;  tail = tail.next',
     highlights: [
       { target: 'l1-1', kind: 'compare' },
       { target: 'l2-0', kind: 'write' },
@@ -54,15 +74,22 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    i1: 2,
+    i1: 1,
     i2: 1,
+    rewiredCount1: 2,
+    rewiredCount2: 1,
     chosen: 'l1',
-    merged: [1, 1, 2],
-    action: 'compare',
-    exp: 'l1 (2) <= l2 (3), so append l1 value and move i1.',
-    reason: '2 is the smaller head.',
-    invariant: 'Both unconsumed suffixes remain sorted.',
-    formula: '2 <= 3 -> take l1',
+    compareText: 'l1(2) <= l2(3) → wire l1',
+    chain: [
+      { val: 1, src: 'l1' },
+      { val: 1, src: 'l2' },
+      { val: 2, src: 'l1' },
+    ],
+    action: 'write',
+    exp: 'Compare l1 (2) vs l2 (3): 2 <= 3 → wire `tail.next = l1` (blue node 2), advance `tail` and `l1` to node 4.',
+    reason: 'Blue node 2 links straight after amber node 1.',
+    invariant: 'dummy → 1 → 1 → 2 [tail].',
+    formula: 'tail.next = l1(2);  l1 = l1.next;  tail = tail.next',
     highlights: [
       { target: 'l1-1', kind: 'write' },
       { target: 'l2-1', kind: 'compare' },
@@ -71,14 +98,22 @@ const steps: TeachingStep[] = [
   },
   {
     i1: 2,
-    i2: 2,
+    i2: 1,
+    rewiredCount1: 2,
+    rewiredCount2: 2,
     chosen: 'l2',
-    merged: [1, 1, 2, 3],
-    action: 'compare',
-    exp: 'l2 (3) < l1 (4), so append l2 value and move i2.',
-    reason: '3 is the smaller head.',
-    invariant: 'Merged remains sorted after append.',
-    formula: '3 < 4 -> take l2',
+    compareText: 'l2(3) < l1(4) → wire l2',
+    chain: [
+      { val: 1, src: 'l1' },
+      { val: 1, src: 'l2' },
+      { val: 2, src: 'l1' },
+      { val: 3, src: 'l2' },
+    ],
+    action: 'write',
+    exp: 'Compare l1 (4) vs l2 (3): 3 < 4 → wire `tail.next = l2` (amber node 3), advance `tail` and `l2` to node 5.',
+    reason: 'Each iteration moves one node from its source list into the stitched chain.',
+    invariant: 'dummy → 1 → 1 → 2 → 3 [tail].',
+    formula: 'tail.next = l2(3);  l2 = l2.next;  tail = tail.next',
     highlights: [
       { target: 'l1-2', kind: 'compare' },
       { target: 'l2-1', kind: 'write' },
@@ -86,15 +121,24 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    i1: 3,
+    i1: 2,
     i2: 2,
+    rewiredCount1: 3,
+    rewiredCount2: 2,
     chosen: 'l1',
-    merged: [1, 1, 2, 3, 4],
-    action: 'compare',
-    exp: 'l1 (4) <= l2 (4), so append l1 value and move i1.',
-    reason: 'Tie handled by selecting l1.',
-    invariant: 'Merged prefix still sorted.',
-    formula: '4 <= 4 -> take l1',
+    compareText: 'l1(4) <= l2(5) → wire l1',
+    chain: [
+      { val: 1, src: 'l1' },
+      { val: 1, src: 'l2' },
+      { val: 2, src: 'l1' },
+      { val: 3, src: 'l2' },
+      { val: 4, src: 'l1' },
+    ],
+    action: 'write',
+    exp: 'Compare l1 (4) vs l2 (5): 4 <= 5 → wire `tail.next = l1` (blue node 4). Now `l1` becomes `null` — the while-loop exits!',
+    reason: 'Once either pointer reaches `null`, no more comparisons are needed.',
+    invariant: 'l1 == null; list2 still holds sorted suffix [5 → 6].',
+    formula: 'tail.next = l1(4);  l1 = null (loop ends)',
     highlights: [
       { target: 'l1-2', kind: 'write' },
       { target: 'l2-2', kind: 'compare' },
@@ -103,15 +147,33 @@ const steps: TeachingStep[] = [
   },
   {
     i1: 3,
-    i2: 3,
-    chosen: 'l2',
-    merged: [1, 1, 2, 3, 4, 4],
+    i2: 2,
+    rewiredCount1: 3,
+    rewiredCount2: 4,
+    chosen: 'splice',
+    compareText: 'O(1) splice: tail.next = l2',
+    chain: [
+      { val: 1, src: 'l1' },
+      { val: 1, src: 'l2' },
+      { val: 2, src: 'l1' },
+      { val: 3, src: 'l2' },
+      { val: 4, src: 'l1' },
+      { val: 5, src: 'l2', spliced: true },
+      { val: 6, src: 'l2', spliced: true },
+    ],
     action: 'confirm',
-    exp: 'List1 is exhausted, append remaining list2 value. Done.',
-    reason: 'When one list ends, the other suffix is already sorted.',
-    invariant: 'Appending remaining suffix keeps global order.',
-    formula: 'if i1 == n1 -> append list2[i2:]',
+    exp: 'O(1) tail splice! Set `tail.next = l2` ONCE — the entire remaining sorted suffix `[5 → 6]` attaches instantaneously without iterating through it! Return `dummy.next`.',
+    reason: 'Unlike arrays, a linked list lets us attach an arbitrarily long remaining tail with a single pointer write.',
+    invariant: 'Return dummy.next → [1 → 1 → 2 → 3 → 4 → 5 → 6] in O(n + m) time, O(1) extra space.',
+    formula: 'tail.next = l1 or l2;  return dummy.next ✓',
+    callout: {
+      title: 'Why Linked-List Merge Ends in O(1)',
+      body: 'Because nodes 5 → 6 are already linked together, one assignment `tail.next = l2` splices the whole suffix at once.',
+      tone: 'info',
+    },
     highlights: [
+      { target: 'l2-2', kind: 'confirmed' },
+      { target: 'l2-3', kind: 'confirmed' },
       { target: 'merged-box', kind: 'confirmed' },
       { target: 'result-box', kind: 'confirmed' },
     ],
@@ -119,12 +181,12 @@ const steps: TeachingStep[] = [
 ];
 ---
 
-<merge-sorted-lists-visuals data-list1={JSON.stringify(list1)} data-list2={JSON.stringify(list2)}>
-  <AlgorithmPlayer title="list1 = [1, 2, 4], list2 = [1, 3, 4]" steps={steps}>
+<merge-sorted-lists-visuals>
+  <AlgorithmPlayer title="list1 = [1, 2, 4], list2 = [1, 3, 5, 6] — In-Place Rewiring" steps={steps}>
     <div class="stats-row msl-meta-row">
       <div class="stat-box msl-compare-box" data-teach-target="compare-box">
-        <span class="stat-label">Compare</span>
-        <span class="stat-val msl-compare">-</span>
+        <span class="stat-label">Pointer Action</span>
+        <span class="stat-val msl-compare">—</span>
       </div>
       <div class="stat-box msl-result-box" data-teach-target="result-box">
         <span class="stat-label">Status</span>
@@ -134,16 +196,16 @@ const steps: TeachingStep[] = [
 
     <div class="anim-row msl-layout">
       <div>
-        <p class="anim-label msl-l1-label">List 1</p>
+        <p class="anim-label msl-l1-label">List 1 (remaining nodes)</p>
         <div class="array-row msl-list-row">
           {list1.map((n, i) => (
             <div class="msl-node-group">
               <div class="msl-node-col">
-                <div class="array-cell msl-l1-cell" data-idx={i} data-teach-target={`l1-${i}`}>
-                  <span class="cell-val msl-l1-val">{n}</span>
+                <div class="array-cell msl-l1-cell" data-idx={i}>
+                  <span class="cell-val msl-l1-val" data-teach-target={`l1-${i}`}>{n}</span>
                 </div>
                 <div class="pointers-row msl-ptr-slot">
-                  <span class={`ptr ptr-up msl-l1-ptr msl-l1-ptr-${i} hidden`}>↑</span>
+                  <span class={`ptr msl-l1-ptr msl-l1-ptr-${i} hidden`}>l1</span>
                 </div>
               </div>
               {i < list1.length - 1 && <span class="msl-arrow msl-l1-arrow">→</span>}
@@ -153,16 +215,16 @@ const steps: TeachingStep[] = [
       </div>
 
       <div>
-        <p class="anim-label msl-l2-label">List 2</p>
+        <p class="anim-label msl-l2-label">List 2 (remaining nodes)</p>
         <div class="array-row msl-list-row">
           {list2.map((n, i) => (
             <div class="msl-node-group">
               <div class="msl-node-col">
-                <div class="array-cell msl-l2-cell" data-idx={i} data-teach-target={`l2-${i}`}>
-                  <span class="cell-val msl-l2-val">{n}</span>
+                <div class="array-cell msl-l2-cell" data-idx={i}>
+                  <span class="cell-val msl-l2-val" data-teach-target={`l2-${i}`}>{n}</span>
                 </div>
                 <div class="pointers-row msl-ptr-slot">
-                  <span class={`ptr ptr-up msl-l2-ptr msl-l2-ptr-${i} hidden`}>↑</span>
+                  <span class={`ptr msl-l2-ptr msl-l2-ptr-${i} hidden`}>l2</span>
                 </div>
               </div>
               {i < list2.length - 1 && <span class="msl-arrow msl-l2-arrow">→</span>}
@@ -173,7 +235,7 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label highlight-label">Merged List (Output)</p>
+      <p class="anim-label highlight-label">Rewired Chain (dummy → … → tail, colors keep original node source)</p>
       <div class="array-row msl-merged-row" data-teach-target="merged-box"></div>
     </div>
   </AlgorithmPlayer>
@@ -191,10 +253,6 @@ const steps: TeachingStep[] = [
     compareBox!: HTMLElement | null;
     resultBox!: HTMLElement | null;
     connectedCallback() {
-      // These live in the frontmatter, which runs at build time; the client
-      // script cannot see them, so they arrive through data attributes.
-      const list1 = JSON.parse(this.dataset.list1 ?? "null");
-      const list2 = JSON.parse(this.dataset.list2 ?? "null");
       this.l1Cells = Array.from(this.querySelectorAll('.msl-l1-cell'));
       this.l2Cells = Array.from(this.querySelectorAll('.msl-l2-cell'));
       this.l1Ptrs = Array.from(this.querySelectorAll('.msl-l1-ptr'));
@@ -212,16 +270,16 @@ const steps: TeachingStep[] = [
           const valSpan = cell.querySelector('.cell-val');
           if (!valSpan) return;
           valSpan.classList.remove('active', 'visited');
-          if (i < s.i1) valSpan.classList.add('visited');
-          if (i === s.i1) valSpan.classList.add('active');
+          if (i < s.rewiredCount1) valSpan.classList.add('visited');
+          else if (i === s.i1) valSpan.classList.add('active');
         });
 
         this.l2Cells.forEach((cell, i) => {
           const valSpan = cell.querySelector('.cell-val');
           if (!valSpan) return;
           valSpan.classList.remove('active', 'visited');
-          if (i < s.i2) valSpan.classList.add('visited');
-          if (i === s.i2) valSpan.classList.add('active');
+          if (i < s.rewiredCount2) valSpan.classList.add('visited');
+          else if (i === s.i2) valSpan.classList.add('active');
         });
 
         this.l1Ptrs.forEach((ptr, i) => {
@@ -229,43 +287,57 @@ const steps: TeachingStep[] = [
         });
 
         this.l2Ptrs.forEach((ptr, i) => {
-          ptr.classList.toggle('hidden', i !== s.i2 || s.i2 >= this.l2Ptrs.length);
+          ptr.classList.toggle('hidden', i !== s.i2 || s.action === 'confirm');
         });
 
         if (this.mergedRow) {
-          if (!s.merged || s.merged.length === 0) {
-            this.mergedRow.innerHTML =
-              `<span class="msl-empty">Empty</span>`;
-          } else {
-            this.mergedRow.innerHTML = s.merged
-              .map((n, i) => {
-                const isJustAdded = i === s.merged.length - 1;
-                return `
-                  <div class="array-col msl-inline-col">
+          const chain: { val: number; src: 'l1' | 'l2'; spliced?: boolean }[] = s.chain ?? [];
+          const tailIsDummy = chain.length === 0;
+          const dummyHtml = `
+            <div class="msl-node-group">
+              <div class="msl-node-col">
+                <div class="array-cell">
+                  <span class="cell-val msl-dummy-val">D</span>
+                </div>
+                <div class="pointers-row msl-ptr-slot">
+                  ${tailIsDummy ? '<span class="ptr msl-tail-ptr">tail</span>' : '<span class="ptr msl-dummy-lbl">dummy</span>'}
+                </div>
+              </div>
+              ${chain.length > 0 ? '<span class="msl-arrow msl-merged-arrow">→</span>' : ''}
+            </div>
+          `;
+
+          const nodesHtml = chain
+            .map((node, i) => {
+              const isTail = i === chain.length - 1 && s.action !== 'confirm';
+              const isSpliceHead = node.spliced && !chain[i - 1]?.spliced;
+              const srcCls = node.src === 'l1' ? 'msl-from-l1' : 'msl-from-l2';
+              const spliceCls = node.spliced ? 'msl-spliced' : '';
+              return `
+                <div class="msl-node-group">
+                  <div class="msl-node-col">
                     <div class="array-cell">
-                      <span class="cell-val msl-merged-val ${isJustAdded ? 'just-added' : ''}">${n}</span>
+                      <span class="cell-val ${srcCls} ${spliceCls} ${isTail ? 'just-added' : ''}">${node.val}</span>
                     </div>
-                    ${i < s.merged.length - 1 ? `<span class="msl-arrow msl-merged-arrow">→</span>` : ''}
+                    <div class="pointers-row msl-ptr-slot">
+                      ${isTail ? '<span class="ptr msl-tail-ptr">tail</span>' : isSpliceHead ? '<span class="ptr msl-splice-ptr">splice</span>' : ''}
+                    </div>
                   </div>
-                `;
-              })
-              .join('');
-          }
+                  ${i < chain.length - 1 ? '<span class="msl-arrow msl-merged-arrow">→</span>' : ''}
+                </div>
+              `;
+            })
+            .join('');
+
+          this.mergedRow.innerHTML = dummyHtml + nodesHtml;
         }
 
-        this.compareBox?.classList.remove('pulse');
-        this.resultBox?.classList.remove('confirmed');
+        this.compareBox?.classList.toggle('pulse', s.action === 'write');
+        this.resultBox?.classList.toggle('confirmed', s.action === 'confirm');
 
-        if (this.compareEl) {
-          const left = s.i1 < list1.length ? list1[s.i1] : '∅';
-          const right = s.i2 < list2.length ? list2[s.i2] : '∅';
-          this.compareEl.textContent = `${left} vs ${right}`;
-          if (s.action === 'compare') this.compareBox?.classList.add('pulse');
-        }
-
+        if (this.compareEl) this.compareEl.textContent = s.compareText ?? '—';
         if (this.statusEl) {
-          this.statusEl.textContent = s.action === 'confirm' ? 'Complete' : 'In Progress';
-          if (s.action === 'confirm') this.resultBox?.classList.add('confirmed');
+          this.statusEl.textContent = s.action === 'confirm' ? 'return dummy.next ✓' : 'Rewiring…';
         }
       });
     }
@@ -287,10 +359,10 @@ const steps: TeachingStep[] = [
 
   .msl-layout {
     display: flex;
-    gap: 4rem;
+    gap: 1.5rem 3rem;
     justify-content: center;
     flex-wrap: wrap;
-    margin-bottom: 2rem;
+    margin-bottom: 1.5rem;
   }
 
   .msl-compare-box .stat-val {
@@ -319,73 +391,81 @@ const steps: TeachingStep[] = [
     color: var(--status-medium);
   }
 
-  .msl-node-group {
+  merge-sorted-lists-visuals :global(.msl-node-group) {
     display: flex;
     align-items: flex-start;
-    gap: 0.35rem;
+    gap: 0.25rem;
   }
 
-  .msl-node-col {
+  merge-sorted-lists-visuals :global(.msl-node-col) {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.3rem;
   }
 
-  .msl-ptr-slot {
-    width: 2.75rem;
+  merge-sorted-lists-visuals :global(.msl-ptr-slot) {
+    min-width: 2.75rem;
     justify-content: center;
   }
 
-  .msl-inline-col {
-    flex-direction: row;
-    align-items: center;
+  merge-sorted-lists-visuals :global(.msl-arrow) {
+    margin: 0.7rem 0.1rem 0;
   }
 
-  .msl-arrow {
-    margin: 0.7rem 0.15rem 0;
-  }
+  .msl-l1-arrow { color: var(--status-info); }
+  .msl-l2-arrow { color: var(--status-medium); }
+  merge-sorted-lists-visuals :global(.msl-merged-arrow) { color: var(--status-easy); }
 
-  .msl-l1-arrow {
-    color: var(--status-info);
-  }
-
-  .msl-l2-arrow {
-    color: var(--status-medium);
-  }
-
-  .msl-merged-arrow {
-    color: var(--status-easy);
-  }
-
-  .msl-l1-val {
-    border-color: var(--status-info);
-  }
-
-  .msl-l2-val {
-    border-color: var(--status-medium);
-  }
+  .msl-l1-val { border-color: var(--status-info); color: var(--status-info); }
+  .msl-l2-val { border-color: var(--status-medium); color: var(--status-medium); }
 
   .cell-val.visited {
     opacity: var(--dim-hard);
+    border-style: dashed;
   }
 
   .msl-l1-val.active {
-    background: color-mix(in srgb, var(--status-info) 15%, transparent);
+    background: color-mix(in srgb, var(--status-info) 16%, transparent);
+    transform: translateY(-3px);
   }
 
   .msl-l2-val.active {
-    background: color-mix(in srgb, var(--status-medium) 15%, transparent);
+    background: color-mix(in srgb, var(--status-medium) 16%, transparent);
+    transform: translateY(-3px);
   }
 
   .msl-l1-ptr {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
     color: var(--status-info);
-    font-size: var(--fs-xl);
   }
 
   .msl-l2-ptr {
+    background: color-mix(in srgb, var(--status-medium) 20%, transparent);
     color: var(--status-medium);
-    font-size: var(--fs-xl);
+  }
+
+  .msl-merged-row :global(.msl-dummy-val) {
+    border-style: dashed;
+    border-color: var(--muted);
+    color: var(--muted);
+    background: var(--surface-strong);
+  }
+
+  .msl-merged-row :global(.msl-dummy-lbl) {
+    color: var(--muted);
+    font-size: 0.65rem;
+    background: transparent;
+  }
+
+  .msl-merged-row :global(.msl-tail-ptr) {
+    background: color-mix(in srgb, var(--status-easy) 22%, transparent);
+    color: var(--status-easy);
+  }
+
+  .msl-merged-row :global(.msl-splice-ptr) {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent);
   }
 
   .highlight-label {
@@ -393,34 +473,36 @@ const steps: TeachingStep[] = [
   }
 
   .msl-merged-row {
-    min-height: 4rem;
+    min-height: 4.5rem;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
-  .msl-merged-val {
+  .msl-merged-row :global(.msl-from-l1) {
+    border-color: var(--status-info);
+    color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 12%, transparent);
+  }
+
+  .msl-merged-row :global(.msl-from-l2) {
+    border-color: var(--status-medium);
+    color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 12%, transparent);
+  }
+
+  .msl-merged-row :global(.msl-spliced) {
     border-color: var(--status-easy);
-    color: var(--status-easy);
     background: color-mix(in srgb, var(--status-easy) 15%, transparent);
   }
 
-  .msl-merged-val.just-added {
-    animation: pop-in 0.2s;
-  }
-
-  .msl-empty {
-    color: var(--muted);
-    font-style: italic;
-    opacity: 0.5;
+  @media (prefers-reduced-motion: no-preference) {
+    .msl-merged-row :global(.just-added) {
+      animation: pop-in 0.2s ease-out;
+    }
   }
 
   @keyframes pop-in {
-    from {
-      transform: scale(0.95);
-      opacity: 0.2;
-    }
-
-    to {
-      transform: scale(1);
-      opacity: 1;
-    }
+    from { transform: scale(0.92); opacity: 0.3; }
+    to { transform: scale(1); opacity: 1; }
   }
 </style>

@@ -1,0 +1,311 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    round: 0,
+    activePair: 'none',
+    r0: [[1, 4, 5], [1, 3, 4], [2, 6], [0, 7]],
+    r1: [null, null],
+    r2: null,
+    phase: 'init',
+    action: 'write',
+    exp: 'Start with k = 4 sorted lists. Instead of merging one-by-one into a growing chain (O(N·k)), pair adjacent lists in tournament rounds!',
+    reason: 'Each round halves the number of lists (4 → 2 → 1), so every node is touched only O(log k) times.',
+    invariant: 'Total nodes N = 10 stays constant; number of lists halves each round.',
+    formula: 'while len(lists) > 1: pair (lists[i], lists[i+1])',
+    highlights: [
+      { target: 'round-box', kind: 'focus' },
+      { target: 'lists-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'r1-pair0',
+    round: 1,
+    activePair: 'p0',
+    r0: [[1, 4, 5], [1, 3, 4], [2, 6], [0, 7]],
+    r1: [[1, 1, 3, 4, 4, 5], null],
+    r2: null,
+    phase: 'merge',
+    action: 'write',
+    exp: 'Round 1, Pair A: merge L0 [1, 4, 5] + L1 [1, 3, 4] in place -> [1, 1, 3, 4, 4, 5].',
+    reason: 'Uses the exact O(n + m) two-list merge helper from LC #21.',
+    invariant: 'Pair A is merged; Pair B waits in the same round.',
+    formula: 'merge([1,4,5], [1,3,4]) = [1,1,3,4,4,5]',
+    highlights: [
+      { target: 'r0-0', kind: 'compare' },
+      { target: 'r0-1', kind: 'compare' },
+      { target: 'r1-0', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'r1-pair1',
+    round: 1,
+    activePair: 'p1',
+    r0: [[1, 4, 5], [1, 3, 4], [2, 6], [0, 7]],
+    r1: [[1, 1, 3, 4, 4, 5], [0, 2, 6, 7]],
+    r2: null,
+    phase: 'merge',
+    action: 'write',
+    exp: 'Round 1, Pair B: merge L2 [2, 6] + L3 [0, 7] -> [0, 2, 6, 7]. Round 1 cuts 4 lists down to 2!',
+    reason: 'Every node in the input was visited exactly once during Round 1 (O(N) work).',
+    invariant: 'After Round 1, lists = [[1,1,3,4,4,5], [0,2,6,7]] (k/2 = 2 lists).',
+    formula: 'merge([2,6], [0,7]) = [0,2,6,7]',
+    highlights: [
+      { target: 'r0-2', kind: 'compare' },
+      { target: 'r0-3', kind: 'compare' },
+      { target: 'r1-1', kind: 'confirmed' },
+      { target: 'lists-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'r2-final',
+    round: 2,
+    activePair: 'final',
+    r0: [[1, 4, 5], [1, 3, 4], [2, 6], [0, 7]],
+    r1: [[1, 1, 3, 4, 4, 5], [0, 2, 6, 7]],
+    r2: [0, 1, 1, 2, 3, 4, 4, 5, 6, 7],
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Round 2 (Final): merge [1,1,3,4,4,5] + [0,2,6,7] -> [0, 1, 1, 2, 3, 4, 4, 5, 6, 7]! Only 2 rounds (= log₂ 4) total.',
+    reason: 'Each round does O(N) pointer relinks across O(log k) rounds -> O(N log k) total time.',
+    invariant: 'len(lists) == 1 -> return lists[0].',
+    formula: 'O(N) × log₂(4) rounds = O(N log k)',
+    highlights: [
+      { target: 'r1-0', kind: 'compare' },
+      { target: 'r1-1', kind: 'compare' },
+      { target: 'r2-0', kind: 'confirmed' },
+      { target: 'round-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<merge-k-visuals>
+  <AlgorithmPlayer title="k = 4 Sorted Lists — Pairwise Divide & Conquer" steps={steps}>
+    <div class="stats-row mk-stats">
+      <div class="stat-box mk-round-box" data-teach-target="round-box">
+        <span class="stat-label">Round (log₂ k)</span>
+        <span class="stat-val mk-round">0 / 2</span>
+      </div>
+      <div class="stat-box" data-teach-target="lists-box">
+        <span class="stat-label">Remaining Lists</span>
+        <span class="stat-val mk-lists">4</span>
+      </div>
+    </div>
+
+    <div class="mk-bracket">
+      <div class="mk-tier">
+        <span class="mk-tier-lbl">Input (4 lists)</span>
+        <div class="mk-row mk-row-4">
+          <div class="mk-pill" data-slot="r0-0" data-teach-target="r0-0"></div>
+          <div class="mk-pill" data-slot="r0-1" data-teach-target="r0-1"></div>
+          <div class="mk-pill" data-slot="r0-2" data-teach-target="r0-2"></div>
+          <div class="mk-pill" data-slot="r0-3" data-teach-target="r0-3"></div>
+        </div>
+      </div>
+
+      <div class="mk-arrows">
+        <span>↘ ↙</span>
+        <span>↘ ↙</span>
+      </div>
+
+      <div class="mk-tier">
+        <span class="mk-tier-lbl">Round 1 (2 lists)</span>
+        <div class="mk-row mk-row-2">
+          <div class="mk-pill" data-slot="r1-0" data-teach-target="r1-0"></div>
+          <div class="mk-pill" data-slot="r1-1" data-teach-target="r1-1"></div>
+        </div>
+      </div>
+
+      <div class="mk-arrows">
+        <span>↘ ↙</span>
+      </div>
+
+      <div class="mk-tier">
+        <span class="mk-tier-lbl">Round 2 (1 sorted list)</span>
+        <div class="mk-row mk-row-1">
+          <div class="mk-pill" data-slot="r2-0" data-teach-target="r2-0"></div>
+        </div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</merge-k-visuals>
+
+<script>
+  class MergeKVisuals extends HTMLElement {
+    roundEl!: HTMLElement | null;
+    roundBox!: HTMLElement | null;
+    listsEl!: HTMLElement | null;
+    slots!: Record<string, HTMLElement>;
+
+    connectedCallback() {
+      this.roundEl = this.querySelector('.mk-round');
+      this.roundBox = this.querySelector('.mk-round-box');
+      this.listsEl = this.querySelector('.mk-lists');
+      this.slots = {};
+      this.querySelectorAll<HTMLElement>('.mk-pill').forEach((el) => {
+        const key = el.dataset.slot;
+        if (key) this.slots[key] = el;
+      });
+
+      const renderList = (el: HTMLElement | undefined, arr: number[] | null, cls: string) => {
+        if (!el) return;
+        el.className = `mk-pill ${cls}`;
+        if (!arr) {
+          el.innerHTML = `<span class="mk-pending">pending…</span>`;
+          return;
+        }
+        el.innerHTML = arr.map((v) => `<span class="mk-chip">${v}</span>`).join('');
+      };
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.roundEl) this.roundEl.textContent = `${s.round} / 2`;
+        if (this.listsEl) {
+          this.listsEl.textContent = s.r2 ? '1 (done)' : s.r1[1] ? '2' : s.r1[0] ? '3' : '4';
+        }
+        this.roundBox?.classList.toggle('is-confirmed', s.phase === 'done');
+
+        renderList(this.slots['r0-0'], s.r0[0], s.activePair === 'p0' ? 'is-src' : s.round >= 1 ? 'is-dim' : '');
+        renderList(this.slots['r0-1'], s.r0[1], s.activePair === 'p0' ? 'is-src' : s.round >= 1 ? 'is-dim' : '');
+        renderList(this.slots['r0-2'], s.r0[2], s.activePair === 'p1' ? 'is-src' : s.round >= 2 ? 'is-dim' : '');
+        renderList(this.slots['r0-3'], s.r0[3], s.activePair === 'p1' ? 'is-src' : s.round >= 2 ? 'is-dim' : '');
+
+        renderList(
+          this.slots['r1-0'],
+          s.r1[0],
+          s.activePair === 'p0' ? 'is-built' : s.activePair === 'final' ? 'is-src' : s.r1[0] ? 'is-ready' : 'is-empty',
+        );
+        renderList(
+          this.slots['r1-1'],
+          s.r1[1],
+          s.activePair === 'p1' ? 'is-built' : s.activePair === 'final' ? 'is-src' : s.r1[1] ? 'is-ready' : 'is-empty',
+        );
+        renderList(this.slots['r2-0'], s.r2, s.r2 ? 'is-done' : 'is-empty');
+      });
+    }
+  }
+
+  if (!customElements.get('merge-k-visuals')) {
+    customElements.define('merge-k-visuals', MergeKVisuals);
+  }
+</script>
+
+<style>
+  merge-k-visuals { display: block; }
+
+  .mk-stats { margin-bottom: 1rem; }
+
+  .mk-round-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+  .mk-round-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .mk-bracket {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.85rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-strong);
+  }
+
+  .mk-tier {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    width: 100%;
+  }
+
+  .mk-tier-lbl {
+    font-family: var(--font-sans);
+    font-size: var(--fs-micro);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .mk-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.6rem;
+    width: 100%;
+  }
+
+  .mk-arrows {
+    display: flex;
+    justify-content: center;
+    gap: 6rem;
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    color: var(--muted);
+    opacity: 0.55;
+  }
+
+  .mk-pill {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-width: 4.5rem;
+    min-height: 2.2rem;
+    padding: 0.3rem 0.45rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-base);
+    transition: border-color 0.2s, background-color 0.2s, opacity 0.2s;
+  }
+
+  .mk-pill.is-empty { border-style: dashed; opacity: 0.45; }
+  .mk-pill.is-dim { opacity: 0.45; }
+
+  .mk-pill.is-src {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 12%, var(--surface-base));
+  }
+
+  .mk-pill.is-built,
+  .mk-pill.is-done {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, var(--surface-base));
+  }
+
+  .mk-pill :global(.mk-chip) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.5rem;
+    padding: 0 0.25rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-strong);
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .mk-pill.is-done :global(.mk-chip),
+  .mk-pill.is-built :global(.mk-chip) {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    color: var(--status-easy);
+  }
+
+  .mk-pill :global(.mk-pending) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+    font-style: italic;
+  }
+</style>

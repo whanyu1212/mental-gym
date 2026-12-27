@@ -1,0 +1,327 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+// 942 + 465 = 1407 (stored least-significant digit first: [2,4,9] + [5,6,4] -> [7,0,4,1])
+const l1 = [2, 4, 9];
+const l2 = [5, 6, 4];
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    idx: -1,
+    carryIn: 0,
+    carryOut: 0,
+    sumExpr: '—',
+    out: [],
+    phase: 'init',
+    action: 'write',
+    exp: 'Digits are stored least-significant first: [2 → 4 → 9] = 942 and [5 → 6 → 4] = 465. Add node-by-node from left to right while propagating carry!',
+    reason: 'Because heads hold the ones place, grade-school addition flows straight along .next pointers.',
+    invariant: 'Loop runs while l1 or l2 or carry (the `or carry` catches a trailing overflow digit!).',
+    formula: 'carry, digit = divmod(v1 + v2 + carry, 10)',
+    highlights: [
+      { target: 'carry-box', kind: 'focus' },
+      { target: 'sum-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'ones',
+    idx: 0,
+    carryIn: 0,
+    carryOut: 0,
+    sumExpr: '2 + 5 + 0 = 7 → digit 7, carry 0',
+    out: [7],
+    phase: 'add',
+    action: 'write',
+    exp: 'Ones place: 2 + 5 + carry(0) = 7. Append node 7 to output; carry stays 0.',
+    reason: '7 < 10 so no carry spills into the tens column.',
+    invariant: 'Output so far: [7].',
+    formula: 'divmod(2 + 5 + 0, 10) = (carry=0, digit=7)',
+    highlights: [
+      { target: 'l1-0', kind: 'compare' },
+      { target: 'l2-0', kind: 'compare' },
+      { target: 'sum-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'tens',
+    idx: 1,
+    carryIn: 0,
+    carryOut: 1,
+    sumExpr: '4 + 6 + 0 = 10 → digit 0, carry 1',
+    out: [7, 0],
+    phase: 'add',
+    action: 'write',
+    exp: 'Tens place: 4 + 6 + carry(0) = 10! Append digit 0 and carry 1 forward into the hundreds column.',
+    reason: 'divmod(10, 10) splits sum cleanly into carry = 1 and digit = 0.',
+    invariant: 'Output so far: [7 → 0]; carry = 1.',
+    formula: 'divmod(4 + 6 + 0, 10) = (carry=1, digit=0)',
+    highlights: [
+      { target: 'l1-1', kind: 'compare' },
+      { target: 'l2-1', kind: 'compare' },
+      { target: 'carry-box', kind: 'write' },
+      { target: 'sum-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'hundreds',
+    idx: 2,
+    carryIn: 1,
+    carryOut: 1,
+    sumExpr: '9 + 4 + 1 = 14 → digit 4, carry 1',
+    out: [7, 0, 4],
+    phase: 'add',
+    action: 'write',
+    exp: 'Hundreds place: 9 + 4 + carry(1) = 14! Append digit 4 and carry 1 forward. Both l1 and l2 now reach None — but carry is STILL 1!',
+    reason: 'Without `or carry` in the while condition, the thousands digit 1 would be dropped!',
+    invariant: 'Output so far: [7 → 0 → 4]; carry = 1 keeps the loop running.',
+    formula: 'divmod(9 + 4 + 1, 10) = (carry=1, digit=4)',
+    highlights: [
+      { target: 'l1-2', kind: 'compare' },
+      { target: 'l2-2', kind: 'compare' },
+      { target: 'carry-box', kind: 'confirmed' },
+      { target: 'sum-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'trailing-carry',
+    idx: 3,
+    carryIn: 1,
+    carryOut: 0,
+    sumExpr: '0 + 0 + 1 = 1 → digit 1, carry 0',
+    out: [7, 0, 4, 1],
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Trailing carry step: v1 = 0, v2 = 0, carry = 1 -> append final node 1! Return [7 → 0 → 4 → 1] (942 + 465 = 1407).',
+    reason: 'Treating exhausted lists as 0 and looping on `or carry` handles unequal lengths and final overflow seamlessly.',
+    invariant: 'l1 is None, l2 is None, carry == 0 -> done.',
+    formula: 'divmod(0 + 0 + 1, 10) = (0, 1)  ->  return [7, 0, 4, 1]',
+    highlights: [
+      { target: 'carry-box', kind: 'confirmed' },
+      { target: 'out-lane', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<add-two-numbers-visuals>
+  <AlgorithmPlayer title="l1 = [2→4→9] (942), l2 = [5→6→4] (465)" steps={steps}>
+    <div class="stats-row a2n-stats">
+      <div class="stat-box a2n-carry-box" data-teach-target="carry-box">
+        <span class="stat-label">Carry Out</span>
+        <span class="stat-val a2n-carry">0</span>
+      </div>
+      <div class="stat-box a2n-sum-box" data-teach-target="sum-box">
+        <span class="stat-label">Column Addition</span>
+        <span class="stat-val a2n-sum">—</span>
+      </div>
+    </div>
+
+    <div class="a2n-board">
+      <div class="a2n-row">
+        <span class="a2n-row-lbl a2n-l1-lbl">l1 (942)</span>
+        <div class="a2n-nodes">
+          {l1.map((d, i) => (
+            <>
+              <span class="a2n-node a2n-l1" data-idx={i} data-teach-target={`l1-${i}`}>{d}</span>
+              {i < l1.length - 1 && <span class="a2n-arrow">→</span>}
+            </>
+          ))}
+        </div>
+      </div>
+
+      <div class="a2n-row">
+        <span class="a2n-row-lbl a2n-l2-lbl">l2 (465)</span>
+        <div class="a2n-nodes">
+          {l2.map((d, i) => (
+            <>
+              <span class="a2n-node a2n-l2" data-idx={i} data-teach-target={`l2-${i}`}>{d}</span>
+              {i < l2.length - 1 && <span class="a2n-arrow">→</span>}
+            </>
+          ))}
+        </div>
+      </div>
+
+      <div class="a2n-row a2n-out-row" data-teach-target="out-lane">
+        <span class="a2n-row-lbl a2n-out-lbl">sum (1407)</span>
+        <div class="a2n-nodes a2n-out-nodes"></div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</add-two-numbers-visuals>
+
+<script>
+  class AddTwoNumbersVisuals extends HTMLElement {
+    carryEl!: HTMLElement | null;
+    carryBox!: HTMLElement | null;
+    sumEl!: HTMLElement | null;
+    l1Nodes!: HTMLElement[];
+    l2Nodes!: HTMLElement[];
+    outNodes!: HTMLElement | null;
+
+    connectedCallback() {
+      this.carryEl = this.querySelector('.a2n-carry');
+      this.carryBox = this.querySelector('.a2n-carry-box');
+      this.sumEl = this.querySelector('.a2n-sum');
+      this.l1Nodes = Array.from(this.querySelectorAll('.a2n-l1'));
+      this.l2Nodes = Array.from(this.querySelectorAll('.a2n-l2'));
+      this.outNodes = this.querySelector('.a2n-out-nodes');
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.carryEl) this.carryEl.textContent = String(s.carryOut ?? 0);
+        this.carryBox?.classList.toggle('has-carry', s.carryOut > 0);
+        if (this.sumEl) this.sumEl.textContent = s.sumExpr ?? '—';
+
+        const styleInput = (list: HTMLElement[]) => {
+          list.forEach((el, i) => {
+            el.classList.remove('is-active', 'is-done');
+            if (i === s.idx) el.classList.add('is-active');
+            else if (s.idx > i) el.classList.add('is-done');
+          });
+        };
+        styleInput(this.l1Nodes);
+        styleInput(this.l2Nodes);
+
+        if (this.outNodes) {
+          const out: number[] = s.out ?? [];
+          if (out.length === 0) {
+            this.outNodes.innerHTML = `<span class="a2n-empty">dummy → ∅</span>`;
+          } else {
+            this.outNodes.innerHTML = out
+              .map(
+                (d, i) =>
+                  `${i > 0 ? '<span class="a2n-arrow a2n-arrow-out">→</span>' : ''}` +
+                  `<span class="a2n-node a2n-out ${i === out.length - 1 ? 'is-latest' : ''}">${d}</span>`,
+              )
+              .join('');
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('add-two-numbers-visuals')) {
+    customElements.define('add-two-numbers-visuals', AddTwoNumbersVisuals);
+  }
+</script>
+
+<style>
+  add-two-numbers-visuals { display: block; }
+
+  .a2n-stats { margin-bottom: 1.25rem; }
+
+  .a2n-sum-box { flex: 2 1 14rem; }
+  .a2n-sum-box .stat-val { font-size: var(--fs-fine); color: var(--text); }
+
+  .a2n-carry-box.has-carry {
+    border-color: color-mix(in srgb, var(--status-medium) 60%, transparent);
+    background: color-mix(in srgb, var(--status-medium) 12%, transparent);
+  }
+  .a2n-carry-box.has-carry .stat-val { color: var(--status-medium); }
+
+  .a2n-board {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+    overflow-x: auto;
+  }
+
+  .a2n-row {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+  }
+
+  .a2n-out-row {
+    padding-top: 0.65rem;
+    border-top: 1px dashed var(--border);
+  }
+
+  .a2n-row-lbl {
+    width: 5.5rem;
+    flex: 0 0 auto;
+    font-family: var(--font-mono);
+    font-size: var(--fs-eyebrow);
+    font-weight: 700;
+  }
+
+  .a2n-l1-lbl { color: var(--status-info); }
+  .a2n-l2-lbl { color: var(--status-medium); }
+  .a2n-out-lbl { color: var(--status-easy); }
+
+  .a2n-nodes {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    min-height: 2.6rem;
+  }
+
+  .a2n-node,
+  .a2n-out-nodes :global(.a2n-node) {
+    width: 2.5rem;
+    height: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: var(--fs-base);
+    font-weight: 700;
+    transition: border-color 0.2s, background-color 0.2s, opacity 0.2s, transform 0.2s;
+  }
+
+  .a2n-l1 {
+    border-color: color-mix(in srgb, var(--status-info) 60%, var(--border));
+    color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 8%, var(--surface-strong));
+  }
+
+  .a2n-l2 {
+    border-color: color-mix(in srgb, var(--status-medium) 60%, var(--border));
+    color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 8%, var(--surface-strong));
+  }
+
+  .a2n-node.is-active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-2px);
+  }
+
+  .a2n-node.is-done { opacity: var(--dim-soft); }
+
+  .a2n-out-nodes :global(.a2n-out) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, var(--surface-strong));
+    color: var(--status-easy);
+  }
+
+  .a2n-out-nodes :global(.a2n-out.is-latest) {
+    box-shadow: var(--shadow-sm);
+    transform: translateY(-2px);
+  }
+
+  .a2n-arrow,
+  .a2n-out-nodes :global(.a2n-arrow) {
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+
+  .a2n-out-nodes :global(.a2n-arrow-out) { color: var(--status-easy); }
+
+  .a2n-out-nodes :global(.a2n-empty) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--muted);
+    font-style: italic;
+  }
+</style>

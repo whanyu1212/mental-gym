@@ -1,0 +1,255 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const nums = [4, 5, 6, 7, 0, 1, 2];
+const target = 0;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    left: 0,
+    right: 6,
+    mid: -1,
+    sortedSide: 'none',
+    found: -1,
+    phase: 'init',
+    action: 'write',
+    exp: 'At every midpoint in a rotated sorted array, AT LEAST ONE half ([left..mid] or [mid..right]) is strictly sorted. Check that sorted half first!',
+    reason: 'A sorted half gives an exact range test (lo <= target < mid or mid < target <= hi) to decide which half survives.',
+    invariant: 'Target = 0, if present, stays inside inclusive bounds [left..right].',
+    formula: 'if nums[L] <= nums[M]: left half sorted; else: right half sorted',
+    highlights: [
+      { target: 'sorted-box', kind: 'focus' },
+      { target: 'range-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'mid-3',
+    left: 0,
+    right: 6,
+    mid: 3,
+    sortedSide: 'left',
+    found: -1,
+    phase: 'compare',
+    action: 'compare',
+    exp: 'mid = 3 (nums[3] = 7). Since nums[0]=4 <= 7, the LEFT half [0..3] = [4, 5, 6, 7] is sorted! Does target = 0 lie in [4..7)? No -> jump right!',
+    reason: 'Checking the sorted half definitively rules out [0..3] even though [4..6] contains the pivot.',
+    invariant: 'Discard [0..3] and set left = mid + 1 = 4.',
+    formula: '4 <= 0 < 7 is False  ->  left = 4',
+    highlights: [
+      { target: 'cell-3', kind: 'compare' },
+      { target: 'sorted-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'mid-5',
+    left: 4,
+    right: 6,
+    mid: 5,
+    sortedSide: 'left',
+    found: -1,
+    phase: 'compare',
+    action: 'shrink',
+    exp: 'Active [4..6] = [0, 1, 2]. mid = 5 (nums[5] = 1). nums[4]=0 <= 1 -> LEFT half [4..5] = [0, 1] is sorted. Is 0 in [0..1)? YES -> search left!',
+    reason: 'Target falls inside the sorted left half, so discard [5..6] by setting right = mid - 1 = 4.',
+    invariant: 'Target must lie inside [4..4].',
+    formula: '0 <= 0 < 1 is True  ->  right = 4',
+    highlights: [
+      { target: 'cell-5', kind: 'compare' },
+      { target: 'cell-4', kind: 'match' },
+      { target: 'sorted-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'mid-4-found',
+    left: 4,
+    right: 4,
+    mid: 4,
+    sortedSide: 'none',
+    found: 4,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'mid = (4 + 4) // 2 = 4. nums[4] = 0 == target! Return index 4 in O(log n) time.',
+    reason: 'Inclusive while left <= right ensures single-element windows are still checked.',
+    invariant: 'nums[4] = 0 matches target = 0.',
+    formula: 'nums[4] == 0  ->  return 4',
+    highlights: [
+      { target: 'cell-4', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<search-rotated-visuals>
+  <AlgorithmPlayer title={`nums = [${nums.join(', ')}], target = ${target}`} steps={steps}>
+    <div class="stats-row sr-stats">
+      <div class="stat-box" data-teach-target="range-box">
+        <span class="stat-label">Window [L..R]</span>
+        <span class="stat-val sr-range">[0..6]</span>
+      </div>
+      <div class="stat-box sr-sorted-box" data-teach-target="sorted-box">
+        <span class="stat-label">Sorted Half</span>
+        <span class="stat-val sr-sorted">—</span>
+      </div>
+      <div class="stat-box sr-result-box" data-teach-target="result-box">
+        <span class="stat-label">Return</span>
+        <span class="stat-val sr-result">Searching…</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Array — green-tinted band marks the guaranteed-sorted half tested at mid</p>
+      <div class="array-row sr-array">
+        {nums.map((n, i) => (
+          <div class="array-col">
+            <div class="array-cell sr-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`cell-${i}`}>{n}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+            <div class="pointers-row sr-ptr-col" data-idx={i}>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-m hidden">M</span>
+              <span class="ptr ptr-r hidden">R</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</search-rotated-visuals>
+
+<script>
+  class SearchRotatedVisuals extends HTMLElement {
+    rangeEl!: HTMLElement | null;
+    sortedEl!: HTMLElement | null;
+    resultEl!: HTMLElement | null;
+    resultBox!: HTMLElement | null;
+    cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+
+    connectedCallback() {
+      this.rangeEl = this.querySelector('.sr-range');
+      this.sortedEl = this.querySelector('.sr-sorted');
+      this.resultEl = this.querySelector('.sr-result');
+      this.resultBox = this.querySelector('.sr-result-box');
+      this.cells = Array.from(this.querySelectorAll('.sr-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.sr-ptr-col'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.rangeEl) this.rangeEl.textContent = `[${s.left}..${s.right}]`;
+        if (this.sortedEl) {
+          this.sortedEl.textContent =
+            s.sortedSide === 'left'
+              ? `Left [${s.left}..${s.mid}]`
+              : s.sortedSide === 'right'
+                ? `Right [${s.mid}..${s.right}]`
+                : s.found >= 0
+                  ? 'Found!'
+                  : '—';
+        }
+        if (this.resultEl) {
+          this.resultEl.textContent = s.found >= 0 ? `index ${s.found}` : 'Searching…';
+        }
+        this.resultBox?.classList.toggle('is-confirmed', s.found >= 0);
+
+        this.cells.forEach((cell, i) => {
+          const valSpan = cell.querySelector('.cell-val');
+          if (!valSpan) return;
+          valSpan.className = 'cell-val';
+
+          if (i < s.left || i > s.right) {
+            valSpan.classList.add('sr-discarded');
+          } else if (i === s.found) {
+            valSpan.classList.add('sr-found');
+          } else if (i === s.mid) {
+            valSpan.classList.add('sr-mid');
+          } else if (
+            (s.sortedSide === 'left' && i >= s.left && i < s.mid) ||
+            (s.sortedSide === 'right' && i > s.mid && i <= s.right)
+          ) {
+            valSpan.classList.add('sr-sorted-half');
+          } else {
+            valSpan.classList.add('sr-unsorted-half');
+          }
+        });
+
+        this.ptrCols.forEach((col, i) => {
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', i !== s.left);
+          col.querySelector('.ptr-m')?.classList.toggle('hidden', i !== s.mid);
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', i !== s.right);
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('search-rotated-visuals')) {
+    customElements.define('search-rotated-visuals', SearchRotatedVisuals);
+  }
+</script>
+
+<style>
+  search-rotated-visuals { display: block; }
+
+  .sr-stats { margin-bottom: 1.25rem; }
+
+  .sr-sorted-box .stat-val { color: var(--status-easy); font-size: var(--fs-fine); }
+
+  .sr-result-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .sr-result-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .sr-array { overflow-x: auto; padding: 0.35rem 0; }
+
+  .cell-val.sr-sorted-half {
+    border-color: color-mix(in srgb, var(--status-easy) 65%, var(--border));
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+    color: var(--text);
+  }
+
+  .cell-val.sr-unsorted-half {
+    border-color: color-mix(in srgb, var(--status-info) 45%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 6%, transparent);
+  }
+
+  .cell-val.sr-mid {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-4px);
+  }
+
+  .cell-val.sr-discarded {
+    opacity: var(--dim-hard);
+    border-style: dashed;
+  }
+
+  .cell-val.sr-found {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 18%, transparent);
+    color: var(--status-easy);
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .ptr-l {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
+  }
+
+  .ptr-m {
+    background: color-mix(in srgb, var(--status-medium) 22%, transparent);
+    color: var(--status-medium);
+  }
+
+  .ptr-r {
+    background: color-mix(in srgb, var(--status-easy) 20%, transparent);
+    color: var(--status-easy);
+  }
+</style>

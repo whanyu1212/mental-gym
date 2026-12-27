@@ -1,0 +1,287 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const nums = [-2, -1, 0, 0, 1, 2];
+const target = 0;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    i: -1,
+    j: -1,
+    l: -1,
+    r: -1,
+    sumText: '—',
+    results: [],
+    phase: 'init',
+    action: 'write',
+    exp: 'Sort nums = [-2, -1, 0, 0, 1, 2]. 4Sum fixes two outer indices (i, j) and solves the remaining 2Sum with opposite-end pointers (L, R)!',
+    reason: 'Sorting reduces O(n⁴) brute force to O(n³) and makes duplicate skipping trivial (just skip adjacent equal values).',
+    invariant: 'Always maintain i < j < L < R.',
+    formula: 'fix i, fix j -> two-pointer L, R on nums[j+1..n-1]',
+    highlights: [
+      { target: 'sum-box', kind: 'focus' },
+      { target: 'results-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'hit-1',
+    i: 0,
+    j: 1,
+    l: 4,
+    r: 5,
+    sumText: '-2 + -1 + 1 + 2 = 0 ✓',
+    results: ['[-2, -1, 1, 2]'],
+    phase: 'hit',
+    action: 'confirm',
+    exp: 'Fix i=0 (-2), j=1 (-1). Inner two pointers scan L=2 (sum -1 < 0 → L++) then L=3 (sum -1 < 0 → L++) to hit L=4 (1), R=5 (2): sum = 0! Record [-2, -1, 1, 2].',
+    reason: 'When total < target, only L++ can raise the sum because the array is sorted.',
+    invariant: 'Found quadruplet #1: [-2, -1, 1, 2].',
+    formula: '(-2) + (-1) + 1 + 2 = 0  ->  record!',
+    highlights: [
+      { target: 'cell-0', kind: 'confirmed' },
+      { target: 'cell-1', kind: 'confirmed' },
+      { target: 'cell-4', kind: 'confirmed' },
+      { target: 'cell-5', kind: 'confirmed' },
+      { target: 'sum-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'hit-2',
+    i: 0,
+    j: 2,
+    l: 3,
+    r: 5,
+    sumText: '-2 + 0 + 0 + 2 = 0 ✓',
+    results: ['[-2, -1, 1, 2]', '[-2, 0, 0, 2]'],
+    phase: 'hit',
+    action: 'confirm',
+    exp: 'Advance j=2 (0). Start L=3 (0), R=5 (2): (-2) + 0 + 0 + 2 = 0! Record [-2, 0, 0, 2], then move both L++ and R--.',
+    reason: 'Using both 0s at distinct indices j=2 and L=3 is legal — duplicate skipping only skips repeated values at the SAME loop position.',
+    invariant: 'Found quadruplet #2: [-2, 0, 0, 2].',
+    formula: '(-2) + 0 + 0 + 2 = 0  ->  record!',
+    highlights: [
+      { target: 'cell-0', kind: 'confirmed' },
+      { target: 'cell-2', kind: 'confirmed' },
+      { target: 'cell-3', kind: 'confirmed' },
+      { target: 'cell-5', kind: 'confirmed' },
+      { target: 'sum-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'skip-dup-j',
+    i: 0,
+    j: 3,
+    l: -1,
+    r: -1,
+    sumText: 'nums[3] == nums[2] (0) -> skip j!',
+    results: ['[-2, -1, 1, 2]', '[-2, 0, 0, 2]'],
+    phase: 'skip',
+    action: 'discard',
+    exp: 'At j = 3: nums[3] == nums[2] == 0 (with j > i + 1)! Skip j = 3 immediately so we never emit duplicate quadruplets.',
+    reason: 'Any valid quadruplet starting with (-2, 0, …) was already found when j = 2.',
+    invariant: 'Duplicate guard: if j > i + 1 and nums[j] == nums[j - 1]: continue.',
+    formula: 'j > i + 1 and nums[3] == nums[2]  ->  continue',
+    highlights: [
+      { target: 'cell-3', kind: 'discard' },
+      { target: 'sum-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'hit-3',
+    i: 1,
+    j: 2,
+    l: 3,
+    r: 4,
+    sumText: '-1 + 0 + 0 + 1 = 0 ✓',
+    results: ['[-2, -1, 1, 2]', '[-2, 0, 0, 2]', '[-1, 0, 0, 1]'],
+    phase: 'hit',
+    action: 'confirm',
+    exp: 'Advance i=1 (-1), j=2 (0). L=3 (0), R=5 (2) gives +1 > 0 -> R-- to 4 (1): (-1) + 0 + 0 + 1 = 0! Record [-1, 0, 0, 1].',
+    reason: 'When total > target, R-- shrinks the sum deterministically.',
+    invariant: 'Found quadruplet #3: [-1, 0, 0, 1].',
+    formula: '(-1) + 0 + 0 + 1 = 0  ->  record!',
+    highlights: [
+      { target: 'cell-1', kind: 'confirmed' },
+      { target: 'cell-2', kind: 'confirmed' },
+      { target: 'cell-3', kind: 'confirmed' },
+      { target: 'cell-4', kind: 'confirmed' },
+      { target: 'sum-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'done',
+    i: -1,
+    j: -1,
+    l: -1,
+    r: -1,
+    sumText: '3 unique quadruplets found',
+    results: ['[-2, -1, 1, 2]', '[-2, 0, 0, 2]', '[-1, 0, 0, 1]'],
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Done! Remaining (i, j) pairs either duplicate or sum > 0. Return all 3 unique quadruplets in O(n³) time.',
+    reason: 'k-Sum generalizes cleanly: peel off (k − 2) nested loops with duplicate guards, then finish with O(n) two pointers.',
+    invariant: 'All unique quadruplets summing to 0 collected.',
+    formula: 'return [[-2,-1,1,2], [-2,0,0,2], [-1,0,0,1]]',
+    highlights: [
+      { target: 'results-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<four-sum-visuals>
+  <AlgorithmPlayer title={`Sorted nums = [${nums.join(', ')}], target = ${target}`} steps={steps}>
+    <div class="stats-row fs-stats">
+      <div class="stat-box fs-sum-box" data-teach-target="sum-box">
+        <span class="stat-label">4-Term Sum</span>
+        <span class="stat-val fs-sum">—</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Sorted Array — fix outer (i, j), squeeze inner (L, R)</p>
+      <div class="array-row fs-array">
+        {nums.map((n, idx) => (
+          <div class="array-col">
+            <div class="array-cell fs-cell" data-idx={idx}>
+              <span class="cell-val" data-teach-target={`cell-${idx}`}>{n}</span>
+              <span class="cell-idx">{idx}</span>
+            </div>
+            <div class="pointers-row fs-ptr-col" data-idx={idx}>
+              <span class="ptr ptr-i hidden">i</span>
+              <span class="ptr ptr-j hidden">j</span>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-r hidden">R</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Unique Quadruplets Found</p>
+      <div class="hashmap-row fs-results" data-teach-target="results-box"></div>
+    </div>
+  </AlgorithmPlayer>
+</four-sum-visuals>
+
+<script>
+  class FourSumVisuals extends HTMLElement {
+    sumEl!: HTMLElement | null;
+    sumBox!: HTMLElement | null;
+    resultsEl!: HTMLElement | null;
+    cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+
+    connectedCallback() {
+      this.sumEl = this.querySelector('.fs-sum');
+      this.sumBox = this.querySelector('.fs-sum-box');
+      this.resultsEl = this.querySelector('.fs-results');
+      this.cells = Array.from(this.querySelectorAll('.fs-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.fs-ptr-col'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.sumEl) this.sumEl.textContent = s.sumText;
+        this.sumBox?.classList.toggle('is-hit', s.phase === 'hit' || s.phase === 'done');
+        this.sumBox?.classList.toggle('is-skip', s.phase === 'skip');
+
+        this.cells.forEach((cell, idx) => {
+          const val = cell.querySelector('.cell-val');
+          if (!val) return;
+          val.className = 'cell-val';
+          if (s.phase === 'skip' && idx === s.j) {
+            val.classList.add('fs-dup');
+          } else if (s.phase === 'hit' && (idx === s.i || idx === s.j || idx === s.l || idx === s.r)) {
+            val.classList.add('fs-hit');
+          } else if (idx === s.i || idx === s.j) {
+            val.classList.add('fs-outer');
+          } else if (idx === s.l || idx === s.r) {
+            val.classList.add('fs-inner');
+          }
+        });
+
+        this.ptrCols.forEach((col, idx) => {
+          col.querySelector('.ptr-i')?.classList.toggle('hidden', idx !== s.i);
+          col.querySelector('.ptr-j')?.classList.toggle('hidden', idx !== s.j);
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', idx !== s.l);
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', idx !== s.r);
+        });
+
+        if (this.resultsEl) {
+          const list: string[] = s.results ?? [];
+          if (list.length === 0) {
+            this.resultsEl.innerHTML = `<span class="hashmap-empty">none yet</span>`;
+          } else {
+            this.resultsEl.innerHTML = list
+              .map((q) => `<span class="hashmap-entry fs-res-entry">${q}</span>`)
+              .join('');
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('four-sum-visuals')) {
+    customElements.define('four-sum-visuals', FourSumVisuals);
+  }
+</script>
+
+<style>
+  four-sum-visuals { display: block; }
+
+  .fs-stats { margin-bottom: 1.25rem; }
+
+  .fs-sum-box .stat-val { font-size: var(--fs-fine); }
+  .fs-sum-box.is-hit {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+  .fs-sum-box.is-hit .stat-val { color: var(--status-easy); }
+
+  .fs-sum-box.is-skip {
+    border-color: color-mix(in srgb, var(--status-medium) 55%, transparent);
+    background: color-mix(in srgb, var(--status-medium) 10%, transparent);
+  }
+  .fs-sum-box.is-skip .stat-val { color: var(--status-medium); }
+
+  .fs-array { overflow-x: auto; padding: 0.3rem 0; }
+
+  .cell-val.fs-hit {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 16%, transparent);
+    color: var(--status-easy);
+    transform: translateY(-3px);
+  }
+
+  .cell-val.fs-dup {
+    border-style: dashed;
+    border-color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 14%, transparent);
+    color: var(--status-medium);
+  }
+
+  .cell-val.fs-outer {
+    border-color: var(--status-hard);
+    color: var(--status-hard);
+  }
+
+  .cell-val.fs-inner {
+    border-color: var(--status-info);
+    color: var(--status-info);
+  }
+
+  .ptr-i { background: color-mix(in srgb, var(--status-hard) 20%, transparent); color: var(--status-hard); }
+  .ptr-j { background: color-mix(in srgb, var(--status-medium) 20%, transparent); color: var(--status-medium); }
+  .ptr-l { background: color-mix(in srgb, var(--status-info) 20%, transparent); color: var(--status-info); }
+  .ptr-r { background: color-mix(in srgb, var(--status-easy) 20%, transparent); color: var(--status-easy); }
+
+  .fs-results :global(.fs-res-entry) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+</style>

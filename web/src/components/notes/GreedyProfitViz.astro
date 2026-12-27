@@ -2,7 +2,8 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const prices = [7, 1, 5, 3, 6, 4];
+// Multi-day climb 1 -> 3 -> 6 proves telescoping: (+2) + (+3) = +5 == (6 - 1).
+const prices = [7, 1, 3, 6, 2, 5];
 const maxPrice = Math.max(...prices);
 
 const steps: TeachingStep[] = [
@@ -13,13 +14,13 @@ const steps: TeachingStep[] = [
     prevDay: -1,
     delta: 0,
     total: 0,
-    exp: 'Stock II — unlimited trades, collect every upward move. Instead of finding one best window, sum every positive day-over-day increase.',
-    reason: 'Any sum of consecutive gains equals the profit of buying at every local minimum and selling at the next local maximum.',
-    invariant: 'total holds the accumulated profit from all collected increases so far.',
-    formula: 'if prices[i] > prices[i-1]: total += prices[i] − prices[i-1]',
-    highlights: [
-      { target: 'total-box', kind: 'focus' },
-    ],
+    collected: {},
+    action: 'compare',
+    exp: 'Greedy Daily Profit (unlimited trades): sum every positive day-over-day jump. Notice D2→D3→D4 (1 → 3 → 6) — two daily steps telescope to the exact valley-to-peak gain!',
+    reason: 'For any upward run a < b < c, (b − a) + (c − b) = c − a, so collecting every positive delta equals buying every valley and selling every peak.',
+    invariant: 'total equals the sum of all positive adjacent deltas seen so far.',
+    formula: 'if prices[i] > prices[i − 1]: total += prices[i] − prices[i − 1]',
+    highlights: [{ target: 'total-box', kind: 'focus' }],
   },
   {
     id: 'day-1-to-2',
@@ -28,9 +29,11 @@ const steps: TeachingStep[] = [
     prevDay: 0,
     delta: -6,
     total: 0,
-    exp: 'Day 1→2: 1 < 7, price dropped by 6 → no profit collected. Never buy into a decline.',
-    reason: 'Collecting a negative delta would reduce total profit.',
-    invariant: 'total=0: no upward moves seen yet.',
+    collected: {},
+    action: 'discard',
+    exp: 'D1 → D2: 7 → 1 (delta −6). Price fell — skip; never hold through a drop.',
+    reason: 'Negative deltas would subtract from profit.',
+    invariant: 'total = 0; D2 (price 1) is the start of a climb.',
     formula: '1 − 7 = −6 < 0 → skip',
     highlights: [
       { target: 'bar:0', kind: 'discard' },
@@ -43,12 +46,14 @@ const steps: TeachingStep[] = [
     phase: 'collect',
     activeDay: 2,
     prevDay: 1,
-    delta: 4,
-    total: 4,
-    exp: 'Day 2→3: 5 > 1, increase of +4 → collect. total = 0 + 4 = 4.',
-    reason: 'Every positive gap is a free profit; we always capture it.',
-    invariant: 'total=4 reflects all upward gaps processed so far.',
-    formula: '5 − 1 = +4 → total += 4 → total=4',
+    delta: 2,
+    total: 2,
+    collected: { 2: '+2' },
+    action: 'write',
+    exp: 'D2 → D3: 1 → 3 (delta +2). First leg of the climb → collect +2! total = 2.',
+    reason: 'Capture the rise from 1 to 3 immediately.',
+    invariant: 'total = 2.',
+    formula: '3 − 1 = +2 → total = 2',
     highlights: [
       { target: 'bar:1', kind: 'candidate' },
       { target: 'bar:2', kind: 'write' },
@@ -58,37 +63,46 @@ const steps: TeachingStep[] = [
   },
   {
     id: 'day-3-to-4',
-    phase: 'skip',
+    phase: 'collect',
     activeDay: 3,
     prevDay: 2,
-    delta: -2,
-    total: 4,
-    exp: 'Day 3→4: 3 < 5, price dropped by 2 → skip. total stays at 4.',
-    reason: 'Ignore every decrease — it would subtract from gains.',
-    invariant: 'total=4 unchanged, decline not collected.',
-    formula: '3 − 5 = −2 < 0 → skip',
+    delta: 3,
+    total: 5,
+    collected: { 2: '+2', 3: '+3' },
+    action: 'write',
+    exp: 'D3 → D4: 3 → 6 (delta +3). Second leg of the SAME climb → collect +3! Total = 2 + 3 = 5, identical to holding 1 → 6 (6 − 1 = 5)!',
+    reason: 'Telescoping sum: (3 − 1) + (6 − 3) = 6 − 1 = 5 — we never need to track where a climb began.',
+    invariant: 'Consecutive daily gains telescope into one optimal valley-to-peak trade.',
+    formula: '(3 − 1) + (6 − 3) = +2 + +3 = +5 == 6 − 1',
+    callout: {
+      title: 'Telescoping Identity',
+      body: 'Collecting +2 on D2→D3 and +3 on D3→D4 gives +5 — the exact same profit as buying at D2 (1) and selling at D4 (6).',
+      tone: 'info',
+    },
     highlights: [
-      { target: 'bar:2', kind: 'discard' },
-      { target: 'bar:3', kind: 'compare' },
-      { target: 'delta-box', kind: 'discard' },
+      { target: 'bar:2', kind: 'candidate' },
+      { target: 'bar:3', kind: 'write' },
+      { target: 'delta-box', kind: 'write' },
+      { target: 'total-box', kind: 'write' },
     ],
   },
   {
     id: 'day-4-to-5',
-    phase: 'collect',
+    phase: 'skip',
     activeDay: 4,
     prevDay: 3,
-    delta: 3,
-    total: 7,
-    exp: 'Day 4→5: 6 > 3, increase of +3 → collect. total = 4 + 3 = 7.',
-    reason: 'Another upward gap — add it in.',
-    invariant: 'total=7: sum of all positive day-over-day changes processed.',
-    formula: '6 − 3 = +3 → total += 3 → total=7',
+    delta: -4,
+    total: 5,
+    collected: { 2: '+2', 3: '+3' },
+    action: 'discard',
+    exp: 'D4 → D5: 6 → 2 (delta −4). Price dropped — skip; total stays 5.',
+    reason: 'Skipping drops is equivalent to having already sold at the D4 peak (6).',
+    invariant: 'total = 5 unchanged.',
+    formula: '2 − 6 = −4 < 0 → skip',
     highlights: [
-      { target: 'bar:3', kind: 'candidate' },
-      { target: 'bar:4', kind: 'write' },
-      { target: 'delta-box', kind: 'write' },
-      { target: 'total-box', kind: 'write' },
+      { target: 'bar:3', kind: 'discard' },
+      { target: 'bar:4', kind: 'compare' },
+      { target: 'delta-box', kind: 'discard' },
     ],
   },
   {
@@ -96,16 +110,18 @@ const steps: TeachingStep[] = [
     phase: 'done',
     activeDay: 5,
     prevDay: 4,
-    delta: -2,
-    total: 7,
-    exp: 'Day 5→6: 4 < 6, price dropped by 2 → skip. Final profit = 7.',
-    reason: 'The last move is negative; collecting it would only hurt.',
-    invariant: 'Total profit = sum of all positive deltas = 7.',
-    formula: '4 − 6 = −2 < 0 → skip. Return total=7',
+    delta: 3,
+    total: 8,
+    collected: { 2: '+2', 3: '+3', 5: '+3' },
+    action: 'confirm',
+    exp: 'D5 → D6: 2 → 5 (delta +3) → collect +3! Final profit = 2 + 3 + 3 = 8 in O(n) time, O(1) space.',
+    reason: 'Every upward move is captured and every downward move is skipped.',
+    invariant: 'Total profit = sum of all positive daily deltas = 8.',
+    formula: '5 − 2 = +3 → total = 8 ✓',
     highlights: [
-      { target: 'bar:4', kind: 'discard' },
-      { target: 'bar:5', kind: 'compare' },
-      { target: 'delta-box', kind: 'discard' },
+      { target: 'bar:2', kind: 'confirmed' },
+      { target: 'bar:3', kind: 'confirmed' },
+      { target: 'bar:5', kind: 'confirmed' },
       { target: 'total-box', kind: 'confirmed' },
     ],
   },
@@ -113,7 +129,7 @@ const steps: TeachingStep[] = [
 ---
 
 <greedy-profit-viz>
-  <AlgorithmPlayer title="Best Time to Buy and Sell Stock II — prices=[7,1,5,3,6,4]" steps={steps}>
+  <AlgorithmPlayer title="Greedy Daily Profit — prices = [7, 1, 3, 6, 2, 5]" steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="total-box">
         <span class="stat-label">Total Profit</span>
@@ -126,11 +142,12 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Price chart</p>
+      <p class="anim-label">Price Chart (green badges = collected daily gains)</p>
       <div class="chart-area">
         <div class="bars-row">
           {prices.map((p, i) => (
             <div class="bar-wrapper" data-teach-target={`bar:${i}`} data-day={i}>
+              <span class="bar-gain-badge" data-gain-day={i}></span>
               <span class="bar-price-label">{p}</span>
               <div
                 class="bar gp-bar"
@@ -149,11 +166,13 @@ const steps: TeachingStep[] = [
 <script>
   class GreedyProfitViz extends HTMLElement {
     barWrappers!: HTMLElement[];
+    gainBadges!: HTMLElement[];
     totalEl!: HTMLElement | null;
     deltaEl!: HTMLElement | null;
     totalBox!: HTMLElement | null;
     connectedCallback() {
       this.barWrappers = Array.from(this.querySelectorAll('.bar-wrapper'));
+      this.gainBadges = Array.from(this.querySelectorAll('.bar-gain-badge'));
       this.totalEl = this.querySelector('.gp-total');
       this.deltaEl = this.querySelector('.gp-delta');
       this.totalBox = this.querySelector('[data-teach-target="total-box"]');
@@ -161,10 +180,8 @@ const steps: TeachingStep[] = [
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
 
-        // Update running total
-        if (this.totalEl) this.totalEl.textContent = step.total ?? 0;
+        if (this.totalEl) this.totalEl.textContent = String(step.total ?? 0);
 
-        // Update delta display
         if (this.deltaEl) {
           if (step.activeDay < 1) {
             this.deltaEl.textContent = '—';
@@ -177,27 +194,40 @@ const steps: TeachingStep[] = [
           else if (step.delta < 0) this.deltaEl.classList.add('delta-neg');
         }
 
-        // Reset bar states
+        const collected: Record<number, string> = step.collected ?? {};
+        this.gainBadges.forEach((badge) => {
+          const day = Number(badge.dataset.gainDay);
+          const text = collected[day] ?? '';
+          badge.textContent = text;
+          badge.classList.toggle('visible', Boolean(text));
+        });
+
         this.barWrappers.forEach((bw) => {
-          bw.classList.remove('bar-active', 'bar-prev', 'bar-collect', 'bar-skip');
+          const day = Number(bw.dataset.day);
+          bw.classList.remove('bar-active', 'bar-prev', 'bar-collect', 'bar-skip', 'bar-collected-past');
+          if (collected[day] && day !== step.activeDay) {
+            bw.classList.add('bar-collected-past');
+          }
         });
 
         if (step.activeDay >= 0) {
           const activeWrap = this.querySelector(`[data-day="${step.activeDay}"]`);
-          const prevWrap = step.prevDay >= 0 ? this.querySelector(`[data-day="${step.prevDay}"]`) : null;
+          const prevWrap =
+            step.prevDay >= 0 ? this.querySelector(`[data-day="${step.prevDay}"]`) : null;
 
           if (activeWrap) {
-            if (step.phase === 'collect') activeWrap.classList.add('bar-collect');
-            else if (step.phase === 'skip' || step.phase === 'done') activeWrap.classList.add('bar-skip');
-            else activeWrap.classList.add('bar-active');
+            if (step.phase === 'collect' || (step.phase === 'done' && step.delta > 0)) {
+              activeWrap.classList.add('bar-collect');
+            } else if (step.phase === 'skip' || step.phase === 'done') {
+              activeWrap.classList.add('bar-skip');
+            } else {
+              activeWrap.classList.add('bar-active');
+            }
           }
           if (prevWrap) prevWrap.classList.add('bar-prev');
         }
 
-        // Success state for done phase
-        if (this.totalBox) {
-          this.totalBox.classList.toggle('success-box', step.phase === 'done');
-        }
+        this.totalBox?.classList.toggle('success-box', step.phase === 'done');
       });
     }
   }
@@ -213,16 +243,20 @@ const steps: TeachingStep[] = [
   .chart-area {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    padding: 16px 16px 8px;
-    display: inline-block;
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.25rem 0.75rem;
+    overflow-x: auto;
+    max-width: 100%;
   }
 
   .bars-row {
     display: flex;
     align-items: flex-end;
-    gap: 12px;
-    height: 120px;
+    justify-content: center;
+    gap: 0.75rem;
+    min-height: 156px;
+    width: fit-content;
+    margin: 0 auto;
   }
 
   .bar-wrapper {
@@ -231,6 +265,24 @@ const steps: TeachingStep[] = [
     align-items: center;
     gap: 4px;
     transition: opacity 0.2s;
+  }
+
+  .bar-gain-badge {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, transparent);
+    border: 1px solid color-mix(in srgb, var(--status-easy) 45%, transparent);
+    border-radius: var(--radius-pill);
+    padding: 0.05rem 0.35rem;
+    min-height: 1.15rem;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .bar-gain-badge.visible {
+    opacity: 1;
   }
 
   .bar-price-label {
@@ -242,7 +294,7 @@ const steps: TeachingStep[] = [
 
   .bar {
     width: 36px;
-    border-radius: 4px 4px 0 0;
+    border-radius: var(--radius-xs) var(--radius-xs) 0 0;
     background: var(--muted);
     opacity: var(--dim-soft);
     transition: background 0.25s, opacity 0.25s, transform 0.2s;
@@ -255,10 +307,14 @@ const steps: TeachingStep[] = [
     color: var(--muted);
   }
 
-  /* bar states via wrapper class */
   .bar-wrapper.bar-prev .bar {
     background: var(--accent);
-    opacity: 0.5;
+    opacity: 0.55;
+  }
+
+  .bar-wrapper.bar-collected-past .bar {
+    background: color-mix(in srgb, var(--status-easy) 60%, var(--panel));
+    opacity: 0.85;
   }
 
   .bar-wrapper.bar-collect .bar {
@@ -289,15 +345,14 @@ const steps: TeachingStep[] = [
     color: var(--status-hard);
   }
 
-  /* delta colour classes on .gp-delta */
   .gp-delta.delta-pos { color: var(--status-easy) !important; }
   .gp-delta.delta-neg { color: var(--status-hard) !important; }
 
   .stat-box.success-box {
-    border-color: var(--status-easy) !important;
-    background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
   .stat-box.success-box .stat-val {
-    color: var(--status-easy) !important;
+    color: var(--status-easy);
   }
 </style>

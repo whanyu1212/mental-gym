@@ -1,0 +1,275 @@
+---
+import AlgorithmPlayer from '../../framework/AlgorithmPlayer.astro';
+import type { ArrayAnimSpec } from '../../../lib/teaching/noteAnimTypes';
+
+interface Props {
+  spec: ArrayAnimSpec;
+}
+
+const { spec } = Astro.props;
+---
+
+<note-array-player data-initial={JSON.stringify(spec.values)}>
+  <AlgorithmPlayer title={spec.title} steps={spec.steps}>
+    <div class="stats-row nap-stats"></div>
+
+    <div class="anim-row">
+      <p class="anim-label">{spec.arrayLabel ?? spec.caption ?? 'Array'}</p>
+      <div class="array-row nap-row1">
+        {spec.values.map((v, i) => (
+          <div class="array-col nap-col" data-idx={i}>
+            <div class="array-cell nap-cell" data-idx={i}>
+              <span class="cell-val nap-val">{v}</span>
+              <span class="cell-idx">{spec.indexLabels?.[i] ?? i}</span>
+            </div>
+            <div class="pointers-row nap-ptr-col" data-idx={i}></div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="anim-row nap-row2-wrap hidden">
+      <p class="anim-label nap-row2-lbl">Secondary</p>
+      <div class="array-row nap-row2"></div>
+    </div>
+
+    <div class="anim-row nap-aux-wrap hidden">
+      <p class="anim-label nap-aux-lbl">Aux</p>
+      <div class="hashmap-row nap-aux"></div>
+    </div>
+  </AlgorithmPlayer>
+</note-array-player>
+
+<script>
+  import type { ArrayStep, StatItem } from '../../../lib/teaching/noteAnimTypes';
+  import { escapeHtml } from '../../../lib/teaching/escapeHtml';
+
+  class NoteArrayPlayer extends HTMLElement {
+    statsEl!: HTMLElement | null;
+    cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+    row2Wrap!: HTMLElement | null;
+    row2Lbl!: HTMLElement | null;
+    row2El!: HTMLElement | null;
+    auxWrap!: HTMLElement | null;
+    auxLbl!: HTMLElement | null;
+    auxEl!: HTMLElement | null;
+    ac?: AbortController;
+
+    connectedCallback() {
+      this.ac?.abort();
+      this.ac = new AbortController();
+      const initial: (string | number)[] = JSON.parse(this.dataset.initial ?? '[]');
+      this.statsEl = this.querySelector('.nap-stats');
+      this.cells = Array.from(this.querySelectorAll('.nap-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.nap-ptr-col'));
+      this.row2Wrap = this.querySelector('.nap-row2-wrap');
+      this.row2Lbl = this.querySelector('.nap-row2-lbl');
+      this.row2El = this.querySelector('.nap-row2');
+      this.auxWrap = this.querySelector('.nap-aux-wrap');
+      this.auxLbl = this.querySelector('.nap-aux-lbl');
+      this.auxEl = this.querySelector('.nap-aux');
+
+      this.addEventListener('step-change', (e: Event) => {
+        const s = (e as CustomEvent<{ step: ArrayStep }>).detail.step;
+
+        if (this.statsEl) {
+          const stats: StatItem[] = s.stats ?? [];
+          this.statsEl.innerHTML = stats
+            .map(
+              (st) =>
+                `<div class="stat-box nap-stat tone-${escapeHtml(st.tone ?? 'default')}">` +
+                `<span class="stat-label">${escapeHtml(st.label)}</span>` +
+                `<span class="stat-val">${escapeHtml(st.value)}</span>` +
+                `</div>`,
+            )
+            .join('');
+        }
+
+        const vals = s.values ?? initial;
+        const states = s.cellStates ?? {};
+        const win = s.window ?? null;
+        const winTone = s.windowTone ?? 'info';
+
+        this.cells.forEach((cell, i) => {
+          const valSpan = cell.querySelector('.cell-val');
+          if (!valSpan) return;
+          if (vals[i] !== undefined) valSpan.textContent = String(vals[i]);
+          const st = states[i] ?? 'default';
+          const inWin = win !== null && i >= win[0] && i <= win[1];
+          valSpan.className = `cell-val nap-val state-${st}${inWin ? ` in-win-${winTone}` : ''}`;
+        });
+
+        const ptrs = s.pointers ?? {};
+        this.ptrCols.forEach((col, i) => {
+          const tags = Object.entries(ptrs)
+            .filter(([, idx]) => idx === i)
+            .map(([name]) => `<span class="ptr nap-ptr">${escapeHtml(name)}</span>`)
+            .join('');
+          col.innerHTML = tags;
+        });
+
+        if (this.row2Wrap && this.row2El) {
+          if (!s.row2 || s.row2.length === 0) {
+            this.row2Wrap.classList.add('hidden');
+          } else {
+            this.row2Wrap.classList.remove('hidden');
+            if (this.row2Lbl) this.row2Lbl.textContent = s.row2Label ?? 'Row 2';
+            const r2States = s.row2States ?? {};
+            this.row2El.innerHTML = s.row2
+              .map(
+                (v, i) =>
+                  `<div class="array-col"><div class="array-cell">` +
+                  `<span class="cell-val nap-val state-${escapeHtml(r2States[i] ?? 'default')}">${escapeHtml(v)}</span>` +
+                  `<span class="cell-idx">${i}</span>` +
+                  `</div></div>`,
+              )
+              .join('');
+          }
+        }
+
+        if (this.auxWrap && this.auxEl) {
+          if (!s.auxItems || s.auxItems.length === 0) {
+            this.auxWrap.classList.add('hidden');
+          } else {
+            this.auxWrap.classList.remove('hidden');
+            if (this.auxLbl) this.auxLbl.textContent = s.auxLabel ?? 'State';
+            this.auxEl.innerHTML = s.auxItems
+              .map(
+                (it) =>
+                  `<span class="hashmap-entry nap-aux-${escapeHtml(it.tone ?? 'default')}">${escapeHtml(it.text)}</span>`,
+              )
+              .join('');
+          }
+        }
+      }, { signal: this.ac.signal });
+    }
+
+    disconnectedCallback() {
+      this.ac?.abort();
+    }
+  }
+
+  if (!customElements.get('note-array-player')) {
+    customElements.define('note-array-player', NoteArrayPlayer);
+  }
+</script>
+
+<style>
+  note-array-player { display: block; }
+
+  .nap-stats {
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .nap-stats :global(.nap-stat .stat-val) { font-size: var(--fs-fine); }
+  .nap-stats :global(.tone-accent .stat-val) { color: var(--accent); }
+  .nap-stats :global(.tone-easy) {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+  .nap-stats :global(.tone-easy .stat-val) { color: var(--status-easy); }
+  .nap-stats :global(.tone-info .stat-val) { color: var(--status-info); }
+  .nap-stats :global(.tone-medium .stat-val) { color: var(--status-medium); }
+  .nap-stats :global(.tone-hard) {
+    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
+  }
+  .nap-stats :global(.tone-hard .stat-val) { color: var(--status-hard); }
+
+  .nap-row1,
+  .nap-row2 {
+    overflow-x: auto;
+    padding: 0.3rem 0;
+  }
+
+  .nap-row2-wrap.hidden,
+  .nap-aux-wrap.hidden { display: none; }
+
+  .nap-val,
+  .nap-row2 :global(.nap-val) {
+    width: auto !important;
+    min-width: 2.55rem;
+    padding: 0 0.45rem;
+  }
+
+  .nap-val.in-win-info {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 12%, transparent);
+  }
+
+  .nap-val.in-win-easy {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, transparent);
+  }
+
+  .nap-val.in-win-hard {
+    border-color: var(--status-hard);
+    background: color-mix(in srgb, var(--status-hard) 14%, transparent);
+  }
+
+  .nap-val.state-active,
+  .nap-row2 :global(.nap-val.state-active) {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-3px);
+  }
+
+  .nap-val.state-confirmed,
+  .nap-row2 :global(.nap-val.state-confirmed) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 16%, transparent);
+    color: var(--status-easy);
+  }
+
+  .nap-val.state-compare,
+  .nap-row2 :global(.nap-val.state-compare) {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 14%, transparent);
+    color: var(--status-info);
+  }
+
+  .nap-val.state-write,
+  .nap-row2 :global(.nap-val.state-write) {
+    border-color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 14%, transparent);
+    color: var(--status-medium);
+  }
+
+  .nap-val.state-discard,
+  .nap-row2 :global(.nap-val.state-discard) {
+    border-style: dashed;
+    border-color: var(--status-hard);
+    color: var(--status-hard);
+    opacity: 0.55;
+  }
+
+  .nap-val.state-visited { opacity: var(--dim-soft); }
+  .nap-val.state-muted { opacity: var(--dim-hard); }
+
+  .nap-ptr-col :global(.nap-ptr) {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent);
+    padding: 0 0.35rem;
+  }
+
+  .nap-aux :global(.nap-aux-active) {
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+    background: var(--accent-dim) !important;
+  }
+
+  .nap-aux :global(.nap-aux-confirmed) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+
+  .nap-aux :global(.nap-aux-discard) {
+    border-color: var(--status-hard) !important;
+    color: var(--status-hard) !important;
+    text-decoration: line-through;
+  }
+</style>

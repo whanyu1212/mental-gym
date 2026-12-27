@@ -2,7 +2,7 @@
 import AlgorithmPlayer from '../framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../../lib/teaching/types';
 
-const strs = ["eat", "tea", "tan", "ate", "nat", "bat"];
+const strs = ['eat', 'tea', 'tan', 'ate', 'bat'];
 
 const steps: TeachingStep[] = [
   {
@@ -11,12 +11,13 @@ const steps: TeachingStep[] = [
     activeIdx: -1,
     word: '',
     key: '',
-    actionType: 'start',
+    keyId: '',
     groups: {},
-    exp: 'Goal: group all anagrams together. The key insight is that anagrams produce the same string when their characters are sorted.',
-    reason: 'Sorting the letters is a canonical transformation — two strings are anagrams if and only if they produce the same sorted key.',
+    action: 'compare',
+    exp: 'Group anagrams in O(n · k) time by mapping each word to its 26-letter frequency tuple (shown concisely by its non-zero letter counts).',
+    reason: 'Two words are anagrams if and only if they have the exact same character count tuple — no O(k log k) sorting needed.',
     invariant: 'Before processing: groups map is empty.',
-    formula: 'key = "".join(sorted(word))',
+    formula: 'key = tuple(count[ord(ch) - ord("a")] for ch in word)',
     highlights: [
       { target: 'word-box', kind: 'focus' },
       { target: 'key-box', kind: 'focus' },
@@ -28,18 +29,18 @@ const steps: TeachingStep[] = [
     phase: 'insert',
     activeIdx: 0,
     word: 'eat',
-    key: 'aet',
-    actionType: 'new-group',
-    groups: { aet: ['eat'] },
-    exp: '"eat" → sort letters → "aet". Key "aet" is new, so create a fresh group.',
-    reason: 'The first occurrence of any key starts a new anagram class in the map.',
-    invariant: 'Each map key is the sorted form of at least one processed word.',
-    formula: '"eat" → sorted → "aet"',
+    key: '(a:1, e:1, t:1)',
+    keyId: 'aet',
+    groups: { aet: { label: '(a:1, e:1, t:1)', words: ['eat'] } },
+    action: 'write',
+    exp: '"eat" → count tuple (a:1, e:1, t:1). Key is new, so create a fresh bucket.',
+    reason: 'Each distinct count tuple defines one equivalence class of anagrams.',
+    invariant: 'Every map key is the canonical character-count signature of its bucket.',
+    formula: '"eat" → (a:1, e:1, t:1)  [new bucket]',
     highlights: [
       { target: 'cell:0', kind: 'write' },
-      { target: 'word-box', kind: 'write' },
+      { target: 'word-box', kind: 'focus' },
       { target: 'key-box', kind: 'write' },
-      { target: 'map-box', kind: 'write' },
       { target: 'entry:aet', kind: 'write' },
     ],
   },
@@ -48,18 +49,18 @@ const steps: TeachingStep[] = [
     phase: 'insert',
     activeIdx: 1,
     word: 'tea',
-    key: 'aet',
-    actionType: 'append-group',
-    groups: { aet: ['eat', 'tea'] },
-    exp: '"tea" → sort → "aet". Key "aet" already exists — append to that group.',
-    reason: 'Matching sorted keys proves the words share the same character multiset, making them anagrams.',
-    invariant: 'All words under the same key are anagrams of each other.',
-    formula: '"tea" → sorted → "aet"  (existing key)',
+    key: '(a:1, e:1, t:1)',
+    keyId: 'aet',
+    groups: { aet: { label: '(a:1, e:1, t:1)', words: ['eat', 'tea'] } },
+    action: 'write',
+    exp: '"tea" → count tuple (a:1, e:1, t:1). Matches the existing bucket — append "tea".',
+    reason: 'Identical letter counts collapse "eat" and "tea" into the same hash bucket in O(k).',
+    invariant: 'All words inside a bucket share the exact same 26-element count signature.',
+    formula: '"tea" → (a:1, e:1, t:1)  [matches existing]',
     highlights: [
       { target: 'cell:1', kind: 'write' },
       { target: 'word-box', kind: 'focus' },
       { target: 'key-box', kind: 'match' },
-      { target: 'map-box', kind: 'write' },
       { target: 'entry:aet', kind: 'match' },
     ],
   },
@@ -68,18 +69,21 @@ const steps: TeachingStep[] = [
     phase: 'insert',
     activeIdx: 2,
     word: 'tan',
-    key: 'ant',
-    actionType: 'new-group',
-    groups: { aet: ['eat', 'tea'], ant: ['tan'] },
-    exp: '"tan" → sort → "ant". Key "ant" is new — create another group.',
-    reason: 'A different sorted form means different letters, so this word belongs to a separate anagram class.',
-    invariant: 'Different keys guarantee the underlying letter sets are different.',
-    formula: '"tan" → sorted → "ant"',
+    key: '(a:1, n:1, t:1)',
+    keyId: 'ant',
+    groups: {
+      aet: { label: '(a:1, e:1, t:1)', words: ['eat', 'tea'] },
+      ant: { label: '(a:1, n:1, t:1)', words: ['tan'] },
+    },
+    action: 'write',
+    exp: '"tan" → count tuple (a:1, n:1, t:1). New signature — open a second bucket.',
+    reason: 'Different letter counts guarantee a distinct hash key.',
+    invariant: 'Distinct signatures never collide into the same anagram group.',
+    formula: '"tan" → (a:1, n:1, t:1)  [new bucket]',
     highlights: [
       { target: 'cell:2', kind: 'write' },
-      { target: 'word-box', kind: 'write' },
+      { target: 'word-box', kind: 'focus' },
       { target: 'key-box', kind: 'write' },
-      { target: 'map-box', kind: 'write' },
       { target: 'entry:ant', kind: 'write' },
     ],
   },
@@ -88,19 +92,46 @@ const steps: TeachingStep[] = [
     phase: 'insert',
     activeIdx: 3,
     word: 'ate',
-    key: 'aet',
-    actionType: 'append-group',
-    groups: { aet: ['eat', 'tea', 'ate'], ant: ['tan'] },
-    exp: '"ate" → sort → "aet". Key "aet" matches again — append to that group (now 3 words).',
-    reason: 'The same sorted key appears a third time, confirming all three words are mutual anagrams.',
-    invariant: 'Group size grows monotonically as more anagrams are discovered.',
-    formula: '"ate" → sorted → "aet"  (existing key)',
+    key: '(a:1, e:1, t:1)',
+    keyId: 'aet',
+    groups: {
+      aet: { label: '(a:1, e:1, t:1)', words: ['eat', 'tea', 'ate'] },
+      ant: { label: '(a:1, n:1, t:1)', words: ['tan'] },
+    },
+    action: 'write',
+    exp: '"ate" → count tuple (a:1, e:1, t:1). Collapses into the first bucket (now 3 words).',
+    reason: 'Order of letters never affects the count tuple.',
+    invariant: 'Buckets grow monotonically as matching anagrams arrive.',
+    formula: '"ate" → (a:1, e:1, t:1)  [matches existing]',
     highlights: [
       { target: 'cell:3', kind: 'write' },
       { target: 'word-box', kind: 'focus' },
       { target: 'key-box', kind: 'match' },
-      { target: 'map-box', kind: 'write' },
       { target: 'entry:aet', kind: 'match' },
+    ],
+  },
+  {
+    id: 'process-bat',
+    phase: 'insert',
+    activeIdx: 4,
+    word: 'bat',
+    key: '(a:1, b:1, t:1)',
+    keyId: 'abt',
+    groups: {
+      aet: { label: '(a:1, e:1, t:1)', words: ['eat', 'tea', 'ate'] },
+      ant: { label: '(a:1, n:1, t:1)', words: ['tan'] },
+      abt: { label: '(a:1, b:1, t:1)', words: ['bat'] },
+    },
+    action: 'write',
+    exp: '"bat" → count tuple (a:1, b:1, t:1). New signature — starts a third bucket.',
+    reason: 'No previous word had this letter multiset, so it gets its own bucket.',
+    invariant: 'Every input word has now been assigned to its canonical bucket.',
+    formula: '"bat" → (a:1, b:1, t:1)  [new bucket]',
+    highlights: [
+      { target: 'cell:4', kind: 'write' },
+      { target: 'word-box', kind: 'focus' },
+      { target: 'key-box', kind: 'write' },
+      { target: 'entry:abt', kind: 'write' },
     ],
   },
   {
@@ -109,11 +140,16 @@ const steps: TeachingStep[] = [
     activeIdx: -1,
     word: '',
     key: '',
-    actionType: 'done',
-    groups: { aet: ['eat', 'tea', 'ate'], ant: ['tan', 'nat'], abt: ['bat'] },
-    exp: 'After processing all 6 words (same mechanic for "nat"→"ant" and "bat"→"abt"), return map.values(). Three anagram groups found.',
-    reason: 'The canonical key collapses every anagram into a single bucket, giving O(n · L log L) time where L is word length.',
-    invariant: 'Final map values are exactly the grouped anagram lists.',
+    keyId: '',
+    groups: {
+      aet: { label: '(a:1, e:1, t:1)', words: ['eat', 'tea', 'ate'] },
+      ant: { label: '(a:1, n:1, t:1)', words: ['tan'] },
+      abt: { label: '(a:1, b:1, t:1)', words: ['bat'] },
+    },
+    action: 'confirm',
+    exp: 'Done! Return list(groups.values()) → [["eat", "tea", "ate"], ["tan"], ["bat"]] in O(n · k) time.',
+    reason: 'Using a fixed 26-count tuple avoids sorting each string, reducing time from O(n · k log k) to O(n · k).',
+    invariant: 'The map values partition the input into exact anagram classes.',
     formula: 'return list(groups.values())',
     highlights: [
       { target: 'map-box', kind: 'confirmed' },
@@ -126,14 +162,14 @@ const steps: TeachingStep[] = [
 ---
 
 <canon-viz>
-  <AlgorithmPlayer title='Canonical Key — strs=["eat","tea","tan","ate","nat","bat"]' steps={steps}>
+  <AlgorithmPlayer title='Canonical Key — strs=["eat","tea","tan","ate","bat"]' steps={steps}>
     <div class="stats-row">
       <div class="stat-box cv-highlight-box" data-teach-target="word-box">
         <span class="stat-label">Current Word</span>
         <span class="stat-val cv-word">—</span>
       </div>
       <div class="stat-box cv-highlight-box" data-teach-target="key-box">
-        <span class="stat-label">Sorted Key</span>
+        <span class="stat-label">Count-Tuple Key</span>
         <span class="stat-val cv-key">—</span>
       </div>
     </div>
@@ -143,11 +179,10 @@ const steps: TeachingStep[] = [
       <div class="array-row">
         {strs.map((s, i) => (
           <div class="array-col">
-            <div class="array-cell cv-cell" data-idx={i} data-teach-target={`cell:${i}`}
-                 style="width: auto; padding: 0 0.6rem;">
-              <span class="cell-val">{s}</span>
+            <div class="array-cell cv-cell" data-idx={i}>
+              <span class="cell-val cv-word-val" data-teach-target={`cell:${i}`}>{s}</span>
             </div>
-            <div class="cv-ptr-col" data-idx={i}>
+            <div class="pointers-row cv-ptr-col" data-idx={i}>
               <span class="ptr ptr-up hidden">i</span>
             </div>
           </div>
@@ -156,7 +191,7 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Groups map (sorted key → words)</p>
+      <p class="anim-label">Groups map (26-count tuple → words)</p>
       <div class="cv-map" data-teach-target="map-box">
         <!-- rendered by JS -->
       </div>
@@ -171,66 +206,57 @@ const steps: TeachingStep[] = [
     wordEl!: HTMLElement | null;
     keyEl!: HTMLElement | null;
     mapEl!: HTMLElement | null;
-    mapBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.cv-cell'));
       this.ptrs = Array.from(this.querySelectorAll('.cv-ptr-col'));
       this.wordEl = this.querySelector('.cv-word');
       this.keyEl = this.querySelector('.cv-key');
       this.mapEl = this.querySelector('.cv-map');
-      this.mapBox = this.querySelector('[data-teach-target="map-box"]');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
 
-        // Stat boxes
         if (this.wordEl) this.wordEl.textContent = step.word || '—';
         if (this.keyEl) this.keyEl.textContent = step.key || '—';
 
-        // Array cells
         this.cells.forEach((cell, i) => {
           const valSpan = cell.querySelector('.cell-val');
           if (!valSpan) return;
-          valSpan.className = 'cell-val';
-          if (step.phase === 'done') {
-            valSpan.classList.add('visited');
-          } else if (i < step.activeIdx) {
+          valSpan.className = 'cell-val cv-word-val';
+          if (step.phase === 'done' || i < step.activeIdx) {
             valSpan.classList.add('visited');
           } else if (i === step.activeIdx) {
             valSpan.classList.add('active-eval');
           }
         });
 
-        // Pointer arrows
         this.ptrs.forEach((col, i) => {
           const ptr = col.querySelector('.ptr-up');
           if (ptr) ptr.className = `ptr ptr-up ${i === step.activeIdx ? '' : 'hidden'}`;
         });
 
-        // Groups map
         if (this.mapEl) {
           const keys = Object.keys(step.groups || {});
           if (keys.length === 0) {
             this.mapEl.innerHTML = "<span class='cv-map-empty'>Empty Map</span>";
           } else {
             this.mapEl.innerHTML = keys
-              .map((key) => {
-                const isActive = key === step.key;
-                const vals = step.groups[key];
-                const quotedVals = vals.map((v) => `"${v}"`).join(', ');
+              .map((keyId) => {
+                const isActive = keyId === step.keyId;
+                const group = step.groups[keyId];
+                const quotedVals = group.words.map((v: string) => `"${v}"`).join(', ');
                 return `
-                  <div class="cv-map-entry ${isActive ? 'cv-active-entry' : ''}" data-teach-target="entry:${key}">
-                    <span class="cv-map-key">"${key}"</span>
-                    <span class="cv-map-sep">:</span>
+                  <div class="cv-map-entry ${isActive ? 'cv-active-entry' : ''}" data-teach-target="entry:${keyId}">
+                    <span class="cv-map-key">${group.label}</span>
+                    <span class="cv-map-sep">→</span>
                     <span class="cv-map-vals">[${quotedVals}]</span>
                   </div>
                 `;
               })
               .join('');
           }
+          this.mapEl.classList.toggle('success-box', step.phase === 'done');
         }
-
-        this.mapBox?.classList.toggle('success-box', step.phase === 'done');
       });
     }
   }
@@ -250,6 +276,12 @@ const steps: TeachingStep[] = [
   .cv-highlight-box .stat-val {
     color: var(--accent);
     font-family: var(--font-mono);
+  }
+
+  .cv-word-val {
+    width: auto !important;
+    min-width: 3rem;
+    padding: 0 0.65rem;
   }
 
   .cell-val.visited { opacity: var(--dim-soft); }
@@ -274,57 +306,56 @@ const steps: TeachingStep[] = [
     gap: 0.5rem;
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
-    padding: 1rem;
-    background: var(--panel, var(--surface-strong));
-    min-height: 120px;
+    padding: 0.85rem;
+    background: var(--surface-strong);
+    min-height: 110px;
   }
 
-  .cv-map-empty {
+  .cv-map.success-box {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 8%, var(--surface-strong));
+  }
+
+  .cv-map :global(.cv-map-empty) {
     color: var(--muted);
     font-style: italic;
-    opacity: 0.5;
+    opacity: 0.6;
   }
 
-  .cv-map-entry {
+  .cv-map :global(.cv-map-entry) {
     display: flex;
-    gap: 0.75rem;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
     align-items: center;
-    padding: 0.45rem 0.6rem;
-    background: #151515;
+    padding: 0.45rem 0.65rem;
+    background: var(--surface-base);
     border: 1px solid var(--border);
     border-radius: var(--radius-xs);
     transition: border-color 0.15s, background 0.15s;
   }
 
-  .cv-map-entry.cv-active-entry {
-    background: var(--accent-dim, rgb(var(--accent-rgb) / 6%));
+  .cv-map :global(.cv-map-entry.cv-active-entry) {
+    background: var(--accent-dim, rgb(var(--accent-rgb) / 8%));
     border-color: var(--accent);
   }
 
-  .cv-map-key {
+  .cv-map :global(.cv-map-key) {
     font-family: var(--font-mono);
-    min-width: 3rem;
+    font-size: var(--fs-sm);
     color: var(--muted);
   }
 
-  .cv-map-entry.cv-active-entry .cv-map-key {
+  .cv-map :global(.cv-map-entry.cv-active-entry .cv-map-key) {
     color: var(--accent);
   }
 
-  .cv-map-sep {
+  .cv-map :global(.cv-map-sep) {
     color: var(--muted);
   }
 
-  .cv-map-vals {
+  .cv-map :global(.cv-map-vals) {
     font-family: var(--font-mono);
+    font-size: var(--fs-sm);
     color: var(--text);
-  }
-
-  .stat-box.success-box {
-    border-color: var(--status-easy) !important;
-    background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
-  }
-  .stat-box.success-box .stat-val {
-    color: var(--status-easy) !important;
   }
 </style>

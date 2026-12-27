@@ -13,10 +13,11 @@ const steps: TeachingStep[] = [
     write: 0,
     read: 0,
     kept: 0,
-    exp: 'Two pointers: read scans every element; write only advances when a value is kept. The write pointer marks where the next kept value goes.',
-    reason: 'Separating scan (read) from placement (write) lets us do this in-place in one pass.',
-    invariant: 'All elements before write pointer are values ≠ val, in original order.',
-    formula: 'if nums[read] ≠ val → nums[write] = nums[read]; write++',
+    action: 'compare',
+    exp: 'Remove all 3s in place: read (R) scans every element; write (W) marks the next open slot for a kept value.',
+    reason: 'Separating scanning (R) from placement (W) compacts kept elements in one O(n) pass with O(1) space.',
+    invariant: 'nums[0..write-1] contains only kept values (≠ val) in original order; write <= read.',
+    formula: 'if nums[R] ≠ val: nums[W] = nums[R]; W += 1',
     highlights: [
       { target: 'ptr-write', kind: 'write' },
       { target: 'ptr-read', kind: 'focus' },
@@ -30,10 +31,11 @@ const steps: TeachingStep[] = [
     write: 0,
     read: 0,
     kept: 0,
-    exp: 'read=0, nums[0]=3 equals val=3 → skip. Write stays at 0, read advances to 1.',
-    reason: 'We never copy a value we want to remove.',
-    invariant: 'write=0: nothing has been kept yet.',
-    formula: 'nums[0] = 3 = val → skip; read++',
+    action: 'discard',
+    exp: 'R = 0: nums[0] = 3 == val → skip! Write stays parked at W = 0 waiting for a keeper.',
+    reason: 'We never copy values that match val.',
+    invariant: 'W = 0: nothing kept yet.',
+    formula: 'nums[0] = 3 == 3 → skip (W stays 0)',
     highlights: [
       { target: 'cell:0', kind: 'discard' },
       { target: 'ptr-read', kind: 'compare' },
@@ -44,13 +46,14 @@ const steps: TeachingStep[] = [
     id: 'read-1-keep',
     phase: 'keep',
     array: [2, 2, 2, 3, 4, 3],
-    write: 1,
-    read: 2,
+    write: 0,
+    read: 1,
     kept: 1,
-    exp: 'read=1, nums[1]=2 ≠ val → write nums[write]=2, write=1, read=2.',
-    reason: 'A value worth keeping is placed at the write position, then write advances.',
-    invariant: 'nums[0]=2: one element is confirmed kept.',
-    formula: 'nums[0] = nums[1] = 2; write++ → 1',
+    action: 'write',
+    exp: 'R = 1: nums[1] = 2 ≠ 3 → copy into nums[W=0] = 2, then W advances to 1.',
+    reason: 'Because W (0) <= R (1), writing to slot 0 never clobbers unread elements.',
+    invariant: 'nums[0..0] = [2] is confirmed kept.',
+    formula: 'nums[0] = nums[1] = 2;  W → 1',
     highlights: [
       { target: 'cell:1', kind: 'compare' },
       { target: 'cell:0', kind: 'write' },
@@ -62,13 +65,14 @@ const steps: TeachingStep[] = [
     id: 'read-2-keep',
     phase: 'keep',
     array: [2, 2, 2, 3, 4, 3],
-    write: 2,
-    read: 3,
+    write: 1,
+    read: 2,
     kept: 2,
-    exp: 'read=2, nums[2]=2 ≠ val → write nums[write]=2, write=2, read=3.',
-    reason: 'Another keeper: placed at write, both pointers advance.',
-    invariant: 'nums[0..1] = [2,2]: two elements confirmed kept.',
-    formula: 'nums[1] = nums[2] = 2; write++ → 2',
+    action: 'write',
+    exp: 'R = 2: nums[2] = 2 ≠ 3 → copy into nums[W=1] = 2, then W advances to 2.',
+    reason: 'Another keeper lands right after the first kept element.',
+    invariant: 'nums[0..1] = [2, 2] is confirmed kept.',
+    formula: 'nums[1] = nums[2] = 2;  W → 2',
     highlights: [
       { target: 'cell:2', kind: 'compare' },
       { target: 'cell:1', kind: 'write' },
@@ -83,10 +87,11 @@ const steps: TeachingStep[] = [
     write: 2,
     read: 3,
     kept: 2,
-    exp: 'read=3, nums[3]=3 equals val → skip. Write stays at 2, read advances to 4.',
-    reason: 'Another 3 encountered — skip without touching write.',
-    invariant: 'write=2: still only two elements kept.',
-    formula: 'nums[3] = 3 = val → skip; read++',
+    action: 'discard',
+    exp: 'R = 3: nums[3] = 3 == val → skip! W stays at 2.',
+    reason: 'Only R advances past removed values.',
+    invariant: 'nums[0..1] = [2, 2]; W = 2.',
+    formula: 'nums[3] = 3 == 3 → skip (W stays 2)',
     highlights: [
       { target: 'cell:3', kind: 'discard' },
       { target: 'ptr-read', kind: 'compare' },
@@ -94,20 +99,57 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    id: 'read-4-keep-done',
-    phase: 'done',
+    id: 'read-4-keep',
+    phase: 'keep',
+    array: [2, 2, 4, 3, 4, 3],
+    write: 2,
+    read: 4,
+    kept: 3,
+    action: 'write',
+    exp: 'R = 4: nums[4] = 4 ≠ 3 → copy into nums[W=2] = 4, then W advances to 3.',
+    reason: 'Slot 2 held an old already-read value, so overwriting it with 4 is completely safe.',
+    invariant: 'nums[0..2] = [2, 2, 4] is confirmed kept.',
+    formula: 'nums[2] = nums[4] = 4;  W → 3',
+    highlights: [
+      { target: 'cell:4', kind: 'compare' },
+      { target: 'cell:2', kind: 'write' },
+      { target: 'ptr-write', kind: 'write' },
+      { target: 'kept-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'read-5-skip',
+    phase: 'skip',
     array: [2, 2, 4, 3, 4, 3],
     write: 3,
     read: 5,
     kept: 3,
-    exp: 'read=4, nums[4]=4 ≠ val → write nums[write]=4, write=3. Result: first 3 elements = [2, 2, 4].',
-    reason: 'write is the count of kept elements; return it as the new length.',
-    invariant: 'nums[0..write-1] = [2,2,4] contains only non-val elements.',
-    formula: 'nums[2] = nums[4] = 4; write++ → 3 (return write)',
+    action: 'discard',
+    exp: 'R = 5: nums[5] = 3 == val → skip! R reaches the end of the array.',
+    reason: 'Every index from 0 to n − 1 has now been checked once.',
+    invariant: 'nums[0..2] = [2, 2, 4]; W = 3.',
+    formula: 'nums[5] = 3 == 3 → skip (end of array)',
     highlights: [
-      { target: 'cell:4', kind: 'compare' },
-      { target: 'cell:2', kind: 'write' },
-      { target: 'ptr-write', kind: 'confirmed' },
+      { target: 'cell:5', kind: 'discard' },
+      { target: 'ptr-read', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'done',
+    phase: 'done',
+    array: [2, 2, 4, 3, 4, 3],
+    write: 3,
+    read: -1,
+    kept: 3,
+    action: 'confirm',
+    exp: 'Done! Return W = 3. The valid compacted prefix is nums[:3] = [2, 2, 4]; elements at indices >= 3 are ignored.',
+    reason: 'write tracks both the next open slot and the exact length of the kept prefix.',
+    invariant: 'nums[:3] = [2, 2, 4] contains all non-3 values in O(n) time, O(1) space.',
+    formula: 'return write = 3  # nums[:3] = [2, 2, 4] ✓',
+    highlights: [
+      { target: 'cell:0', kind: 'confirmed' },
+      { target: 'cell:1', kind: 'confirmed' },
+      { target: 'cell:2', kind: 'confirmed' },
       { target: 'kept-box', kind: 'confirmed' },
     ],
   },
@@ -115,10 +157,10 @@ const steps: TeachingStep[] = [
 ---
 
 <write-ptr-viz>
-  <AlgorithmPlayer title="Remove Element — nums=[3,2,2,3,4,3], val=3" steps={steps}>
+  <AlgorithmPlayer title="Write Pointer Compaction — nums=[3,2,2,3,4,3], val=3" steps={steps}>
     <div class="stats-row">
       <div class="stat-box" data-teach-target="kept-box">
-        <span class="stat-label">Kept (write)</span>
+        <span class="stat-label">Kept (W)</span>
         <span class="stat-val wp-kept">0</span>
       </div>
       <div class="stat-box">
@@ -128,32 +170,20 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Array</p>
-      <div class="array-wrap">
-        <div class="array-row">
-          {initialNums.map((n, i) => (
-            <div class="array-cell wp-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-              <span class="cell-val wp-val">{n}</span>
+      <p class="anim-label">Array (green = kept prefix, W = write slot, R = read scan)</p>
+      <div class="array-row">
+        {initialNums.map((n, i) => (
+          <div class="array-col">
+            <div class="array-cell wp-cell" data-idx={i}>
+              <span class="cell-val wp-val" data-teach-target={`cell:${i}`}>{n}</span>
               <span class="cell-idx">{i}</span>
             </div>
-          ))}
-        </div>
-        <div class="pointer-row">
-          {initialNums.map((_, i) => (
-            <div class="ptr-slot" data-ptr-idx={i}>
-              <span class="ptr-label write-lbl" data-write-idx={i} style="display:none">↑ w</span>
-              <span class="ptr-label read-lbl" data-read-idx={i} style="display:none">↑ r</span>
+            <div class="pointers-row wp-ptr-col" data-idx={i}>
+              <span class="ptr wp-write-ptr hidden">W</span>
+              <span class="ptr wp-read-ptr hidden">R</span>
             </div>
-          ))}
-        </div>
-      </div>
-    </div>
-
-    <div class="anim-row">
-      <p class="anim-label">Pointer indicators</p>
-      <div class="ptr-indicators">
-        <span class="ptr-badge" data-teach-target="ptr-write">write</span>
-        <span class="ptr-badge" data-teach-target="ptr-read">read</span>
+          </div>
+        ))}
       </div>
     </div>
   </AlgorithmPlayer>
@@ -162,46 +192,59 @@ const steps: TeachingStep[] = [
 <script>
   class WritePtrViz extends HTMLElement {
     cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
     keptEl!: HTMLElement | null;
+    keptBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.wp-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.wp-ptr-col'));
       this.keptEl = this.querySelector('.wp-kept');
+      this.keptBox = this.querySelector('[data-teach-target="kept-box"]');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
 
-        // Update cell values from step's array state
-        if (step.array) {
+        if (Array.isArray(step.array)) {
           this.cells.forEach((cell) => {
             const i = parseInt(cell.dataset.idx ?? '0', 10);
             const valEl = cell.querySelector('.wp-val');
-            if (valEl) valEl.textContent = step.array[i];
+            if (valEl) valEl.textContent = String(step.array[i]);
           });
         }
 
-        // Update cell states
+        const keptBoundary = step.kept ?? 0;
         this.cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
           cell.className = 'array-cell wp-cell';
-          if (i < step.write) cell.classList.add('kept');
-          else if (i === step.read && step.phase === 'skip') cell.classList.add('skipped');
+          if (step.phase === 'done') {
+            cell.classList.add(i < keptBoundary ? 'kept' : 'ignored-tail');
+          } else if (i < keptBoundary) {
+            cell.classList.add('kept');
+          } else if (i === step.read && step.phase === 'skip') {
+            cell.classList.add('skipped');
+          }
         });
 
-        // Update kept count
-        if (this.keptEl) this.keptEl.textContent = step.kept ?? 0;
+        if (this.keptEl) this.keptEl.textContent = String(keptBoundary);
+        this.keptBox?.classList.toggle('success-box', step.phase === 'done');
 
-        // Move pointer labels
-        this.querySelectorAll('.write-lbl').forEach((el) => {
-          el.style.display = 'none';
-        });
-        this.querySelectorAll('.read-lbl').forEach((el) => {
-          el.style.display = 'none';
-        });
+        this.ptrCols.forEach((col, i) => {
+          const wPtr = col.querySelector<HTMLElement>('.wp-write-ptr');
+          const rPtr = col.querySelector<HTMLElement>('.wp-read-ptr');
 
-        const writePtr = this.querySelector(`[data-write-idx="${step.write}"]`);
-        const readPtr = this.querySelector(`[data-read-idx="${step.read}"]`);
-        if (writePtr) writePtr.style.display = 'inline';
-        if (readPtr) readPtr.style.display = 'inline';
+          if (wPtr) {
+            const active = i === step.write && step.phase !== 'done';
+            wPtr.classList.toggle('hidden', !active);
+            if (active) wPtr.setAttribute('data-teach-target', 'ptr-write');
+            else wPtr.removeAttribute('data-teach-target');
+          }
+          if (rPtr) {
+            const active = i === step.read;
+            rPtr.classList.toggle('hidden', !active);
+            if (active) rPtr.setAttribute('data-teach-target', 'ptr-read');
+            else rPtr.removeAttribute('data-teach-target');
+          }
+        });
       });
     }
   }
@@ -214,61 +257,41 @@ const steps: TeachingStep[] = [
 <style>
   write-ptr-viz { display: block; }
 
-  .array-wrap { display: flex; flex-direction: column; gap: 0; }
+  write-ptr-viz .ptr.hidden { display: none; }
 
-  .pointer-row {
-    display: flex;
-    gap: 8px;
-    margin-top: 2px;
+  .wp-write-ptr {
+    background: color-mix(in srgb, var(--status-medium) 20%, transparent);
+    color: var(--status-medium);
   }
 
-  .ptr-slot {
-    width: 48px;
-    min-width: 48px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
-    min-height: 20px;
+  .wp-read-ptr {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
   }
 
-  .ptr-label {
-    font-family: var(--font-mono);
-    font-size: var(--fs-micro);
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .write-lbl { color: var(--accent); }
-  .read-lbl { color: var(--status-hard); }
-
-  .ptr-indicators {
-    display: flex;
-    gap: 12px;
-  }
-
-  .ptr-badge {
-    font-family: var(--font-mono);
-    font-size: var(--fs-fine);
-    padding: 3px 10px;
-    border-radius: 4px;
-    border: 1px solid var(--border);
-    background: var(--panel);
-    color: var(--muted);
-    transition: all 0.2s;
-  }
-
-  /* kept cells */
   .wp-cell.kept .cell-val {
     border-color: var(--status-easy);
     color: var(--status-easy);
     background: color-mix(in srgb, var(--status-easy) 10%, transparent);
   }
 
-  /* skipped cells */
   .wp-cell.skipped .cell-val {
     border-color: var(--status-hard);
     color: var(--status-hard);
-    opacity: 0.6;
+    opacity: var(--dim-soft);
+  }
+
+  .wp-cell.ignored-tail .cell-val {
+    opacity: var(--dim-soft);
+    border-style: dashed;
+    text-decoration: line-through;
+  }
+
+  .stat-box.success-box {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+  .stat-box.success-box .stat-val {
+    color: var(--status-easy);
   }
 </style>

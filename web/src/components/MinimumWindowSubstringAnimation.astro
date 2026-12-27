@@ -1,0 +1,385 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const s = 'ADOBECODEBANC';
+const t = 'ABC';
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    l: 0,
+    r: -1,
+    counts: { A: 0, B: 0, C: 0 },
+    have: 0,
+    best: null,
+    bestRange: null,
+    valid: false,
+    phase: 'init',
+    action: 'write',
+    exp: 'Build target frequency map {A:1, B:1, C:1} (need = 3 unique chars satisfied). Expand R until have == need, then shrink L as tight as possible.',
+    reason: 'Tracking `have` (how many required chars meet their target count) lets us test validity in O(1) instead of rescanning the map.',
+    invariant: 'Window is valid iff have == need (3).',
+    formula: 'need = len(targetCounts) = 3;  have = 0',
+    highlights: [
+      { target: 'have-box', kind: 'focus' },
+      { target: 'req-panel', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'expand-adobec',
+    l: 0,
+    r: 5,
+    counts: { A: 1, B: 1, C: 1 },
+    have: 3,
+    best: '"ADOBEC" (6)',
+    bestRange: [0, 5],
+    valid: true,
+    phase: 'valid',
+    action: 'confirm',
+    exp: 'Expand R from 0..5 ("ADOBEC"): A(0), B(3), and C(5) all reach count 1 -> have == 3 == need! Record first valid best = "ADOBEC" (len 6).',
+    reason: 'Every time have == need, we try to record a shorter best window and shrink from L.',
+    invariant: 'All 3 required chars satisfied inside s[0..5].',
+    formula: 'have == 3 == need  ->  best = "ADOBEC" (6)',
+    highlights: [
+      { target: 'window', kind: 'confirmed' },
+      { target: 'have-box', kind: 'confirmed' },
+      { target: 'best-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'shrink-drop-a',
+    l: 1,
+    r: 5,
+    counts: { A: 0, B: 1, C: 1 },
+    have: 2,
+    best: '"ADOBEC" (6)',
+    bestRange: [0, 5],
+    valid: false,
+    phase: 'shrink',
+    action: 'shrink',
+    exp: 'Shrink L from 0 to 1, evicting s[0] = \'A\'. Count of A drops from 1 to 0 -> have drops to 2 (< 3), so shrinking stops and R resumes expanding!',
+    reason: 'We only shrink while valid; losing a required char ends the inner while loop.',
+    invariant: 'Window "DOBEC" misses A (have = 2 / 3).',
+    formula: 'counts[A] = 0 < 1  ->  have = 2  (resume R++)',
+    highlights: [
+      { target: 'char-0', kind: 'discard' },
+      { target: 'have-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'expand-to-a10',
+    l: 1,
+    r: 10,
+    counts: { A: 1, B: 2, C: 1 },
+    have: 3,
+    best: '"ADOBEC" (6)',
+    bestRange: [0, 5],
+    valid: true,
+    phase: 'valid',
+    action: 'expand',
+    exp: 'Expand R through index 10 (\'A\'): window "DOBECODEBA" (len 10) regains A -> have == 3! Notice we now have TWO \'B\'s (extra slack on the left).',
+    reason: 'Excess counts (B: 2 > 1) and irrelevant letters (D, O, E) on the left can be trimmed without breaking validity.',
+    invariant: 'Valid window at s[1..10], ready to shrink L greedily.',
+    formula: 'R=10 (\'A\')  ->  have = 3  ->  shrink L!',
+    highlights: [
+      { target: 'char-10', kind: 'write' },
+      { target: 'have-box', kind: 'confirmed' },
+      { target: 'req-panel', kind: 'match' },
+    ],
+  },
+  {
+    id: 'shrink-to-codeba',
+    l: 5,
+    r: 10,
+    counts: { A: 1, B: 1, C: 1 },
+    have: 3,
+    best: '"CODEBA" (6)',
+    bestRange: [5, 10],
+    valid: true,
+    phase: 'shrink',
+    action: 'shrink',
+    exp: 'Shrink L past D, O, extra B (count 2 → 1, still >= 1!), and E to land at L = 5: "CODEBA" (len 6, ties best). Next shrink drops C at index 5.',
+    reason: 'Dropping B from 2 to 1 did NOT decrement `have`, because B still meets its required count of 1!',
+    invariant: 's[5..10] = "CODEBA" is still valid (have = 3).',
+    formula: 'L=5..10: B stays >= 1  ->  have stays 3',
+    highlights: [
+      { target: 'window', kind: 'confirmed' },
+      { target: 'char-5', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'drop-c-expand-12',
+    l: 6,
+    r: 12,
+    counts: { A: 1, B: 1, C: 1 },
+    have: 3,
+    best: '"CODEBA" (6)',
+    bestRange: [5, 10],
+    valid: true,
+    phase: 'valid',
+    action: 'expand',
+    exp: 'Evicting s[5] = \'C\' broke validity (have = 2), so R expanded to index 12 (\'C\'): window "ODEBANC" (len 7) restores have = 3!',
+    reason: 'Now O, D, E on the left are completely unnecessary — let the inner shrink loop trim them!',
+    invariant: 'Valid window s[6..12] = "ODEBANC" contains all of A, B, C.',
+    formula: 'R=12 (\'C\')  ->  have = 3  ->  shrink L!',
+    highlights: [
+      { target: 'char-12', kind: 'write' },
+      { target: 'have-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'shrink-to-banc',
+    l: 9,
+    r: 12,
+    counts: { A: 1, B: 1, C: 1 },
+    have: 3,
+    best: '"BANC" (4)',
+    bestRange: [9, 12],
+    valid: true,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Trim O(6), D(7), E(8) -> L = 9 gives "BANC" (len 4)! Dropping B(9) breaks validity and R is at the end -> return "BANC" in O(|s| + |t|) time.',
+    reason: 'Each pointer L and R moves monotonically from 0 to n-1 at most once.',
+    invariant: 'Minimum valid window across all substrings is "BANC" (indices 9..12, length 4).',
+    formula: 'best = s[9..12] = "BANC" (length 4)',
+    highlights: [
+      { target: 'window', kind: 'confirmed' },
+      { target: 'best-box', kind: 'confirmed' },
+      { target: 'req-panel', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<min-window-visuals data-str={s}>
+  <AlgorithmPlayer title={`s = "${s}", t = "${t}"`} steps={steps}>
+    <div class="stats-row mws-stats">
+      <div class="stat-box mws-have-box" data-teach-target="have-box">
+        <span class="stat-label">Satisfied (have / need)</span>
+        <span class="stat-val mws-have">0 / 3</span>
+      </div>
+      <div class="stat-box mws-best-box" data-teach-target="best-box">
+        <span class="stat-label">Best Window</span>
+        <span class="stat-val mws-best">—</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">String s — required target letters (A, B, C) are highlighted inside the active window</p>
+      <div class="mws-track">
+        <div class="array-row mws-chars">
+          <div class="window-highlight mws-window" data-teach-target="window"></div>
+          {s.split('').map((ch, i) => (
+            <div class="array-col mws-col">
+              <div class="array-cell mws-cell" data-idx={i}>
+                <span class="cell-val" data-teach-target={`char-${i}`}>{ch}</span>
+                <span class="cell-idx">{i}</span>
+              </div>
+              <div class="pointers-row mws-ptr-col" data-idx={i}>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-r hidden">R</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Required Character Counts (target = 1 each)</p>
+      <div class="hashmap-row mws-req" data-teach-target="req-panel"></div>
+    </div>
+  </AlgorithmPlayer>
+</min-window-visuals>
+
+<script>
+  import type { TeachingStep } from '../lib/teaching/types';
+
+  class MinWindowVisuals extends HTMLElement {
+    haveEl!: HTMLElement | null;
+    haveBox!: HTMLElement | null;
+    bestEl!: HTMLElement | null;
+    bestBox!: HTMLElement | null;
+    windowEl!: HTMLElement | null;
+    reqEl!: HTMLElement | null;
+    cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+    updateWin!: () => void;
+    ro?: ResizeObserver;
+    ac?: AbortController;
+
+    connectedCallback() {
+      this.ac?.abort();
+      this.ac = new AbortController();
+      const { signal } = this.ac;
+      const str = this.dataset.str ?? '';
+      const needed = new Set(['A', 'B', 'C']);
+
+      this.haveEl = this.querySelector('.mws-have');
+      this.haveBox = this.querySelector('.mws-have-box');
+      this.bestEl = this.querySelector('.mws-best');
+      this.bestBox = this.querySelector('.mws-best-box');
+      this.windowEl = this.querySelector('.mws-window');
+      this.reqEl = this.querySelector('.mws-req');
+      this.cells = Array.from(this.querySelectorAll('.mws-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.mws-ptr-col'));
+
+      let lastStep: TeachingStep | null = null;
+
+      this.updateWin = () => {
+        if (!lastStep || !this.windowEl) return;
+        const row = this.querySelector('.mws-chars') as HTMLElement | null;
+        if (row && lastStep.r >= lastStep.l && lastStep.r >= 0) {
+          const lc = this.cells[lastStep.l];
+          const rc = this.cells[lastStep.r];
+          if (lc && rc) {
+            const rowRect = row.getBoundingClientRect();
+            const lRect = lc.getBoundingClientRect();
+            const rRect = rc.getBoundingClientRect();
+            if (rowRect.width === 0) return;
+            const left = lRect.left - rowRect.left + row.scrollLeft - row.clientLeft - 4;
+            const width = rRect.right - lRect.left + 8;
+            this.windowEl.style.left = `${left}px`;
+            this.windowEl.style.width = `${width}px`;
+            this.windowEl.style.opacity = '1';
+            this.windowEl.classList.toggle('is-valid', Boolean(lastStep.valid));
+            return;
+          }
+        }
+        this.windowEl.style.opacity = '0';
+      };
+
+      const row = this.querySelector('.mws-chars');
+      window.addEventListener('resize', this.updateWin, { signal });
+      if (row) {
+        row.addEventListener('scroll', this.updateWin, { signal });
+        if (typeof ResizeObserver !== 'undefined') {
+          this.ro?.disconnect();
+          this.ro = new ResizeObserver(() => this.updateWin());
+          this.ro.observe(row);
+        }
+      }
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        lastStep = s;
+
+        if (this.haveEl) this.haveEl.textContent = `${s.have} / 3`;
+        this.haveBox?.classList.toggle('is-valid', Boolean(s.valid));
+        if (this.bestEl) this.bestEl.textContent = s.best ?? '—';
+        this.bestBox?.classList.toggle('is-confirmed', s.phase === 'done');
+
+        this.cells.forEach((cell, i) => {
+          const val = cell.querySelector('.cell-val');
+          if (!val) return;
+          val.className = 'cell-val';
+          const inWin = s.r >= 0 && i >= s.l && i <= s.r;
+          if (inWin) {
+            val.classList.add(needed.has(str[i]) ? 'mws-in-req' : 'mws-in-other');
+          } else if (s.r >= 0 && i < s.l) {
+            val.classList.add('mws-evicted');
+          }
+        });
+
+        this.ptrCols.forEach((col, i) => {
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', s.r < 0 || i !== s.l);
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', s.r < 0 || i !== s.r);
+        });
+
+        if (this.reqEl) {
+          this.reqEl.innerHTML = ['A', 'B', 'C']
+            .map((ch) => {
+              const cnt = s.counts?.[ch] ?? 0;
+              const met = cnt >= 1;
+              return `<span class="hashmap-entry ${met ? 'mws-met' : ''}">${ch}: ${cnt}/1 ${met ? '✓' : ''}</span>`;
+            })
+            .join('');
+        }
+
+        requestAnimationFrame(() => this.updateWin());
+      }, { signal });
+    }
+
+    disconnectedCallback() {
+      this.ro?.disconnect();
+      this.ac?.abort();
+    }
+  }
+
+  if (!customElements.get('min-window-visuals')) {
+    customElements.define('min-window-visuals', MinWindowVisuals);
+  }
+</script>
+
+<style>
+  min-window-visuals { display: block; }
+
+  .mws-stats { margin-bottom: 1.25rem; }
+
+  .mws-have-box.is-valid,
+  .mws-best-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+  .mws-have-box.is-valid .stat-val,
+  .mws-best-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .mws-chars {
+    position: relative;
+    overflow-x: auto;
+    padding: 0.35rem 0.25rem 0.25rem;
+  }
+
+  .mws-col {
+    position: relative;
+    z-index: 1;
+  }
+
+  .mws-window {
+    position: absolute;
+    top: 0;
+    bottom: 1.9rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid color-mix(in srgb, var(--status-info) 40%, transparent);
+    background: color-mix(in srgb, var(--status-info) 8%, transparent);
+    z-index: 0;
+    pointer-events: none;
+    transition: left 0.28s ease, width 0.28s ease, opacity 0.2s ease, border-color 0.2s ease;
+  }
+
+  .mws-window.is-valid {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+
+  .cell-val.mws-in-req {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .cell-val.mws-in-other {
+    border-color: color-mix(in srgb, var(--status-info) 45%, var(--border));
+    color: var(--text);
+  }
+
+  .cell-val.mws-evicted { opacity: var(--dim-hard); }
+
+  .mws-req :global(.mws-met) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+
+  .ptr-l {
+    background: color-mix(in srgb, var(--status-info) 20%, transparent);
+    color: var(--status-info);
+  }
+
+  .ptr-r {
+    background: color-mix(in srgb, var(--status-easy) 20%, transparent);
+    color: var(--status-easy);
+  }
+</style>

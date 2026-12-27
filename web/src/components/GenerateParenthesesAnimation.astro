@@ -1,0 +1,347 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const n = 2;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'start',
+    open: 0,
+    closed: 0,
+    stack: [],
+    activeNode: 'root',
+    found: [],
+    phase: 'explore',
+    action: 'write',
+    exp: 'Start at empty stack (open=0, closed=0) for n = 2. Two pruning rules keep EVERY path valid: add "(" only if open < n; add ")" only if closed < open.',
+    reason: 'We never even generate invalid prefixes like ")" or "())" — invalid branches are pruned before recursing.',
+    invariant: 'At every node: 0 <= closed <= open <= n.',
+    formula: 'open < 2 -> can push "(";  closed < open -> False',
+    highlights: [
+      { target: 'guards-box', kind: 'focus' },
+      { target: 'stack-panel', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'push-o1',
+    open: 1,
+    closed: 0,
+    stack: ['('],
+    activeNode: 'o',
+    found: [],
+    phase: 'explore',
+    action: 'expand',
+    exp: 'open (0) < 2 -> push "(". Now stack = "(" (open=1, closed=0). Both guards are now True: we can branch into "((" OR "()"!',
+    reason: 'DFS explores the "(" branch first and will backtrack here later to try ")".',
+    invariant: 'open = 1, closed = 0 -> both choices legal.',
+    formula: 'stack = ["("]  (open=1, closed=0)',
+    highlights: [
+      { target: 'stack-panel', kind: 'write' },
+      { target: 'guards-box', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'push-oo',
+    open: 2,
+    closed: 0,
+    stack: ['(', '('],
+    activeNode: 'oo',
+    found: [],
+    phase: 'explore',
+    action: 'expand',
+    exp: 'Push second "(": stack = "((" (open=2, closed=0). Now open == n, so "(" is BLOCKED; only ")" is allowed.',
+    reason: 'All n = 2 opening parens are used; only closing parens remain on this branch.',
+    invariant: 'open == 2 disables pushing "("; closed < open enables ")".',
+    formula: 'stack = ["(", "("]  ->  must push ")"',
+    highlights: [
+      { target: 'stack-panel', kind: 'write' },
+      { target: 'guards-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'complete-1',
+    open: 2,
+    closed: 2,
+    stack: ['(', '(', ')', ')'],
+    activeNode: 'oocc',
+    found: ['(())'],
+    phase: 'leaf',
+    action: 'confirm',
+    exp: 'Push ")" twice -> stack = "(())" with open == closed == 2! Record valid result "(())", then backtrack up to "(".',
+    reason: 'Every leaf at depth 2n is guaranteed well-formed because we never violated closed <= open <= n.',
+    invariant: 'Collected 1 valid string: ["(())"].',
+    formula: 'open == closed == 2  ->  res.append("(())")',
+    highlights: [
+      { target: 'stack-panel', kind: 'confirmed' },
+      { target: 'results-panel', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'backtrack-oc',
+    open: 1,
+    closed: 1,
+    stack: ['(', ')'],
+    activeNode: 'oc',
+    found: ['(())'],
+    phase: 'explore',
+    action: 'shrink',
+    exp: 'Backtrack to "(" and take the second branch: push ")" -> stack = "()" (open=1, closed=1). Notice closed == open, so ")" is BLOCKED (prevents "())")!',
+    reason: 'Enforcing closed < open stops unmatched closing parens immediately.',
+    invariant: 'From "()", only pushing "(" is legal.',
+    formula: 'closed(1) < open(1) is False  ->  only "(" allowed',
+    highlights: [
+      { target: 'stack-panel', kind: 'write' },
+      { target: 'guards-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'complete-2',
+    open: 2,
+    closed: 2,
+    stack: ['(', ')', '(', ')'],
+    activeNode: 'ococ',
+    found: ['(())', '()()'],
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Push "(" then ")" -> stack = "()()" (open=2, closed=2)! Record "()()". All legal branches explored -> return ["(())", "()()"].',
+    reason: 'Pruning guarantees every explored leaf is a valid Catalan combination with zero wasted work.',
+    invariant: 'All C₂ = 2 valid combinations found.',
+    formula: 'return ["(())", "()()"]',
+    highlights: [
+      { target: 'stack-panel', kind: 'confirmed' },
+      { target: 'results-panel', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<generate-parens-visuals data-n={n}>
+  <AlgorithmPlayer title={`n = ${n} — Pruned Backtracking Tree`} steps={steps}>
+    <div class="stats-row gp-stats">
+      <div class="stat-box">
+        <span class="stat-label">open / closed</span>
+        <span class="stat-val gp-counts">0 / 0</span>
+      </div>
+      <div class="stat-box gp-guards-box" data-teach-target="guards-box">
+        <span class="stat-label">Allowed Next Moves</span>
+        <span class="stat-val gp-guards">open &lt; 2: ✓ · closed &lt; open: ✗</span>
+      </div>
+    </div>
+
+    <div class="gp-tree">
+      <div class="gp-tier">
+        <span class="gp-node" data-node="root">""</span>
+      </div>
+      <div class="gp-tier">
+        <span class="gp-node" data-node="o">"("</span>
+      </div>
+      <div class="gp-tier gp-tier-2">
+        <span class="gp-node" data-node="oo">"(("</span>
+        <span class="gp-node" data-node="oc">"()"</span>
+      </div>
+      <div class="gp-tier gp-tier-2">
+        <span class="gp-node gp-leaf" data-node="oocc">"(())" ✓</span>
+        <span class="gp-node gp-leaf" data-node="ococ">"()()" ✓</span>
+      </div>
+    </div>
+
+    <div class="gp-bottom">
+      <div class="anim-row gp-box" data-teach-target="stack-panel">
+        <p class="anim-label">Current Backtrack Stack</p>
+        <div class="gp-stack"></div>
+      </div>
+      <div class="anim-row gp-box" data-teach-target="results-panel">
+        <p class="anim-label">Collected Valid Results</p>
+        <div class="hashmap-row gp-results"></div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</generate-parens-visuals>
+
+<script>
+  class GenerateParensVisuals extends HTMLElement {
+    countsEl!: HTMLElement | null;
+    guardsEl!: HTMLElement | null;
+    stackEl!: HTMLElement | null;
+    resultsEl!: HTMLElement | null;
+    nodes!: HTMLElement[];
+
+    connectedCallback() {
+      const n = Number(this.dataset.n ?? 2);
+      this.countsEl = this.querySelector('.gp-counts');
+      this.guardsEl = this.querySelector('.gp-guards');
+      this.stackEl = this.querySelector('.gp-stack');
+      this.resultsEl = this.querySelector('.gp-results');
+      this.nodes = Array.from(this.querySelectorAll('.gp-node'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.countsEl) this.countsEl.textContent = `open=${s.open}, closed=${s.closed}`;
+        if (this.guardsEl) {
+          const canOpen = s.open < n;
+          const canClose = s.closed < s.open;
+          this.guardsEl.textContent =
+            s.open === n && s.closed === n
+              ? 'Leaf reached (open == closed == n)'
+              : `"(" ${canOpen ? '✓' : '✗'}   ·   ")" ${canClose ? '✓' : '✗'}`;
+        }
+
+        this.nodes.forEach((node) => {
+          const key = node.dataset.node ?? '';
+          node.classList.toggle('is-active', key === s.activeNode);
+          node.classList.toggle(
+            'is-done-leaf',
+            (key === 'oocc' && s.found?.includes('(())')) ||
+              (key === 'ococ' && s.found?.includes('()()')),
+          );
+        });
+
+        if (this.stackEl) {
+          const st: string[] = s.stack ?? [];
+          if (st.length === 0) {
+            this.stackEl.innerHTML = `<span class="gp-empty">[ empty ]</span>`;
+          } else {
+            this.stackEl.innerHTML = st
+              .map((ch) => `<span class="gp-chip ${ch === '(' ? 'is-open' : 'is-close'}">${ch}</span>`)
+              .join('');
+          }
+        }
+
+        if (this.resultsEl) {
+          const res: string[] = s.found ?? [];
+          if (res.length === 0) {
+            this.resultsEl.innerHTML = `<span class="hashmap-empty">none yet</span>`;
+          } else {
+            this.resultsEl.innerHTML = res
+              .map((r) => `<span class="hashmap-entry gp-res-entry">"${r}"</span>`)
+              .join('');
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('generate-parens-visuals')) {
+    customElements.define('generate-parens-visuals', GenerateParensVisuals);
+  }
+</script>
+
+<style>
+  generate-parens-visuals { display: block; }
+
+  .gp-stats { margin-bottom: 1rem; }
+
+  .gp-guards-box { flex: 2 1 14rem; }
+  .gp-guards-box .stat-val { font-size: var(--fs-fine); color: var(--accent); }
+
+  .gp-tree {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.8rem 0.6rem;
+    margin-bottom: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--surface-strong);
+  }
+
+  .gp-tier {
+    display: flex;
+    justify-content: center;
+    gap: 1.5rem;
+    width: 100%;
+  }
+
+  .gp-tier-2 { gap: 2.5rem; }
+
+  .gp-node {
+    padding: 0.3rem 0.7rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-base);
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    font-weight: 700;
+    color: var(--muted);
+    transition: border-color 0.2s, background-color 0.2s, color 0.2s, transform 0.2s;
+  }
+
+  .gp-node.is-done-leaf {
+    border-color: color-mix(in srgb, var(--status-easy) 65%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, var(--surface-base));
+    color: var(--status-easy);
+  }
+
+  .gp-node.is-active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .gp-bottom {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+  }
+
+  .gp-box {
+    padding: 0.7rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+  }
+
+  .gp-stack {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    min-height: 2.1rem;
+    align-items: center;
+  }
+
+  .gp-stack :global(.gp-chip) {
+    width: 1.9rem;
+    height: 1.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-weight: 700;
+  }
+
+  .gp-stack :global(.gp-chip.is-open) {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 14%, transparent);
+    color: var(--status-info);
+  }
+
+  .gp-stack :global(.gp-chip.is-close) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, transparent);
+    color: var(--status-easy);
+  }
+
+  .gp-stack :global(.gp-empty) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .gp-results :global(.gp-res-entry) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+
+  @media (max-width: 560px) {
+    .gp-bottom { grid-template-columns: 1fr; }
+  }
+</style>

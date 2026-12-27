@@ -13,17 +13,17 @@ const steps: TeachingStep[] = [
     activeMid: false,
     phase: 'init',
     action: 'write',
-    exp: 'Initialize pointers low=0, mid=0, high=5.',
+    exp: 'Initialize pointers low=0, mid=0, high=5. All 6 elements start in the unknown zone [mid..high].',
     reason: 'Three-way partition keeps 0s left, 1s middle, 2s right in one pass.',
-    invariant: '[0..low) are 0s, [low..mid) are 1s, (high..end] are 2s.',
+    invariant: '[0..low) are 0s, [low..mid) are 1s, [mid..high] are unknown, (high..end] are 2s.',
     formula: 'while mid <= high',
     highlights: [
       { target: 'low-box', kind: 'focus' },
       { target: 'mid-box', kind: 'focus' },
       { target: 'high-box', kind: 'focus' },
+      { target: 'zone-strip', kind: 'focus' },
     ],
   },
-
   {
     array: [2, 0, 2, 1, 1, 0],
     low: 0,
@@ -32,10 +32,10 @@ const steps: TeachingStep[] = [
     activeMid: true,
     phase: 'eval',
     action: 'compare',
-    exp: 'Evaluate nums[mid]=2 (Blue).',
-    reason: '2 belongs to right partition.',
-    invariant: 'Unknown zone is [mid..high].',
-    formula: 'if nums[mid] == 2 -> swap(mid, high), high--',
+    exp: 'Evaluate nums[mid] = 2 (Blue). Swap it to high (index 5) so 2 enters the right zone.',
+    reason: '2 belongs in the right partition (high..end].',
+    invariant: 'Unknown zone is [0..5].',
+    formula: 'nums[mid] == 2  ->  swap(mid, high), high--',
     highlights: [
       { target: 'cell-0', kind: 'compare' },
       { target: 'cell-5', kind: 'compare' },
@@ -51,16 +51,16 @@ const steps: TeachingStep[] = [
     activeMid: false,
     phase: 'write',
     action: 'write',
-    exp: 'After swap, 2 is placed at right end. high moves left.',
-    reason: 'Element moved into mid is unclassified, so re-check mid.',
-    invariant: 'Right side beyond high is all 2s.',
-    formula: 'high = high - 1',
+    exp: 'Swapped 2 into index 5 and decremented high to 4. Notice mid stays at 0!',
+    reason: 'The 0 that arrived from index 5 has never been inspected, so mid must re-check it.',
+    invariant: 'Right zone (4..5] is confirmed 2s; [0..4] is still unknown.',
+    formula: 'high = 4  (mid unchanged)',
     highlights: [
-      { target: 'cell-5', kind: 'write' },
+      { target: 'cell-5', kind: 'confirmed' },
+      { target: 'cell-0', kind: 'write' },
       { target: 'high-box', kind: 'write' },
     ],
   },
-
   {
     array: [0, 0, 2, 1, 1, 2],
     low: 0,
@@ -69,10 +69,10 @@ const steps: TeachingStep[] = [
     activeMid: true,
     phase: 'eval',
     action: 'compare',
-    exp: 'Evaluate nums[mid]=0 (Red).',
-    reason: '0 belongs to left partition.',
-    invariant: 'Left side before low is all 0s.',
-    formula: 'if nums[mid] == 0 -> swap(low, mid), low++, mid++',
+    exp: 'Re-evaluate nums[mid] = 0 (Red). It belongs in the left 0-zone.',
+    reason: 'Swapping with low places 0 at the end of [0..low), and whatever came from low is already 0 or 1.',
+    invariant: 'Left zone [0..low) is all 0s.',
+    formula: 'nums[mid] == 0  ->  swap(low, mid), low++, mid++',
     highlights: [
       { target: 'cell-0', kind: 'compare' },
       { target: 'low-box', kind: 'focus' },
@@ -87,16 +87,16 @@ const steps: TeachingStep[] = [
     activeMid: false,
     phase: 'write',
     action: 'expand',
-    exp: '0-0 swap leaves values unchanged; pointers still advance.',
-    reason: 'Even no-op swaps maintain partition boundaries.',
-    invariant: '[0..1) are confirmed 0s.',
-    formula: 'low++, mid++',
+    exp: 'Self-swap at index 0 leaves values unchanged; both low and mid advance to 1.',
+    reason: 'Even a self-swap grows the confirmed 0-zone and shrinks the unknown zone.',
+    invariant: '[0..1) are confirmed 0s; [1..4] are unknown.',
+    formula: 'low = 1, mid = 1',
     highlights: [
+      { target: 'cell-0', kind: 'confirmed' },
       { target: 'low-box', kind: 'write' },
       { target: 'mid-box', kind: 'write' },
     ],
   },
-
   {
     array: [0, 0, 2, 1, 1, 2],
     low: 1,
@@ -105,10 +105,10 @@ const steps: TeachingStep[] = [
     activeMid: true,
     phase: 'eval',
     action: 'compare',
-    exp: 'Evaluate nums[mid]=0 again.',
-    reason: 'Another 0 must join left partition.',
-    invariant: 'Unknown zone shrinks as pointers move.',
-    formula: 'swap(low, mid), low++, mid++',
+    exp: 'Evaluate nums[mid] = 0 at index 1. Another 0 joins the left partition.',
+    reason: 'Every 0 discovered by mid extends [0..low) by one slot.',
+    invariant: 'Unknown zone [1..4] shrinks from the left.',
+    formula: 'swap(1, 1), low++, mid++',
     highlights: [
       { target: 'cell-1', kind: 'compare' },
       { target: 'low-box', kind: 'focus' },
@@ -123,16 +123,16 @@ const steps: TeachingStep[] = [
     activeMid: false,
     phase: 'write',
     action: 'expand',
-    exp: 'Pointers advanced: low=2, mid=2.',
-    reason: 'Second 0 is now fixed in left partition.',
-    invariant: '[0..2) are 0s.',
-    formula: 'low=2, mid=2',
+    exp: 'Pointers advance to low=2, mid=2. Both 0s are locked into the left zone.',
+    reason: '[0..2) now holds two confirmed 0s.',
+    invariant: '[0..2) are 0s, [2..4] are unknown, (4..5] are 2s.',
+    formula: 'low = 2, mid = 2',
     highlights: [
+      { target: 'cell-1', kind: 'confirmed' },
       { target: 'low-box', kind: 'write' },
       { target: 'mid-box', kind: 'write' },
     ],
   },
-
   {
     array: [0, 0, 2, 1, 1, 2],
     low: 2,
@@ -141,10 +141,10 @@ const steps: TeachingStep[] = [
     activeMid: true,
     phase: 'eval',
     action: 'compare',
-    exp: 'Evaluate nums[mid]=2.',
-    reason: '2 should move to right partition.',
-    invariant: '(high..end] remains all 2s after operation.',
-    formula: 'swap(mid, high), high--',
+    exp: 'Evaluate nums[mid] = 2 at index 2. Swap it with nums[high] at index 4.',
+    reason: '2 must move into the right 2-zone.',
+    invariant: '(high..end] grows leftward with every 2 found.',
+    formula: 'swap(2, 4), high--',
     highlights: [
       { target: 'cell-2', kind: 'compare' },
       { target: 'cell-4', kind: 'compare' },
@@ -160,16 +160,16 @@ const steps: TeachingStep[] = [
     activeMid: false,
     phase: 'write',
     action: 'write',
-    exp: 'After swap, 2 is fixed on right; mid stays to re-evaluate incoming value.',
-    reason: 'Swapped-in value at mid is unknown.',
-    invariant: '(3..end] are 2s.',
-    formula: 'high = 3',
+    exp: '2 is locked at index 4 and high moves to 3. Incoming 1 at index 2 waits for mid to classify it.',
+    reason: 'Never advance mid after swapping with high — the incoming value could be 0, 1, or 2.',
+    invariant: '(3..5] are confirmed 2s; [2..3] are unknown.',
+    formula: 'high = 3  (mid stays 2)',
     highlights: [
-      { target: 'cell-4', kind: 'write' },
+      { target: 'cell-4', kind: 'confirmed' },
+      { target: 'cell-2', kind: 'write' },
       { target: 'high-box', kind: 'write' },
     ],
   },
-
   {
     array: [0, 0, 1, 1, 2, 2],
     low: 2,
@@ -178,10 +178,10 @@ const steps: TeachingStep[] = [
     activeMid: true,
     phase: 'eval',
     action: 'compare',
-    exp: 'Evaluate nums[mid]=1 (White).',
-    reason: '1 already belongs in middle partition.',
-    invariant: '[low..mid] can grow as 1s.',
-    formula: 'if nums[mid] == 1 -> mid++',
+    exp: 'Evaluate nums[mid] = 1 (White). It already sits in the middle zone — just advance mid.',
+    reason: '1s accumulate between low and mid without any swap.',
+    invariant: '[low..mid) expands to hold confirmed 1s.',
+    formula: 'nums[mid] == 1  ->  mid++',
     highlights: [
       { target: 'cell-2', kind: 'match' },
       { target: 'mid-box', kind: 'focus' },
@@ -195,16 +195,15 @@ const steps: TeachingStep[] = [
     activeMid: true,
     phase: 'eval',
     action: 'compare',
-    exp: 'Evaluate nums[mid]=1 again.',
-    reason: 'Still middle-region value.',
-    invariant: 'All elements before mid are partitioned correctly.',
-    formula: 'mid++',
+    exp: 'Evaluate the last unknown element nums[3] = 1. Advance mid to 4.',
+    reason: '1 stays in [low..mid); unknown zone [mid..high] becomes empty.',
+    invariant: 'All elements before mid are classified as 0s then 1s.',
+    formula: 'nums[3] == 1  ->  mid = 4',
     highlights: [
       { target: 'cell-3', kind: 'match' },
       { target: 'mid-box', kind: 'focus' },
     ],
   },
-
   {
     array: [0, 0, 1, 1, 2, 2],
     low: 2,
@@ -213,12 +212,13 @@ const steps: TeachingStep[] = [
     activeMid: false,
     phase: 'done',
     action: 'confirm',
-    exp: 'Stop: mid > high. Array is sorted: [0,0,1,1,2,2].',
-    reason: 'Unknown region is empty.',
-    invariant: 'Entire array now satisfies 0s, then 1s, then 2s.',
-    formula: 'loop ends when mid > high',
+    exp: 'Stop: mid (4) > high (3). Unknown zone is empty — sorted in one pass: [0, 0, 1, 1, 2, 2].',
+    reason: 'Every index now belongs to its final partition: [0..1] 0s, [2..3] 1s, [4..5] 2s.',
+    invariant: '0s in [0..low), 1s in [low..mid), 2s in (high..n-1], unknown empty.',
+    formula: 'mid > high  ->  done',
     highlights: [
       { target: 'array-box', kind: 'confirmed' },
+      { target: 'zone-strip', kind: 'confirmed' },
       { target: 'result-box', kind: 'confirmed' },
     ],
   },
@@ -226,7 +226,7 @@ const steps: TeachingStep[] = [
 ---
 
 <sort-colors-visuals>
-  <AlgorithmPlayer title="Dutch National Flag (3-way partition)" steps={steps}>
+  <AlgorithmPlayer title="Dutch National Flag: nums = [2, 0, 2, 1, 1, 0]" steps={steps}>
     <div class="stats-row sc-meta-row">
       <div class="stat-box sc-low-box" data-teach-target="low-box">
         <span class="stat-label">low (L)</span>
@@ -246,13 +246,21 @@ const steps: TeachingStep[] = [
       </div>
     </div>
 
+    <div class="sc-zone-strip" data-teach-target="zone-strip">
+      <span class="sc-zone-pill zone-0">0s: <strong class="sc-z0-range">empty</strong></span>
+      <span class="sc-zone-pill zone-1">1s: <strong class="sc-z1-range">empty</strong></span>
+      <span class="sc-zone-pill zone-u">? unknown: <strong class="sc-zu-range">[0..5]</strong></span>
+      <span class="sc-zone-pill zone-2">2s: <strong class="sc-z2-range">empty</strong></span>
+    </div>
+
     <div class="anim-row" data-teach-target="array-box">
-      <p class="anim-label">Array & Pointers</p>
-      <div class="array-row">
+      <p class="anim-label">Array, Partition Zones &amp; Pointers</p>
+      <div class="array-row sc-array-row">
         {initialArray.map((n, i) => (
-          <div class="array-col">
-            <div class="array-cell sc-cell" data-idx={i} data-teach-target={`cell-${i}`}>
-              <span class="cell-val val-unknown">{n}</span>
+          <div class="array-col sc-col">
+            <span class="sc-cell-zone zone-u" data-idx={i}>?</span>
+            <div class="array-cell sc-cell" data-idx={i}>
+              <span class="cell-val val-unknown" data-teach-target={`cell-${i}`}>{n}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row sc-ptr-col" data-idx={i}>
@@ -264,35 +272,43 @@ const steps: TeachingStep[] = [
         ))}
       </div>
     </div>
-
-    <div class="anim-row legend-row">
-      <div class="legend-item"><span class="legend-color val-0"></span> 0 (Red)</div>
-      <div class="legend-item"><span class="legend-color val-1"></span> 1 (White)</div>
-      <div class="legend-item"><span class="legend-color val-2"></span> 2 (Blue)</div>
-    </div>
   </AlgorithmPlayer>
 </sort-colors-visuals>
 
 <script>
   class SortColorsVisuals extends HTMLElement {
     cells!: HTMLElement[];
+    zoneBadges!: HTMLElement[];
     ptrCols!: HTMLElement[];
     lowVal!: HTMLElement | null;
     midVal!: HTMLElement | null;
     highVal!: HTMLElement | null;
     statusVal!: HTMLElement | null;
     resultBox!: HTMLElement | null;
+    z0Range!: HTMLElement | null;
+    z1Range!: HTMLElement | null;
+    zuRange!: HTMLElement | null;
+    z2Range!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.sc-cell'));
+      this.zoneBadges = Array.from(this.querySelectorAll('.sc-cell-zone'));
       this.ptrCols = Array.from(this.querySelectorAll('.sc-ptr-col'));
       this.lowVal = this.querySelector('.sc-low-val');
       this.midVal = this.querySelector('.sc-mid-val');
       this.highVal = this.querySelector('.sc-high-val');
       this.statusVal = this.querySelector('.sc-status-val');
       this.resultBox = this.querySelector('.sc-result-box');
+      this.z0Range = this.querySelector('.sc-z0-range');
+      this.z1Range = this.querySelector('.sc-z1-range');
+      this.zuRange = this.querySelector('.sc-zu-range');
+      this.z2Range = this.querySelector('.sc-z2-range');
+
+      const fmtRange = (start: number, end: number) =>
+        start <= end ? `[${start}..${end}]` : 'empty';
 
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
+        const n = s.array.length;
 
         if (this.lowVal) this.lowVal.textContent = String(s.low);
         if (this.midVal) this.midVal.textContent = String(s.mid);
@@ -300,6 +316,11 @@ const steps: TeachingStep[] = [
         if (this.statusVal) {
           this.statusVal.textContent = s.phase === 'done' ? 'Complete' : 'In Progress';
         }
+
+        if (this.z0Range) this.z0Range.textContent = fmtRange(0, s.low - 1);
+        if (this.z1Range) this.z1Range.textContent = fmtRange(s.low, s.mid - 1);
+        if (this.zuRange) this.zuRange.textContent = fmtRange(s.mid, s.high);
+        if (this.z2Range) this.z2Range.textContent = fmtRange(s.high + 1, n - 1);
 
         this.resultBox?.classList.remove('confirmed');
         if (s.phase === 'done') this.resultBox?.classList.add('confirmed');
@@ -311,8 +332,25 @@ const steps: TeachingStep[] = [
 
           valSpan.textContent = String(val);
           valSpan.className = `cell-val val-${val}`;
-
+          if (i >= s.mid && i <= s.high) valSpan.classList.add('is-unknown-zone');
           if (s.activeMid && i === s.mid) valSpan.classList.add('active-eval');
+
+          const badge = this.zoneBadges[i];
+          if (badge) {
+            if (i < s.low) {
+              badge.textContent = '0';
+              badge.className = 'sc-cell-zone zone-0';
+            } else if (i < s.mid) {
+              badge.textContent = '1';
+              badge.className = 'sc-cell-zone zone-1';
+            } else if (i <= s.high) {
+              badge.textContent = '?';
+              badge.className = 'sc-cell-zone zone-u';
+            } else {
+              badge.textContent = '2';
+              badge.className = 'sc-cell-zone zone-2';
+            }
+          }
         });
 
         this.ptrCols.forEach((col, i) => {
@@ -339,12 +377,82 @@ const steps: TeachingStep[] = [
   }
 
   .sc-meta-row {
-    margin-bottom: 1rem;
+    margin-bottom: 0.85rem;
   }
 
-  .sc-invariant-box .stat-val {
+  .sc-zone-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin-bottom: 1rem;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+  }
+
+  .sc-zone-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.18rem 0.5rem;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 600;
+  }
+
+  .sc-zone-pill.zone-0,
+  .sc-cell-zone.zone-0 {
+    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 12%, transparent);
+    color: var(--status-hard);
+  }
+
+  .sc-zone-pill.zone-1,
+  .sc-cell-zone.zone-1 {
+    border-color: color-mix(in srgb, var(--muted) 55%, transparent);
+    background: color-mix(in srgb, var(--text) 7%, var(--surface-base));
+    color: var(--text);
+  }
+
+  .sc-zone-pill.zone-u,
+  .sc-cell-zone.zone-u {
+    border-style: dashed;
+    border-color: color-mix(in srgb, var(--status-medium) 55%, transparent);
+    background: color-mix(in srgb, var(--status-medium) 8%, transparent);
     color: var(--muted);
-    font-size: var(--fs-eyebrow);
+  }
+
+  .sc-zone-pill.zone-2,
+  .sc-cell-zone.zone-2 {
+    border-color: color-mix(in srgb, var(--status-info) 55%, transparent);
+    background: color-mix(in srgb, var(--status-info) 12%, transparent);
+    color: var(--status-info);
+  }
+
+  .sc-array-row {
+    overflow-x: auto;
+    padding: 0.25rem 0;
+  }
+
+  .sc-col {
+    gap: 0.3rem;
+  }
+
+  .sc-cell-zone {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.5rem;
+    height: 1.2rem;
+    padding: 0 0.3rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
   }
 
   .sc-result-box.confirmed {
@@ -376,9 +484,14 @@ const steps: TeachingStep[] = [
     border-color: var(--border);
   }
 
+  .cell-val.is-unknown-zone {
+    border-style: dashed;
+  }
+
   .active-eval {
     transform: translateY(-4px);
     box-shadow: var(--shadow-sm);
+    border-style: solid;
     border-color: var(--accent);
   }
 
@@ -395,27 +508,5 @@ const steps: TeachingStep[] = [
   .ptr-h {
     background: color-mix(in srgb, var(--status-info) 20%, transparent);
     color: var(--status-info);
-  }
-
-  .legend-row {
-    display: flex;
-    gap: 1.5rem;
-    align-items: center;
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-    font-size: var(--fs-eyebrow);
-    color: var(--muted);
-    font-family: var(--font-sans);
-  }
-
-  .legend-color {
-    width: 1rem;
-    height: 1rem;
-    border-radius: var(--radius-xs);
-    border: 1px solid;
   }
 </style>

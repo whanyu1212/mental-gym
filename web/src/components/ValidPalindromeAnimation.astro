@@ -2,271 +2,148 @@
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../lib/teaching/types';
 
-const s = "A man, a plan, a canal: Panama".split("");
-const sClean = "amanaplanacanalpanama".split("");
+// Compact 12-char punctuation-rich string: fits on mobile & demonstrates true O(1)-space in-place skipping.
+const s = 'A, b c: b a!'.split('');
 
 const steps: TeachingStep[] = [
   {
-    id: 'initial-compare',
+    id: 'init',
     l: 0,
-    r: 20,
-    lOrig: 0,
-    rOrig: 29,
-    leftChar: 'a',
-    rightChar: 'a',
-    skipped: 'none',
-    match: true,
+    r: 11,
+    skipped: [],
+    verified: [],
+    compareText: "'A' vs '!'",
+    skippedText: 'none yet',
     isDone: false,
-    exp: "Start at both ends. After lowercasing and ignoring punctuation, 'A' and 'a' both become 'a', so the first comparison matches.",
-    reason: 'A palindrome reads the same forward and backward after filtering out non-alphanumeric characters.',
-    invariant: [
-      'We only compare lowercase alphanumeric characters.',
-      'If every mirrored pair matches, the string is a palindrome.',
-    ],
+    exp: "Place L = 0 ('A') and R = 11 ('!') directly on the original string — no cleaned copy needed (O(1) space). R starts on punctuation '!', so skip non-alphanumeric chars before comparing.",
+    reason: 'Skipping non-alphanumeric characters in place avoids allocating an O(n) filtered copy.',
+    invariant: 'All alphanumeric characters outside [L, R] have already matched their mirror.',
+    formula: 'while L < R and not isalnum(s[R]): R -= 1',
     action: 'compare',
     highlights: [
       { target: 'compare-box', kind: 'compare' },
-      { target: 'original-view', kind: 'focus' },
-      { target: 'clean-view', kind: 'focus' },
-      { target: 'orig:0', kind: 'focus' },
-      { target: 'orig:29', kind: 'focus' },
-      { target: 'clean:0', kind: 'focus' },
-      { target: 'clean:20', kind: 'focus' },
+      { target: 'cell:0', kind: 'focus' },
+      { target: 'cell:11', kind: 'discard' },
       { target: 'pointer:l', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
     ],
   },
   {
-    id: 'match-m',
-    l: 1,
-    r: 19,
-    lOrig: 2,
-    rOrig: 28,
-    leftChar: 'm',
-    rightChar: 'm',
-    skipped: 'Skipped the space after A on the left.',
-    match: true,
+    id: 'skip-r-bang-match-a',
+    l: 0,
+    r: 10,
+    skipped: [11],
+    verified: [0, 10],
+    compareText: "'A'→'a' == 'a' ✓",
+    skippedText: "s[11] = '!'",
     isDone: false,
-    exp: "Move inward to the next valid letters. After skipping the space, we compare 'm' and 'm', and they match.",
-    reason: 'Non-alphanumeric characters do not affect palindrome validity, so we skip them before comparing.',
-    invariant: 'Pointer movement may skip punctuation/spaces, but comparisons only happen on valid characters.',
-    action: 'compare',
+    exp: "Skip R past '!' to index 10 ('a'). Lowercase both endpoints: 'A' → 'a' matches 'a' ✓! Both outer letters are verified.",
+    reason: 'Case-folding happens on the fly during comparison, keeping extra space O(1).',
+    invariant: 'Outer alphanumeric pair (0, 10) is confirmed symmetric.',
+    formula: "s[0].lower() == s[10].lower()  ('a' == 'a' ✓)",
+    action: 'confirm',
     highlights: [
       { target: 'skip-box', kind: 'discard' },
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'orig:2', kind: 'focus' },
-      { target: 'orig:28', kind: 'focus' },
-      { target: 'clean:1', kind: 'focus' },
-      { target: 'clean:19', kind: 'focus' },
+      { target: 'compare-box', kind: 'confirmed' },
+      { target: 'cell:0', kind: 'confirmed' },
+      { target: 'cell:10', kind: 'confirmed' },
+      { target: 'cell:11', kind: 'discard' },
       { target: 'pointer:l', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
     ],
   },
   {
-    id: 'match-a',
-    l: 2,
-    r: 18,
-    lOrig: 3,
-    rOrig: 27,
-    leftChar: 'a',
-    rightChar: 'a',
-    skipped: 'none',
-    match: true,
-    isDone: false,
-    exp: "Compare the next mirrored pair: 'a' and 'a'. They still match, so keep moving inward.",
-    reason: 'Each successful mirrored comparison preserves the palindrome possibility.',
-    invariant: 'All previously checked outer pairs remain confirmed.',
-    action: 'compare',
-    highlights: [
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'clean:2', kind: 'focus' },
-      { target: 'clean:18', kind: 'focus' },
-      { target: 'orig:3', kind: 'focus' },
-      { target: 'orig:27', kind: 'focus' },
-    ],
-  },
-  {
-    id: 'match-n',
+    id: 'skip-mid-punct',
     l: 3,
-    r: 17,
-    lOrig: 4,
-    rOrig: 26,
-    leftChar: 'n',
-    rightChar: 'n',
-    skipped: 'none',
-    match: true,
+    r: 8,
+    skipped: [1, 2, 9, 11],
+    verified: [0, 10],
+    compareText: "skip ',', ' ', ' '",
+    skippedText: "s[1]=',', s[2]=' ', s[9]=' '",
     isDone: false,
-    exp: "Now 'n' is compared with 'n'. Another successful mirrored match.",
-    reason: 'The two-pointer method validates the string from the outside in.',
-    invariant: 'The remaining unchecked substring is always between L and R.',
-    action: 'compare',
-    highlights: [
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'clean:3', kind: 'focus' },
-      { target: 'clean:17', kind: 'focus' },
-      { target: 'orig:4', kind: 'focus' },
-      { target: 'orig:26', kind: 'focus' },
-    ],
-  },
-  {
-    id: 'skip-punctuation',
-    l: 4,
-    r: 16,
-    lOrig: 7,
-    rOrig: 24,
-    leftChar: 'a',
-    rightChar: 'a',
-    skipped: 'Skipped spaces and commas on both sides.',
-    match: true,
-    isDone: false,
-    exp: "Before the next comparison, both pointers skip over punctuation and spaces. The next valid letters are 'a' and 'a', which match.",
-    reason: 'Cleaning can be done conceptually while scanning; we do not need to build a new string in memory to compare valid characters.',
-    invariant: 'Skipped characters are ignored, not compared.',
+    exp: "Advance inward: L skips ',' (1) and ' ' (2) to land on 'b' (3); R skips ' ' (9) to land on 'b' (8).",
+    reason: 'Each inner while-loop keeps `L < R` as a guard so all-punctuation strings never go out of bounds.',
+    invariant: 'L and R now sit on the next unchecked alphanumeric pair.',
+    formula: 'L: 1,2 skipped → 3;  R: 9 skipped → 8',
     action: 'discard',
     highlights: [
       { target: 'skip-box', kind: 'discard' },
-      { target: 'orig:7', kind: 'focus' },
-      { target: 'orig:24', kind: 'focus' },
-      { target: 'clean:4', kind: 'focus' },
-      { target: 'clean:16', kind: 'focus' },
+      { target: 'cell:1', kind: 'discard' },
+      { target: 'cell:2', kind: 'discard' },
+      { target: 'cell:9', kind: 'discard' },
+      { target: 'cell:3', kind: 'focus' },
+      { target: 'cell:8', kind: 'focus' },
+      { target: 'pointer:l', kind: 'focus' },
+      { target: 'pointer:r', kind: 'focus' },
     ],
   },
   {
-    id: 'match-p',
+    id: 'match-b',
+    l: 3,
+    r: 8,
+    skipped: [1, 2, 9, 11],
+    verified: [0, 3, 8, 10],
+    compareText: "'b' == 'b' ✓",
+    skippedText: 'none',
+    isDone: false,
+    exp: "Compare s[3] = 'b' with s[8] = 'b' — they match ✓! Move both pointers inward next.",
+    reason: 'Every mirrored match shrinks the remaining unchecked window cleanly.',
+    invariant: 'Pairs (0, 10) and (3, 8) are confirmed.',
+    formula: "s[3].lower() == s[8].lower()  ('b' == 'b' ✓)",
+    action: 'confirm',
+    highlights: [
+      { target: 'compare-box', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'confirmed' },
+      { target: 'cell:8', kind: 'confirmed' },
+      { target: 'pointer:l', kind: 'focus' },
+      { target: 'pointer:r', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'skip-to-center',
     l: 5,
-    r: 15,
-    lOrig: 9,
-    rOrig: 23,
-    leftChar: 'p',
-    rightChar: 'p',
-    skipped: 'none',
-    match: true,
+    r: 5,
+    skipped: [1, 2, 4, 6, 7, 9, 11],
+    verified: [0, 3, 8, 10],
+    compareText: "skip ' ', ':', ' '",
+    skippedText: "s[4]=' ', s[6]=':', s[7]=' '",
     isDone: false,
-    exp: "Compare 'p' and 'p'. Still symmetric.",
-    reason: 'As long as each mirrored pair matches, no contradiction has appeared.',
-    invariant: 'A single mismatch would be enough to stop and return false.',
-    action: 'compare',
-    highlights: [
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'clean:5', kind: 'focus' },
-      { target: 'clean:15', kind: 'focus' },
-      { target: 'orig:9', kind: 'focus' },
-      { target: 'orig:23', kind: 'focus' },
-    ],
-  },
-  {
-    id: 'match-l',
-    l: 6,
-    r: 14,
-    lOrig: 10,
-    rOrig: 22,
-    leftChar: 'l',
-    rightChar: 'l',
-    skipped: 'none',
-    match: true,
-    isDone: false,
-    exp: "Compare 'l' and 'l'. The inward scan continues successfully.",
-    reason: 'Two pointers reduce the problem size after every successful comparison.',
-    invariant: 'The unchecked middle becomes smaller after each step.',
-    action: 'compare',
-    highlights: [
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'clean:6', kind: 'focus' },
-      { target: 'clean:14', kind: 'focus' },
-      { target: 'orig:10', kind: 'focus' },
-      { target: 'orig:22', kind: 'focus' },
-    ],
-  },
-  {
-    id: 'match-a-2',
-    l: 7,
-    r: 13,
-    lOrig: 11,
-    rOrig: 21,
-    leftChar: 'a',
-    rightChar: 'a',
-    skipped: 'none',
-    match: true,
-    isDone: false,
-    exp: "Compare 'a' and 'a'. Another clean match in the middle section.",
-    reason: 'Middle comparisons are handled the same way as outer ones.',
-    invariant: 'The algorithm is uniform: skip invalids, compare valids, move inward.',
-    action: 'compare',
-    highlights: [
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'clean:7', kind: 'focus' },
-      { target: 'clean:13', kind: 'focus' },
-      { target: 'orig:11', kind: 'focus' },
-      { target: 'orig:21', kind: 'focus' },
-    ],
-  },
-  {
-    id: 'match-n-2',
-    l: 8,
-    r: 12,
-    lOrig: 12,
-    rOrig: 19,
-    leftChar: 'n',
-    rightChar: 'n',
-    skipped: 'Skipped the colon area on the right previously.',
-    match: true,
-    isDone: false,
-    exp: "Compare 'n' and 'n'. Even with punctuation in the original string, the cleaned comparison stays symmetric.",
-    reason: 'The original raw string may look uneven, but the filtered comparison is what matters.',
-    invariant: 'Original indices can jump while cleaned indices move one valid character at a time.',
-    action: 'compare',
-    highlights: [
-      { target: 'original-view', kind: 'focus' },
-      { target: 'clean-view', kind: 'focus' },
-      { target: 'clean:8', kind: 'focus' },
-      { target: 'clean:12', kind: 'focus' },
-      { target: 'orig:12', kind: 'focus' },
-      { target: 'orig:19', kind: 'focus' },
-    ],
-  },
-  {
-    id: 'match-a-3',
-    l: 9,
-    r: 11,
-    lOrig: 15,
-    rOrig: 17,
-    leftChar: 'a',
-    rightChar: 'a',
-    skipped: 'Skipped spaces around the center.',
-    match: true,
-    isDone: false,
-    exp: "Now compare 'a' and 'a' near the center. They match too.",
-    reason: 'Near the center, the same palindrome rule applies: mirrored characters must agree.',
-    invariant: 'If all outer pairs matched so far, only the tiny center remains.',
-    action: 'compare',
+    exp: "Advance inward: L skips ' ' (4) to index 5 ('c'); R skips ' ' (7) and ':' (6) to also reach index 5 ('c'). Now L == R!",
+    reason: 'Even with asymmetric punctuation around the center, in-place skipping aligns both pointers on the exact middle letter.',
+    invariant: 'L == R == 5 leaves only a single center character.',
+    formula: 'L: 4 skipped → 5;  R: 7,6 skipped → 5 (L == R)',
+    action: 'discard',
     highlights: [
       { target: 'skip-box', kind: 'discard' },
-      { target: 'compare-box', kind: 'compare' },
-      { target: 'clean:9', kind: 'focus' },
-      { target: 'clean:11', kind: 'focus' },
-      { target: 'orig:15', kind: 'focus' },
-      { target: 'orig:17', kind: 'focus' },
+      { target: 'cell:4', kind: 'discard' },
+      { target: 'cell:6', kind: 'discard' },
+      { target: 'cell:7', kind: 'discard' },
+      { target: 'cell:5', kind: 'focus' },
+      { target: 'pointer:l', kind: 'focus' },
+      { target: 'pointer:r', kind: 'focus' },
     ],
   },
   {
     id: 'meet-center',
-    l: 10,
-    r: 10,
-    lOrig: 16,
-    rOrig: 16,
-    leftChar: 'c',
-    rightChar: 'c',
-    skipped: 'none',
-    match: true,
+    l: 5,
+    r: 5,
+    skipped: [1, 2, 4, 6, 7, 9, 11],
+    verified: [0, 3, 5, 8, 10],
+    compareText: 'Valid Palindrome ✓',
+    skippedText: 'all punctuation skipped',
     isDone: true,
-    exp: "L and R meet at the center character 'c'. Since every mirrored comparison matched, the string is a valid palindrome.",
-    reason: 'Reaching the middle without a mismatch proves the whole filtered string is symmetric.',
-    invariant: 'No contradiction was found in any mirrored pair.',
+    exp: "L and R meet at center character 'c' (index 5). Every mirrored alphanumeric pair matched → return true in O(n) time, O(1) space!",
+    reason: 'A single middle character is trivially equal to itself, so `while L < R` exits with true.',
+    invariant: 'No mismatch occurred across any mirrored alphanumeric pair.',
+    formula: 'return true  ("abcba" is symmetric ✓)',
     action: 'confirm',
     highlights: [
       { target: 'compare-box', kind: 'confirmed' },
-      { target: 'clean:10', kind: 'confirmed' },
-      { target: 'orig:16', kind: 'confirmed' },
+      { target: 'cell:0', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'confirmed' },
+      { target: 'cell:5', kind: 'confirmed' },
+      { target: 'cell:8', kind: 'confirmed' },
+      { target: 'cell:10', kind: 'confirmed' },
       { target: 'pointer:l', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
     ],
@@ -275,41 +152,30 @@ const steps: TeachingStep[] = [
 ---
 
 <valid-palindrome-visuals>
-  <AlgorithmPlayer title="s = 'A man, a plan, a canal: Panama'" steps={steps}>
+  <AlgorithmPlayer title={`s = "A, b c: b a!" (in-place O(1) space)`} steps={steps}>
     <div class="stats-row vp-stats-row">
       <div class="stat-box" data-teach-target="compare-box">
-        <span class="stat-label">Comparing</span>
-        <span class="stat-val vp-compare">-</span>
+        <span class="stat-label">Normalized Compare</span>
+        <span class="stat-val vp-compare">—</span>
       </div>
       <div class="stat-box" data-teach-target="skip-box">
-        <span class="stat-label">Skipped</span>
-        <span class="stat-val vp-skip">none</span>
+        <span class="stat-label">Skipped Non-Alnum</span>
+        <span class="stat-val vp-skip">none yet</span>
       </div>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Original String</p>
-      <div class="array-row vp-orig-row" data-teach-target="original-view">
+      <p class="anim-label">In-Place Scan (dashed = non-alphanumeric skipped, green = verified)</p>
+      <div class="array-row vp-row" data-teach-target="string-view">
         {s.map((char, i) => (
-          <div class="array-col" style={char === ' ' ? 'min-width: 1.5rem;' : ''}>
-            <div class="array-cell vp-orig-cell" data-idx={i} data-teach-target={`orig:${i}`}>
-              <span class={`cell-val ${/[a-zA-Z0-9]/.test(char) ? 'alphanumeric' : 'non-alphanumeric'}`}>
+          <div class="array-col">
+            <div class="array-cell vp-cell" data-idx={i}>
+              <span
+                class={`cell-val ${/[a-zA-Z0-9]/.test(char) ? 'alphanumeric' : 'non-alphanumeric'}`}
+                data-teach-target={`cell:${i}`}
+              >
                 {char === ' ' ? '␣' : char}
               </span>
-              <span class="cell-idx">{i}</span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
-
-    <div class="anim-row vp-clean-section">
-      <p class="anim-label">Cleaned String (Two Pointers)</p>
-      <div class="array-row vp-clean-row" data-teach-target="clean-view">
-        {sClean.map((char, i) => (
-          <div class="array-col">
-            <div class="array-cell vp-clean-cell" data-idx={i} data-teach-target={`clean:${i}`}>
-              <span class="cell-val">{char}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row vp-ptr-col" data-idx={i}>
@@ -325,85 +191,54 @@ const steps: TeachingStep[] = [
 
 <script>
   class ValidPalindromeVisuals extends HTMLElement {
-    origCells!: HTMLElement[];
-    cleanCells!: HTMLElement[];
+    cells!: HTMLElement[];
     ptrCols!: HTMLElement[];
     compareEl!: HTMLElement | null;
     skipEl!: HTMLElement | null;
     compareBox!: HTMLElement | null;
     connectedCallback() {
-      this.origCells = Array.from(this.querySelectorAll(".vp-orig-cell"));
-      this.cleanCells = Array.from(this.querySelectorAll(".vp-clean-cell"));
-      this.ptrCols = Array.from(this.querySelectorAll(".vp-ptr-col"));
-      this.compareEl = this.querySelector(".vp-compare");
-      this.skipEl = this.querySelector(".vp-skip");
+      this.cells = Array.from(this.querySelectorAll('.vp-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.vp-ptr-col'));
+      this.compareEl = this.querySelector('.vp-compare');
+      this.skipEl = this.querySelector('.vp-skip');
       this.compareBox = this.querySelector('[data-teach-target="compare-box"]');
 
-      this.addEventListener("step-change", (e) => {
+      this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
+        const skipped = new Set<number>(step.skipped ?? []);
+        const verified = new Set<number>(step.verified ?? []);
 
-        if (this.compareEl) {
-          this.compareEl.textContent = `${step.leftChar} ↔ ${step.rightChar}`;
-        }
-
-        if (this.skipEl) {
-          this.skipEl.textContent = step.skipped ?? 'none';
-        }
+        if (this.compareEl) this.compareEl.textContent = step.compareText ?? '—';
+        if (this.skipEl) this.skipEl.textContent = step.skippedText ?? 'none';
 
         this.compareBox?.classList.toggle('success-box', Boolean(step.isDone));
 
-        this.origCells.forEach((cell, i) => {
-          const valSpan = cell.querySelector(".cell-val");
+        this.cells.forEach((cell, i) => {
+          const valSpan = cell.querySelector('.cell-val');
           if (!valSpan) return;
 
-          valSpan.classList.remove("active-l", "active-r", "conflict", "confirmed");
-          if (i === step.lOrig) valSpan.classList.add("active-l");
-          if (i === step.rOrig) valSpan.classList.add("active-r");
-          if (!step.match && (i === step.lOrig || i === step.rOrig)) {
-            valSpan.classList.add("conflict");
-          }
-          if (step.isDone && i === step.lOrig && i === step.rOrig) {
-            valSpan.classList.add("confirmed");
-          }
-        });
-
-        this.cleanCells.forEach((cell, i) => {
-          const valSpan = cell.querySelector(".cell-val");
-          if (!valSpan) return;
-
-          valSpan.classList.remove(
-            "active-l",
-            "active-r",
-            "conflict",
-            "visited",
-            "confirmed"
-          );
-          if (i < step.l || i > step.r) valSpan.classList.add("visited");
-          if (i === step.l) valSpan.classList.add("active-l");
-          if (i === step.r) valSpan.classList.add("active-r");
-          if (!step.match && (i === step.l || i === step.r)) {
-            valSpan.classList.add("conflict");
-          }
-          if (step.isDone && i === step.l && i === step.r) {
-            valSpan.classList.add("confirmed");
-          }
+          valSpan.classList.remove('active-l', 'active-r', 'skipped', 'confirmed');
+          if (skipped.has(i)) valSpan.classList.add('skipped');
+          if (verified.has(i)) valSpan.classList.add('confirmed');
+          if (i === step.l && !step.isDone) valSpan.classList.add('active-l');
+          if (i === step.r && !step.isDone) valSpan.classList.add('active-r');
         });
 
         this.ptrCols.forEach((col, i) => {
-          const l = col.querySelector(".ptr-l");
-          const r = col.querySelector(".ptr-r");
+          const l = col.querySelector('.ptr-l');
+          const r = col.querySelector('.ptr-r');
 
           if (l) {
             const active = i === step.l;
-            l.className = `ptr ptr-l ${active ? "" : "hidden"}`;
-            if (active) l.setAttribute("data-teach-target", "pointer:l");
-            else l.removeAttribute("data-teach-target");
+            l.className = `ptr ptr-l ${active ? '' : 'hidden'}`;
+            if (active) l.setAttribute('data-teach-target', 'pointer:l');
+            else l.removeAttribute('data-teach-target');
           }
           if (r) {
             const active = i === step.r;
-            r.className = `ptr ptr-r ${active ? "" : "hidden"}`;
-            if (active) r.setAttribute("data-teach-target", "pointer:r");
-            else r.removeAttribute("data-teach-target");
+            r.className = `ptr ptr-r ${active ? '' : 'hidden'}`;
+            if (active) r.setAttribute('data-teach-target', 'pointer:r');
+            else r.removeAttribute('data-teach-target');
           }
         });
       });
@@ -433,21 +268,26 @@ const steps: TeachingStep[] = [
     color: var(--status-easy) !important;
   }
 
-  .vp-orig-row {
+  .vp-row {
     flex-wrap: nowrap;
     overflow-x: auto;
   }
 
-  .vp-clean-section {
-    margin-top: 2rem;
+  .non-alphanumeric {
+    background: var(--surface-strong);
+    border-style: dashed;
+    color: var(--muted);
   }
 
-  .non-alphanumeric {
-    background: var(--surface-strong) !important;
-    border-color: var(--border) !important;
-    border-style: dashed !important;
-    color: var(--muted) !important;
-    opacity: var(--dim-soft);
+  .cell-val.skipped {
+    opacity: var(--dim-hard);
+    text-decoration: line-through;
+  }
+
+  .cell-val.confirmed {
+    border-color: var(--status-easy);
+    color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
   }
 
   .cell-val.active-l {
@@ -458,28 +298,10 @@ const steps: TeachingStep[] = [
   }
 
   .cell-val.active-r {
-    border-color: var(--status-easy);
-    color: var(--status-easy);
-    background: color-mix(in srgb, var(--status-easy) 15%, transparent);
-    transform: translateY(-4px);
-  }
-
-  .cell-val.active-l.active-r,
-  .cell-val.confirmed {
     border-color: var(--status-medium);
     color: var(--status-medium);
-    background: color-mix(in srgb, var(--status-medium) 14%, transparent);
-  }
-
-  .cell-val.conflict {
-    border-color: var(--status-hard) !important;
-    color: var(--status-hard) !important;
-    background: color-mix(in srgb, var(--status-hard) 15%, transparent) !important;
-    animation: shake 0.4s ease-in-out;
-  }
-
-  .cell-val.visited {
-    opacity: var(--dim-hard);
+    background: color-mix(in srgb, var(--status-medium) 15%, transparent);
+    transform: translateY(-4px);
   }
 
   .ptr-l {
@@ -488,19 +310,7 @@ const steps: TeachingStep[] = [
   }
 
   .ptr-r {
-    background: color-mix(in srgb, var(--status-easy) 20%, transparent);
-    color: var(--status-easy);
-  }
-
-  @keyframes shake {
-    0%, 100% {
-      transform: translateX(0) translateY(-4px);
-    }
-    25% {
-      transform: translateX(-4px) translateY(-4px);
-    }
-    75% {
-      transform: translateX(4px) translateY(-4px);
-    }
+    background: color-mix(in srgb, var(--status-medium) 20%, transparent);
+    color: var(--status-medium);
   }
 </style>

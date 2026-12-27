@@ -2,8 +2,12 @@
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 import type { TeachingStep } from '../lib/teaching/types';
 
-const nums = [2, 7, 11, 15];
-const target = 9;
+// [3, 2, 4], target = 6:
+// - i=0 (3) needs 3: check-before-insert stops index 0 from pairing with itself!
+// - i=1 (2) needs 4: miss -> store 2:1
+// - i=2 (4) needs 2: hit 2:1 -> return [1, 2] cleanly (no counterfactual filler steps).
+const nums = [3, 2, 4];
+const target = 6;
 
 const steps: TeachingStep[] = [
   {
@@ -11,17 +15,15 @@ const steps: TeachingStep[] = [
     active: -1,
     currentValue: null,
     complement: null,
+    lookupLabel: '—',
     found: [],
     mapKeys: [],
     mapVals: [],
     phase: 'start',
-    formula: 'complement = target - nums[i]',
-    exp: 'Start with an empty hash map. For each number, compute its complement and check whether that complement has already been seen.',
-    reason: 'A hash map lets us answer “have we seen the complement?” in constant time.',
-    invariant: [
-      'The map stores value → index for numbers already processed.',
-      'If complement is already in the map, the answer is found immediately.',
-    ],
+    formula: 'need = target − nums[i]',
+    exp: 'Start with an empty hash map. At each index, check whether (target − nums[i]) is already stored BEFORE inserting nums[i].',
+    reason: 'Checking before inserting prevents an element like 3 (when target = 6) from falsely pairing with itself.',
+    invariant: 'The map stores value → index strictly for elements before index i.',
     action: 'compare',
     highlights: [
       { target: 'target-box', kind: 'focus' },
@@ -29,135 +31,131 @@ const steps: TeachingStep[] = [
     ],
   },
   {
-    id: 'check-2',
+    id: 'check-3',
     active: 0,
-    currentValue: 2,
-    complement: 7,
+    currentValue: 3,
+    complement: 3,
+    lookupLabel: '6 − 3 = 3 (miss)',
     found: [],
     mapKeys: [],
     mapVals: [],
     phase: 'lookup',
-    formula: '9 - 2 = 7',
-    exp: 'At i = 0, the current number is 2, so the complement we need is 7. The map is still empty, so 7 is not found.',
-    reason: 'Because no earlier numbers exist yet, the first lookup must fail.',
-    invariant: 'We only search among numbers already processed, never future ones.',
+    formula: '6 − 3 = 3 → not in map',
+    exp: 'i = 0, nums[0] = 3: need 6 − 3 = 3. Because we look up BEFORE inserting, the map is empty — so index 0 cannot self-pair!',
+    reason: 'A two-pass map without an index guard would accidentally match 3 with itself here.',
+    invariant: 'Only earlier indices j < i can be matched.',
     action: 'compare',
+    callout: {
+      title: 'No Self-Pairing',
+      body: 'Checking before inserting guarantees we never return [0, 0] when 2 × nums[0] == target.',
+      tone: 'warning',
+    },
     highlights: [
-      { target: 'target-box', kind: 'focus' },
-      { target: 'array-box', kind: 'focus' },
+      { target: 'need-box', kind: 'compare' },
       { target: 'cell:0', kind: 'focus' },
+      { target: 'map-box', kind: 'focus' },
     ],
   },
   {
-    id: 'store-2',
+    id: 'store-3',
     active: 0,
-    currentValue: 2,
-    complement: 7,
+    currentValue: 3,
+    complement: 3,
+    lookupLabel: 'store 3 → 0',
     found: [],
-    mapKeys: [2],
+    mapKeys: [3],
     mapVals: [0],
     phase: 'store',
-    formula: 'store 2 → 0',
-    exp: 'Since the complement was not in the map, store the current value 2 with its index 0.',
-    reason: 'Every failed lookup turns into a future resource: the current value may become someone else’s complement.',
-    invariant: 'After processing index i, nums[i] is available for future complement checks.',
+    formula: 'seen[3] = 0',
+    exp: 'Lookup missed → record 3 → 0 in the map so later elements can pair with it.',
+    reason: 'Every failed lookup enriches the map for future indices.',
+    invariant: 'seen = { 3: 0 } covers nums[0..0].',
     action: 'write',
     highlights: [
-      { target: 'map-box', kind: 'write' },
       { target: 'cell:0', kind: 'write' },
+      { target: 'map-box', kind: 'write' },
       { target: 'entry:0', kind: 'write' },
     ],
   },
   {
-    id: 'check-7',
+    id: 'check-store-2',
     active: 1,
-    currentValue: 7,
-    complement: 2,
+    currentValue: 2,
+    complement: 4,
+    lookupLabel: '6 − 2 = 4 (miss → store)',
     found: [],
-    mapKeys: [2],
-    mapVals: [0],
-    phase: 'lookup',
-    formula: '9 - 7 = 2',
-    exp: 'At i = 1, the current number is 7, so the needed complement is 2. This time, 2 is already in the map at index 0.',
-    reason: 'The earlier stored value 2 completes the target sum with 7.',
-    invariant: 'A successful lookup means we have found two indices whose values sum to the target.',
-    action: 'compare',
-    highlights: [
-      { target: 'map-box', kind: 'match' },
-      { target: 'cell:1', kind: 'focus' },
-      { target: 'entry:0', kind: 'match' },
-    ],
-  },
-  {
-    id: 'return-answer',
-    active: 1,
-    currentValue: 7,
-    complement: 2,
-    found: [0, 1],
-    mapKeys: [2],
-    mapVals: [0],
-    phase: 'found',
-    formula: 'nums[0] + nums[1] = 2 + 7 = 9',
-    exp: 'Return [0, 1]. The numbers at those indices are 2 and 7, and together they equal the target 9.',
-    reason: 'The map gave the earlier index instantly, so there is no need to keep scanning.',
-    invariant: 'Once a complement match is found, the search is complete.',
-    action: 'confirm',
-    highlights: [
-      { target: 'answer-box', kind: 'confirmed' },
-      { target: 'map-box', kind: 'match' },
-      { target: 'cell:0', kind: 'confirmed' },
-      { target: 'cell:1', kind: 'confirmed' },
-      { target: 'entry:0', kind: 'confirmed' },
-    ],
-  },
-  {
-    id: 'counterfactual-11',
-    active: 2,
-    currentValue: 11,
-    complement: -2,
-    found: [],
-    mapKeys: [2, 7],
+    mapKeys: [3, 2],
     mapVals: [0, 1],
     phase: 'store',
-    formula: '9 - 11 = -2',
-    exp: 'If no answer had already been found, the next step would check 11, need complement -2, fail the lookup, and then store 11.',
-    reason: 'This illustrates the same repeating pattern: compute complement, lookup, then store if needed.',
-    invariant: 'The algorithm behaves uniformly at every index.',
+    formula: '6 − 2 = 4 → miss;  seen[2] = 1',
+    exp: 'i = 1, nums[1] = 2: need 6 − 2 = 4. Not in {3: 0}, so store 2 → 1 in the map.',
+    reason: 'Now both 3 and 2 are indexed in O(1) for the remaining suffix.',
+    invariant: 'seen = { 3: 0, 2: 1 } covers nums[0..1].',
     action: 'write',
     highlights: [
-      { target: 'cell:2', kind: 'write' },
+      { target: 'need-box', kind: 'compare' },
+      { target: 'cell:1', kind: 'write' },
       { target: 'map-box', kind: 'write' },
       { target: 'entry:1', kind: 'write' },
     ],
   },
   {
-    id: 'counterfactual-15',
-    active: 3,
-    currentValue: 15,
-    complement: -6,
+    id: 'check-4',
+    active: 2,
+    currentValue: 4,
+    complement: 2,
+    lookupLabel: '6 − 4 = 2 (HIT → idx 1!)',
     found: [],
-    mapKeys: [2, 7, 11],
-    mapVals: [0, 1, 2],
-    phase: 'done',
-    formula: '9 - 15 = -6',
-    exp: 'Likewise, 15 would need complement -6, which is not in the map. After that, there would be no elements left.',
-    reason: 'Without a match, the scan ends after the last index.',
-    invariant: 'If no lookup ever succeeds, there is no valid pair in the array.',
+    mapKeys: [3, 2],
+    mapVals: [0, 1],
+    phase: 'lookup',
+    formula: '6 − 4 = 2 → seen[2] = 1 ✓',
+    exp: 'i = 2, nums[2] = 4: need 6 − 4 = 2. Found 2 → 1 in the map!',
+    reason: 'Constant-time lookup retrieves index 1 immediately without rescanning.',
+    invariant: 'seen[2] = 1 < i = 2 guarantees two distinct indices.',
     action: 'compare',
     highlights: [
-      { target: 'cell:3', kind: 'focus' },
-      { target: 'map-box', kind: 'focus' },
+      { target: 'need-box', kind: 'match' },
+      { target: 'map-box', kind: 'match' },
+      { target: 'cell:2', kind: 'focus' },
+      { target: 'entry:1', kind: 'match' },
+    ],
+  },
+  {
+    id: 'return-answer',
+    active: 2,
+    currentValue: 4,
+    complement: 2,
+    lookupLabel: '2 + 4 = 6 ✓',
+    found: [1, 2],
+    mapKeys: [3, 2],
+    mapVals: [0, 1],
+    phase: 'found',
+    formula: 'return [1, 2]  (nums[1] + nums[2] = 2 + 4 = 6)',
+    exp: 'Return [1, 2]. Single pass in O(n) time and O(n) space — no extra scanning needed.',
+    reason: 'We exit the moment the complement matches.',
+    invariant: 'nums[1] + nums[2] = 2 + 4 = 6 == target.',
+    action: 'confirm',
+    highlights: [
+      { target: 'answer-box', kind: 'confirmed' },
+      { target: 'cell:1', kind: 'confirmed' },
+      { target: 'cell:2', kind: 'confirmed' },
+      { target: 'entry:1', kind: 'confirmed' },
     ],
   },
 ];
 ---
 
 <two-sum-visuals>
-  <AlgorithmPlayer title="nums = [2, 7, 11, 15], target = 9" steps={steps}>
+  <AlgorithmPlayer title="nums = [3, 2, 4], target = 6" steps={steps}>
     <div class="stats-row ts-stats-row">
       <div class="stat-box" data-teach-target="target-box">
         <span class="stat-label">Target</span>
         <span class="stat-val ts-target">{target}</span>
+      </div>
+      <div class="stat-box" data-teach-target="need-box">
+        <span class="stat-label">Lookup (target − num)</span>
+        <span class="stat-val ts-need">—</span>
       </div>
       <div class="stat-box" data-teach-target="answer-box">
         <span class="stat-label">Answer</span>
@@ -169,8 +167,8 @@ const steps: TeachingStep[] = [
       <p class="anim-label">Array</p>
       <div class="array-row" data-teach-target="array-box">
         {nums.map((n, i) => (
-          <div class="array-cell ts-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-            <span class="cell-val">{n}</span>
+          <div class="array-cell ts-cell" data-idx={i}>
+            <span class="cell-val" data-teach-target={`cell:${i}`}>{n}</span>
             <span class="cell-idx">{i}</span>
           </div>
         ))}
@@ -178,7 +176,7 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Hash map</p>
+      <p class="anim-label">Hash map (seen value → index)</p>
       <div class="hashmap-row ts-map" data-teach-target="map-box"></div>
     </div>
   </AlgorithmPlayer>
@@ -188,18 +186,22 @@ const steps: TeachingStep[] = [
   class TwoSumVisuals extends HTMLElement {
     cells!: HTMLElement[];
     mapEl!: HTMLElement | null;
+    needEl!: HTMLElement | null;
     answerEl!: HTMLElement | null;
     answerBox!: HTMLElement | null;
     mapBox!: HTMLElement | null;
     connectedCallback() {
-      this.cells = Array.from(this.querySelectorAll(".ts-cell"));
-      this.mapEl = this.querySelector(".ts-map");
-      this.answerEl = this.querySelector(".ts-answer");
+      this.cells = Array.from(this.querySelectorAll('.ts-cell'));
+      this.mapEl = this.querySelector('.ts-map');
+      this.needEl = this.querySelector('.ts-need');
+      this.answerEl = this.querySelector('.ts-answer');
       this.answerBox = this.querySelector('[data-teach-target="answer-box"]');
       this.mapBox = this.querySelector('[data-teach-target="map-box"]');
 
-      this.addEventListener("step-change", (e) => {
+      this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
+
+        if (this.needEl) this.needEl.textContent = step.lookupLabel ?? '—';
 
         if (this.answerEl) {
           this.answerEl.textContent =
@@ -209,20 +211,20 @@ const steps: TeachingStep[] = [
         }
 
         this.answerBox?.classList.toggle(
-          "success-box",
-          Boolean(step.found && step.found.length === 2)
+          'success-box',
+          Boolean(step.found && step.found.length === 2),
         );
-        this.mapBox?.classList.toggle("success-box", step.phase === 'found');
+        this.mapBox?.classList.toggle('success-box', step.phase === 'found');
 
         this.cells.forEach((cell) => {
-          const i = parseInt(cell.dataset.idx || "0", 10);
-          cell.className = "array-cell ts-cell";
+          const i = parseInt(cell.dataset.idx || '0', 10);
+          cell.className = 'array-cell ts-cell';
           if (step.found.includes(i)) {
-            cell.classList.add("found");
+            cell.classList.add('found');
           } else if (i === step.active) {
-            cell.classList.add("active");
+            cell.classList.add('active');
           } else if (i < step.active) {
-            cell.classList.add("visited");
+            cell.classList.add('visited');
           }
         });
 
@@ -231,12 +233,13 @@ const steps: TeachingStep[] = [
             this.mapEl.innerHTML = "<span class='hashmap-empty'>empty</span>";
           } else {
             this.mapEl.innerHTML = step.mapKeys
-              .map((key, idx) => {
+              .map((key: number, idx: number) => {
                 const isMatchedEntry =
-                  step.phase === 'found' && key === step.complement;
+                  (step.phase === 'lookup' || step.phase === 'found') &&
+                  key === step.complement;
                 return `<span class='hashmap-entry ${isMatchedEntry ? 'matched-entry' : ''}' data-teach-target="entry:${idx}">${key} : ${step.mapVals[idx]}</span>`;
               })
-              .join("");
+              .join('');
           }
         }
       });
@@ -286,7 +289,7 @@ const steps: TeachingStep[] = [
     background: var(--easy-glow);
   }
 
-  .matched-entry {
+  two-sum-visuals :global(.matched-entry) {
     border-color: var(--status-easy) !important;
     color: var(--status-easy) !important;
     background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;

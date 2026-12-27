@@ -328,13 +328,13 @@ const maxIndex = Math.max(0, steps.length - 1);
 
       this.syncPlayButton();
       this.syncSpeedButton();
-      // Ensure Step 0 is dispatched after any ancestor <*-visuals>/<*-viz> custom element
-      // finishes upgrading and attaches its `step-change` listener.
+      // Ensure Step 0 is dispatched after any ancestor <*-visuals>/<*-viz>/<*-player>
+      // custom element finishes upgrading and attaches its `step-change` listener.
       const pendingHosts: string[] = [];
       for (let el = this.parentElement; el; el = el.parentElement) {
         const tag = el.localName;
         if (
-          (tag.endsWith("-visuals") || tag.endsWith("-viz")) &&
+          (tag.endsWith("-visuals") || tag.endsWith("-viz") || tag.endsWith("-player")) &&
           !customElements.get(tag)
         ) {
           pendingHosts.push(tag);

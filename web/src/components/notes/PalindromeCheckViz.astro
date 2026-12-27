@@ -12,6 +12,8 @@ const steps: TeachingStep[] = [
     right: 6,
     skipped: [],
     verified: [],
+    cmp: "'A' vs 'a'",
+    action: 'compare',
     exp: 'String "A, b: a". Place L=0 and R=6. Skip non-alphanumeric characters, then compare lowercase values.',
     reason: 'Valid Palindrome ignores punctuation and case while keeping O(1) extra space.',
     invariant: 'All alphanumeric characters outside [L, R] have already matched their mirror.',
@@ -24,11 +26,13 @@ const steps: TeachingStep[] = [
   {
     id: 'match-0-6',
     phase: 'compare',
-    left: 1,
-    right: 5,
+    left: 0,
+    right: 6,
     skipped: [],
     verified: [0, 6],
-    exp: 's[0]="A" and s[6]="a" are both alphanumeric; "a" == "a" ✓. Advance both inward to L=1, R=5.',
+    cmp: "'a' == 'a' ✓",
+    action: 'confirm',
+    exp: 's[0]="A" and s[6]="a" are both alphanumeric; "a" == "a" ✓. Both endpoints are verified — next step moves inward to L=1, R=5.',
     reason: 'Outer characters match case-insensitively and are now settled forever.',
     invariant: 'Indices 0 and 6 are verified.',
     formula: '"A".lower() == "a".lower() ✓ → L=1, R=5',
@@ -44,6 +48,8 @@ const steps: TeachingStep[] = [
     right: 5,
     skipped: [1, 2],
     verified: [0, 6],
+    cmp: "skip ',' & ' '",
+    action: 'discard',
     exp: 's[1]="," and s[2]=" " are not alphanumeric — advance L past them (while left < right and not s[left].isalnum()) to L=3 ("b").',
     reason: 'Non-alphanumeric characters do not participate in mirrored comparisons.',
     invariant: 'L lands on the next alphanumeric character without crossing R.',
@@ -61,6 +67,8 @@ const steps: TeachingStep[] = [
     right: 3,
     skipped: [1, 2, 4, 5],
     verified: [0, 6],
+    cmp: "skip ' ' & ':'",
+    action: 'discard',
     exp: 's[5]=" " and s[4]=":" are not alphanumeric — move R backward until R=3 ("b"). Now L == R == 3.',
     reason: 'Keeping left < right in the inner skip loops prevents stepping past the boundary on all-punctuation input.',
     invariant: 'All skipped characters are outside the valid palindrome check.',
@@ -78,6 +86,8 @@ const steps: TeachingStep[] = [
     right: 3,
     skipped: [1, 2, 4, 5],
     verified: [0, 3, 6],
+    cmp: 'L == R (center)',
+    action: 'confirm',
     exp: 'L == R → loop exits. "A, b: a" is a valid palindrome! O(n) time, O(1) extra space (no filtered string allocated).',
     reason: 'A single middle character needs no mirror, and every outer pair matched.',
     invariant: 'All alphanumeric positions verified.',
@@ -95,6 +105,10 @@ const steps: TeachingStep[] = [
 <pc-viz>
   <AlgorithmPlayer title="Valid Palindrome — s=&quot;A, b: a&quot;" steps={steps}>
     <div class="stats-row">
+      <div class="stat-box" data-teach-target="cmp-box">
+        <span class="stat-label">Comparing</span>
+        <span class="stat-val pc-cmp">—</span>
+      </div>
       <div class="stat-box" data-teach-target="result-box">
         <span class="stat-label">Result</span>
         <span class="stat-val pc-result">—</span>
@@ -106,8 +120,8 @@ const steps: TeachingStep[] = [
       <div class="array-row">
         {s.map((ch, i) => (
           <div class="array-col">
-            <div class="array-cell pc-char" data-idx={i} data-teach-target={`char:${i}`}>
-              <span class="cell-val">{ch === ' ' ? '␣' : ch}</span>
+            <div class="array-cell pc-char" data-idx={i}>
+              <span class="cell-val" data-teach-target={`char:${i}`}>{ch === ' ' ? '␣' : ch}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row">
@@ -125,11 +139,13 @@ const steps: TeachingStep[] = [
   class PcViz extends HTMLElement {
     chars!: HTMLElement[];
     ptrs!: HTMLElement[];
+    cmpEl!: HTMLElement | null;
     resultEl!: HTMLElement | null;
     resultBox!: HTMLElement | null;
     connectedCallback() {
       this.chars = Array.from(this.querySelectorAll('.pc-char'));
       this.ptrs = Array.from(this.querySelectorAll('[data-pc-ptr]'));
+      this.cmpEl = this.querySelector('.pc-cmp');
       this.resultEl = this.querySelector('.pc-result');
       this.resultBox = this.querySelector('[data-teach-target="result-box"]');
 
@@ -153,6 +169,7 @@ const steps: TeachingStep[] = [
           el.classList.toggle('hidden', at !== idx);
         });
 
+        if (this.cmpEl) this.cmpEl.textContent = step.cmp ?? '—';
         if (this.resultEl) {
           this.resultEl.textContent = step.phase === 'found' ? 'True' : '—';
         }

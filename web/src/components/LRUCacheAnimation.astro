@@ -1,0 +1,356 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const capacity = 2;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    op: 'LRUCache(2)',
+    ret: '—',
+    list: [],
+    activeKey: null,
+    evictedKey: null,
+    phase: 'init',
+    action: 'write',
+    exp: 'Initialize capacity = 2 with dummy sentinels LEFT (LRU end) ⇄ RIGHT (MRU end) and an empty hash map key → Node.',
+    reason: 'Hash map gives O(1) lookup by key; doubly linked list maintains recency order with O(1) unlink and append.',
+    invariant: 'left.next is always the Least Recently Used node; right.prev is always the Most Recently Used node.',
+    formula: 'LEFT ⇄ RIGHT;  cache = {}',
+    highlights: [
+      { target: 'dll-panel', kind: 'focus' },
+      { target: 'map-panel', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'put-1',
+    op: 'put(1, 1)',
+    ret: 'void',
+    list: [{ k: 1, v: 1 }],
+    activeKey: 1,
+    evictedKey: null,
+    phase: 'put',
+    action: 'write',
+    exp: 'put(1, 1): insert Node(1:1) at the MRU end (right before RIGHT) and store cache[1] = Node(1:1).',
+    reason: 'Newly inserted keys are the freshest, so they always enter at right.prev.',
+    invariant: 'Size 1/2: LEFT ⇄ [1:1] ⇄ RIGHT.',
+    formula: 'insert_mru(1:1);  cache[1] = node',
+    highlights: [
+      { target: 'op-box', kind: 'write' },
+      { target: 'dll-panel', kind: 'write' },
+      { target: 'map-panel', kind: 'write' },
+    ],
+  },
+  {
+    id: 'put-2',
+    op: 'put(2, 2)',
+    ret: 'void',
+    list: [{ k: 1, v: 1 }, { k: 2, v: 2 }],
+    activeKey: 2,
+    evictedKey: null,
+    phase: 'put',
+    action: 'write',
+    exp: 'put(2, 2): insert Node(2:2) at MRU end. Cache is now full (2/2): 1 is LRU (left.next), 2 is MRU (right.prev).',
+    reason: 'Recency order grows left-to-right from stalest to freshest.',
+    invariant: 'LEFT ⇄ [1:1 (LRU)] ⇄ [2:2 (MRU)] ⇄ RIGHT.',
+    formula: 'insert_mru(2:2);  len(cache) == 2',
+    highlights: [
+      { target: 'op-box', kind: 'write' },
+      { target: 'dll-panel', kind: 'write' },
+      { target: 'map-panel', kind: 'write' },
+    ],
+  },
+  {
+    id: 'get-1',
+    op: 'get(1)',
+    ret: '1',
+    list: [{ k: 2, v: 2 }, { k: 1, v: 1 }],
+    activeKey: 1,
+    evictedKey: null,
+    phase: 'get',
+    action: 'confirm',
+    exp: 'get(1) → 1! Lookup cache[1] in O(1), unlink Node(1:1) via prev/next pointers, and promote it to MRU! Node 2 is now the LRU.',
+    reason: 'Doubly linked pointers let us detach a middle node in O(1) without traversing from the head.',
+    invariant: 'LEFT ⇄ [2:2 (LRU)] ⇄ [1:1 (MRU)] ⇄ RIGHT.',
+    formula: 'remove(node 1); insert_mru(node 1); return 1',
+    highlights: [
+      { target: 'op-box', kind: 'confirmed' },
+      { target: 'ret-box', kind: 'confirmed' },
+      { target: 'dll-panel', kind: 'confirmed' },
+    ],
+  },
+  {
+    id: 'put-3-evict',
+    op: 'put(3, 3)',
+    ret: 'evict key 2',
+    list: [{ k: 1, v: 1 }, { k: 3, v: 3 }],
+    activeKey: 3,
+    evictedKey: 2,
+    phase: 'evict',
+    action: 'discard',
+    exp: 'put(3, 3): insert Node(3:3) at MRU -> size hits 3 > capacity 2! Evict left.next = Node(2:2) AND delete cache[2] using node.key.',
+    reason: 'Storing key inside each Node is why we can delete the evicted entry from the hash map in O(1).',
+    invariant: 'Size back to 2/2: LEFT ⇄ [1:1 (LRU)] ⇄ [3:3 (MRU)] ⇄ RIGHT.',
+    formula: 'lru = LEFT.next (2); remove(lru); del cache[2]',
+    highlights: [
+      { target: 'op-box', kind: 'discard' },
+      { target: 'dll-panel', kind: 'write' },
+      { target: 'map-panel', kind: 'discard' },
+    ],
+  },
+  {
+    id: 'get-2-miss',
+    op: 'get(2)',
+    ret: '-1 (miss)',
+    list: [{ k: 1, v: 1 }, { k: 3, v: 3 }],
+    activeKey: null,
+    evictedKey: 2,
+    phase: 'miss',
+    action: 'compare',
+    exp: 'get(2): key 2 is no longer in cache → return -1 immediately in O(1) without touching the linked list.',
+    reason: 'Eviction removed key 2 from both the list and the hash map simultaneously.',
+    invariant: 'Cache order stays [1:1 (LRU)] ⇄ [3:3 (MRU)].',
+    formula: '2 not in cache  ->  return -1',
+    highlights: [
+      { target: 'map-panel', kind: 'compare' },
+      { target: 'ret-box', kind: 'discard' },
+    ],
+  },
+  {
+    id: 'put-4-evict',
+    op: 'put(4, 4)',
+    ret: 'evict key 1',
+    list: [{ k: 3, v: 3 }, { k: 4, v: 4 }],
+    activeKey: 4,
+    evictedKey: 1,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'put(4, 4): insert Node(4:4) at MRU and evict left.next = Node(1:1). Every get/put ran in strict O(1) time!',
+    reason: 'Combining a hash map with a sentinel-bounded doubly linked list makes lookup, promotion, and eviction all O(1).',
+    invariant: 'Final state: LEFT ⇄ [3:3 (LRU)] ⇄ [4:4 (MRU)] ⇄ RIGHT.',
+    formula: 'insert_mru(4:4); evict LEFT.next (1)',
+    highlights: [
+      { target: 'dll-panel', kind: 'confirmed' },
+      { target: 'map-panel', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<lru-cache-visuals data-cap={capacity}>
+  <AlgorithmPlayer title={`LRUCache(capacity = ${capacity}) — Hash Map + Doubly Linked List`} steps={steps}>
+    <div class="stats-row lru-stats">
+      <div class="stat-box lru-op-box" data-teach-target="op-box">
+        <span class="stat-label">Operation</span>
+        <span class="stat-val lru-op">LRUCache(2)</span>
+      </div>
+      <div class="stat-box lru-ret-box" data-teach-target="ret-box">
+        <span class="stat-label">Result / Action</span>
+        <span class="stat-val lru-ret">—</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Size / Capacity</span>
+        <span class="stat-val lru-size">0 / {capacity}</span>
+      </div>
+    </div>
+
+    <div class="anim-row lru-panel" data-teach-target="dll-panel">
+      <p class="anim-label">1. Doubly Linked List (LEFT = evict next / LRU · RIGHT = freshest / MRU)</p>
+      <div class="lru-dll"></div>
+    </div>
+
+    <div class="anim-row lru-panel" data-teach-target="map-panel">
+      <p class="anim-label">2. Hash Map (key → Node pointer for O(1) access)</p>
+      <div class="hashmap-row lru-map"></div>
+    </div>
+  </AlgorithmPlayer>
+</lru-cache-visuals>
+
+<script>
+  class LRUCacheVisuals extends HTMLElement {
+    opEl!: HTMLElement | null;
+    retEl!: HTMLElement | null;
+    retBox!: HTMLElement | null;
+    sizeEl!: HTMLElement | null;
+    dllEl!: HTMLElement | null;
+    mapEl!: HTMLElement | null;
+
+    connectedCallback() {
+      const cap = Number(this.dataset.cap ?? 2);
+      this.opEl = this.querySelector('.lru-op');
+      this.retEl = this.querySelector('.lru-ret');
+      this.retBox = this.querySelector('.lru-ret-box');
+      this.sizeEl = this.querySelector('.lru-size');
+      this.dllEl = this.querySelector('.lru-dll');
+      this.mapEl = this.querySelector('.lru-map');
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const list: { k: number; v: number }[] = s.list ?? [];
+
+        if (this.opEl) this.opEl.textContent = s.op;
+        if (this.retEl) this.retEl.textContent = s.ret;
+        if (this.sizeEl) this.sizeEl.textContent = `${list.length} / ${cap}`;
+
+        this.retBox?.classList.toggle('is-hit', s.phase === 'get');
+        this.retBox?.classList.toggle('is-evict', s.phase === 'evict' || s.phase === 'miss');
+
+        if (this.dllEl) {
+          const leftSent = `<div class="lru-sentinel"><span>LEFT</span><small>LRU end</small></div>`;
+          const rightSent = `<div class="lru-sentinel"><span>RIGHT</span><small>MRU end</small></div>`;
+          const mid = list
+            .map((node, idx) => {
+              const role =
+                list.length === 1
+                  ? 'LRU · MRU'
+                  : idx === 0
+                    ? 'LRU'
+                    : idx === list.length - 1
+                      ? 'MRU'
+                      : '';
+              const isAct = node.k === s.activeKey;
+              return (
+                `<span class="lru-link">⇄</span>` +
+                `<div class="lru-node ${isAct ? 'is-active' : ''}">` +
+                `<span class="lru-node-kv">${node.k}:${node.v}</span>` +
+                `<span class="lru-node-role">${role}</span>` +
+                `</div>`
+              );
+            })
+            .join('');
+          this.dllEl.innerHTML = `${leftSent}${mid}<span class="lru-link">⇄</span>${rightSent}`;
+        }
+
+        if (this.mapEl) {
+          if (list.length === 0) {
+            this.mapEl.innerHTML = `<span class="hashmap-empty">empty</span>`;
+          } else {
+            const entries = [...list]
+              .sort((a, b) => a.k - b.k)
+              .map(
+                (n) =>
+                  `<span class="hashmap-entry ${n.k === s.activeKey ? 'lru-map-active' : ''}">key ${n.k} → Node(${n.k}:${n.v})</span>`,
+              )
+              .join('');
+            const evicted =
+              s.evictedKey !== null && s.phase === 'evict'
+                ? `<span class="hashmap-entry lru-map-evicted">del key ${s.evictedKey}</span>`
+                : '';
+            this.mapEl.innerHTML = entries + evicted;
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('lru-cache-visuals')) {
+    customElements.define('lru-cache-visuals', LRUCacheVisuals);
+  }
+</script>
+
+<style>
+  lru-cache-visuals { display: block; }
+
+  .lru-stats { margin-bottom: 1rem; }
+
+  .lru-op-box .stat-val { color: var(--accent); font-size: var(--fs-fine); }
+
+  .lru-ret-box.is-hit {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+  .lru-ret-box.is-hit .stat-val { color: var(--status-easy); }
+
+  .lru-ret-box.is-evict {
+    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
+  }
+  .lru-ret-box.is-evict .stat-val { color: var(--status-hard); }
+
+  .lru-panel {
+    margin-bottom: 0.9rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+  }
+
+  .lru-dll {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    overflow-x: auto;
+    padding: 0.4rem 0;
+  }
+
+  .lru-dll :global(.lru-sentinel) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0.35rem 0.55rem;
+    border: 1px dashed var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-strong);
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--muted);
+  }
+
+  .lru-dll :global(.lru-sentinel small) {
+    font-size: var(--fs-micro);
+    opacity: 0.8;
+  }
+
+  .lru-dll :global(.lru-node) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 4.2rem;
+    padding: 0.4rem 0.6rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid color-mix(in srgb, var(--status-info) 55%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 10%, var(--surface-strong));
+    font-family: var(--font-mono);
+    transition: border-color 0.2s, background-color 0.2s, transform 0.2s;
+  }
+
+  .lru-dll :global(.lru-node.is-active) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 16%, var(--surface-strong));
+    transform: translateY(-3px);
+  }
+
+  .lru-dll :global(.lru-node-kv) {
+    font-size: var(--fs-base);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .lru-dll :global(.lru-node.is-active .lru-node-kv) { color: var(--status-easy); }
+
+  .lru-dll :global(.lru-node-role) {
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--muted);
+  }
+
+  .lru-dll :global(.lru-link) {
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+
+  .lru-map :global(.lru-map-active) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+
+  .lru-map :global(.lru-map-evicted) {
+    border-color: var(--status-hard) !important;
+    color: var(--status-hard) !important;
+    background: color-mix(in srgb, var(--status-hard) 12%, transparent) !important;
+    text-decoration: line-through;
+  }
+</style>

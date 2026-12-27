@@ -1,0 +1,391 @@
+---
+import AlgorithmPlayer from '../../framework/AlgorithmPlayer.astro';
+import type { StackAnimSpec } from '../../../lib/teaching/noteAnimTypes';
+
+interface Props {
+  spec: StackAnimSpec;
+}
+
+const { spec } = Astro.props;
+const isBars = spec.mode === 'bars';
+const maxNum = isBars
+  ? Math.max(1, ...spec.input.map((v) => Number(v) || 1))
+  : 1;
+---
+
+<note-stack-player>
+  <AlgorithmPlayer title={spec.title} steps={spec.steps}>
+    <div class="stats-row nsp-stats"></div>
+
+    <div class="nsp-grid">
+      <div class="nsp-main">
+        <p class="anim-label">{spec.inputLabel ?? 'Input Sequence'}</p>
+        {isBars ? (
+          <div class="nsp-bars">
+            {spec.input.map((val, i) => (
+              <div class="nsp-bar-col">
+                <div class="nsp-bar-track">
+                  <div
+                    class="nsp-bar"
+                    data-idx={i}
+                    style={`height: ${Math.max(18, Math.round((Number(val) / maxNum) * 100))}%`}
+                  >
+                    <span class="nsp-bar-val">{val}</span>
+                  </div>
+                </div>
+                <span class="cell-idx">{i}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div class="array-row nsp-cells">
+            {spec.input.map((val, i) => (
+              <div class="array-col">
+                <div class="array-cell nsp-cell" data-idx={i}>
+                  <span class="cell-val nsp-val">{val}</span>
+                  <span class="cell-idx">{i}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <div class="nsp-out-wrap hidden">
+          <p class="anim-label nsp-out-lbl">Output</p>
+          <div class="hashmap-row nsp-out"></div>
+        </div>
+      </div>
+
+      <div class="nsp-stacks">
+        <div class="nsp-well-col">
+          <p class="anim-label nsp-s1-lbl">Stack</p>
+          <div class="nsp-well nsp-s1"></div>
+        </div>
+        <div class="nsp-well-col nsp-s2-wrap hidden">
+          <p class="anim-label nsp-s2-lbl">Stack 2</p>
+          <div class="nsp-well nsp-s2"></div>
+        </div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</note-stack-player>
+
+<script>
+  import type { StackStep, StatItem } from '../../../lib/teaching/noteAnimTypes';
+  import { escapeHtml } from '../../../lib/teaching/escapeHtml';
+
+  class NoteStackPlayer extends HTMLElement {
+    statsEl!: HTMLElement | null;
+    items!: HTMLElement[];
+    s1Lbl!: HTMLElement | null;
+    s1El!: HTMLElement | null;
+    s2Wrap!: HTMLElement | null;
+    s2Lbl!: HTMLElement | null;
+    s2El!: HTMLElement | null;
+    outWrap!: HTMLElement | null;
+    outLbl!: HTMLElement | null;
+    outEl!: HTMLElement | null;
+    ac?: AbortController;
+
+    connectedCallback() {
+      this.ac?.abort();
+      this.ac = new AbortController();
+      this.statsEl = this.querySelector('.nsp-stats');
+      this.items = Array.from(this.querySelectorAll('.nsp-cell, .nsp-bar'));
+      this.s1Lbl = this.querySelector('.nsp-s1-lbl');
+      this.s1El = this.querySelector('.nsp-s1');
+      this.s2Wrap = this.querySelector('.nsp-s2-wrap');
+      this.s2Lbl = this.querySelector('.nsp-s2-lbl');
+      this.s2El = this.querySelector('.nsp-s2');
+      this.outWrap = this.querySelector('.nsp-out-wrap');
+      this.outLbl = this.querySelector('.nsp-out-lbl');
+      this.outEl = this.querySelector('.nsp-out');
+
+      const renderWell = (
+        el: HTMLElement | null,
+        arr: { text: string; tone?: string }[] | undefined,
+      ) => {
+        if (!el) return;
+        if (!arr || arr.length === 0) {
+          el.innerHTML = `<span class="nsp-empty">Empty</span>`;
+          return;
+        }
+        el.innerHTML = [...arr]
+          .reverse()
+          .map(
+            (it) =>
+              `<div class="nsp-item tone-${escapeHtml(it.tone ?? 'default')}">${escapeHtml(it.text)}</div>`,
+          )
+          .join('');
+      };
+
+      this.addEventListener('step-change', (e: Event) => {
+        const s = (e as CustomEvent<{ step: StackStep }>).detail.step;
+
+        if (this.statsEl) {
+          const stats: StatItem[] = s.stats ?? [];
+          this.statsEl.innerHTML = stats
+            .map(
+              (st) =>
+                `<div class="stat-box nsp-stat tone-${escapeHtml(st.tone ?? 'default')}">` +
+                `<span class="stat-label">${escapeHtml(st.label)}</span>` +
+                `<span class="stat-val">${escapeHtml(st.value)}</span>` +
+                `</div>`,
+            )
+            .join('');
+        }
+
+        const states = s.inputStates ?? {};
+        this.items.forEach((el, i) => {
+          const st = states[i] ?? (s.activeInput === i ? 'active' : 'default');
+          const target = el.classList.contains('nsp-cell')
+            ? el.querySelector('.cell-val')
+            : el;
+          if (!target) return;
+          const base = el.classList.contains('nsp-cell') ? 'cell-val nsp-val' : 'nsp-bar';
+          target.className = `${base} state-${st}`;
+        });
+
+        if (this.s1Lbl) this.s1Lbl.textContent = s.stackLabel ?? 'Stack';
+        renderWell(this.s1El, s.stack);
+
+        if (this.s2Wrap) {
+          if (s.stack2 !== undefined) {
+            this.s2Wrap.classList.remove('hidden');
+            if (this.s2Lbl) this.s2Lbl.textContent = s.stack2Label ?? 'Stack 2';
+            renderWell(this.s2El, s.stack2);
+          } else {
+            this.s2Wrap.classList.add('hidden');
+          }
+        }
+
+        if (this.outWrap && this.outEl) {
+          if (!s.output || s.output.length === 0) {
+            this.outWrap.classList.add('hidden');
+          } else {
+            this.outWrap.classList.remove('hidden');
+            if (this.outLbl) this.outLbl.textContent = s.outputLabel ?? 'Output';
+            this.outEl.innerHTML = s.output
+              .map(
+                (o) =>
+                  `<span class="hashmap-entry nsp-out-${escapeHtml(o.tone ?? 'default')}">${escapeHtml(o.text)}</span>`,
+              )
+              .join('');
+          }
+        }
+      }, { signal: this.ac.signal });
+    }
+
+    disconnectedCallback() {
+      this.ac?.abort();
+    }
+  }
+
+  if (!customElements.get('note-stack-player')) {
+    customElements.define('note-stack-player', NoteStackPlayer);
+  }
+</script>
+
+<style>
+  note-stack-player { display: block; }
+
+  .nsp-stats {
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .nsp-stats :global(.nsp-stat .stat-val) { font-size: var(--fs-fine); }
+  .nsp-stats :global(.tone-accent .stat-val) { color: var(--accent); }
+  .nsp-stats :global(.tone-easy) {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+  .nsp-stats :global(.tone-easy .stat-val) { color: var(--status-easy); }
+  .nsp-stats :global(.tone-info .stat-val) { color: var(--status-info); }
+  .nsp-stats :global(.tone-hard) {
+    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
+  }
+  .nsp-stats :global(.tone-hard .stat-val) { color: var(--status-hard); }
+
+  .nsp-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    align-items: flex-start;
+  }
+
+  .nsp-main {
+    flex: 2 1 16rem;
+    min-width: 0;
+  }
+
+  .nsp-stacks {
+    flex: 1 1 8rem;
+    display: flex;
+    gap: 0.75rem;
+    justify-content: center;
+  }
+
+  .nsp-well-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 7.5rem;
+  }
+
+  .nsp-well-col.hidden,
+  .nsp-out-wrap.hidden { display: none; }
+
+  .nsp-cells {
+    overflow-x: auto;
+    padding: 0.3rem 0;
+  }
+
+  .nsp-val {
+    width: auto !important;
+    min-width: 2.5rem;
+    padding: 0 0.45rem;
+  }
+
+  .nsp-bars {
+    display: flex;
+    gap: 0.45rem;
+    overflow-x: auto;
+    padding: 0.4rem 0 0.2rem;
+    justify-content: center;
+  }
+
+  .nsp-bar-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 2.35rem;
+    gap: 0.25rem;
+  }
+
+  .nsp-bar-track {
+    height: 112px;
+    width: 100%;
+    display: flex;
+    align-items: flex-end;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nsp-bar {
+    width: 100%;
+    border: 1px solid var(--border);
+    border-bottom: none;
+    border-radius: 4px 4px 0 0;
+    background: color-mix(in srgb, var(--text) 12%, var(--surface-base));
+    display: flex;
+    justify-content: center;
+    padding-top: 2px;
+    transition: background-color 0.2s, border-color 0.2s, opacity 0.2s;
+  }
+
+  .nsp-bar-val {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .state-active {
+    border-color: var(--accent) !important;
+    background: var(--accent-dim) !important;
+    color: var(--accent) !important;
+  }
+
+  .state-confirmed {
+    border-color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 18%, var(--surface-base)) !important;
+    color: var(--status-easy) !important;
+  }
+
+  .state-compare {
+    border-color: var(--status-info) !important;
+    background: color-mix(in srgb, var(--status-info) 16%, var(--surface-base)) !important;
+    color: var(--status-info) !important;
+  }
+
+  .state-discard {
+    border-color: var(--status-hard) !important;
+    background: color-mix(in srgb, var(--status-hard) 16%, var(--surface-base)) !important;
+    color: var(--status-hard) !important;
+    opacity: 0.6;
+  }
+
+  .state-visited { opacity: var(--dim-soft); }
+  .state-muted { opacity: var(--dim-hard); }
+
+  .nsp-well {
+    width: 100%;
+    min-height: 135px;
+    padding: 0.45rem;
+    border-left: 2px solid var(--border);
+    border-right: 2px solid var(--border);
+    border-bottom: 2px solid var(--border);
+    border-radius: 0 0 4px 4px;
+    background: var(--surface-strong);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: stretch;
+    gap: 0.3rem;
+  }
+
+  .nsp-well :global(.nsp-item) {
+    padding: 0.3rem 0.5rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-base);
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    font-weight: 700;
+    text-align: center;
+    color: var(--text);
+  }
+
+  .nsp-well :global(.nsp-item.tone-top) {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .nsp-well :global(.nsp-item.tone-confirmed) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 15%, var(--surface-base));
+    color: var(--status-easy);
+  }
+
+  .nsp-well :global(.nsp-item.tone-discard) {
+    border-color: var(--status-hard);
+    background: color-mix(in srgb, var(--status-hard) 15%, var(--surface-base));
+    color: var(--status-hard);
+    text-decoration: line-through;
+  }
+
+  .nsp-well :global(.nsp-empty) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--muted);
+    font-style: italic;
+    text-align: center;
+    margin: auto 0;
+  }
+
+  .nsp-out-wrap { margin-top: 0.9rem; }
+
+  .nsp-out :global(.nsp-out-active) {
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+    background: var(--accent-dim) !important;
+  }
+
+  .nsp-out :global(.nsp-out-confirmed) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+</style>
