@@ -224,13 +224,19 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
         if (!lastStep || !this.windowEl) return;
 
         if (lastStep.l <= lastStep.r && this.cells.length > 0) {
+          const arrayRow = this.querySelector(".pis-chars");
           const leftCell = this.cells[lastStep.l];
           const rightCell = this.cells[lastStep.r];
 
-          if (leftCell && rightCell) {
-            const left = leftCell.offsetLeft - 4;
-            const width =
-              rightCell.offsetLeft + rightCell.offsetWidth - leftCell.offsetLeft + 8;
+          if (arrayRow && leftCell && rightCell) {
+            const rowRect = arrayRow.getBoundingClientRect();
+            const leftRect = leftCell.getBoundingClientRect();
+            const rightRect = rightCell.getBoundingClientRect();
+            if (rowRect.width === 0 || leftRect.width === 0) return;
+
+            const left =
+              leftRect.left - rowRect.left + arrayRow.scrollLeft - arrayRow.clientLeft - 4;
+            const width = rightRect.right - leftRect.left + 8;
             this.windowEl.style.left = `${left}px`;
             this.windowEl.style.width = `${width}px`;
             this.windowEl.style.opacity = "1";
