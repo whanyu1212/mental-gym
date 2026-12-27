@@ -67,7 +67,7 @@ Each algorithm page can embed a step-by-step animation built on the `teaching-mo
 - **`src/lib/teaching/highlight.ts`** — applies CSS classes (`teach-focus`, `teach-write`, `teach-discard`, etc.) to DOM elements matched by `data-teach-target` attribute. This is how individual cells/nodes get visually highlighted per step.
 - **Individual animation components** (e.g. `TwoSumAnimation.astro`, `SortColorsAnimation.astro`) — each wraps `<AlgorithmPlayer>` with a hardcoded `steps` array and renders SVG/HTML visuals as the slot. The `data-teach-target` attributes on visual elements must match `target` strings in the step's `highlights` array.
 
-To add a new animation: create `src/components/<ProblemName>Animation.astro`, define a `TeachingStep[]` array, wrap it in `<AlgorithmPlayer>`, render visuals in the slot, and register the slug in `[slug].astro`'s `animationBySlug` map.
+To add a new animation: create `src/components/<ProblemName>Animation.astro`, define a `TeachingStep[]` array, wrap it in `<AlgorithmPlayer>`, render visuals in the slot, and register the slug in `src/components/animations.ts` (`animationBySlug`). Both the problem page (`/algorithms/[slug]`) and `<ProblemBrief>` cards in notes pick it up automatically from that registry.
 
 ### Spaced repetition (SR) system
 
