@@ -24,7 +24,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'op-box', kind: 'focus' },
       { target: 'hash-box', kind: 'focus' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'bucket-array', kind: 'focus' },
     ],
   },
@@ -43,8 +42,7 @@ const steps: TeachingStep[] = [
     action: 'write',
     highlights: [
       { target: 'op-box', kind: 'write' },
-      { target: 'hash-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'write' },
+      { target: 'hash-box', kind: 'compare' },
       { target: 'bucket:1', kind: 'write' },
       { target: 'chip:1:0', kind: 'write' },
     ],
@@ -64,8 +62,7 @@ const steps: TeachingStep[] = [
     action: 'write',
     highlights: [
       { target: 'op-box', kind: 'write' },
-      { target: 'hash-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'write' },
+      { target: 'hash-box', kind: 'compare' },
       { target: 'bucket:2', kind: 'write' },
       { target: 'chip:2:0', kind: 'write' },
     ],
@@ -85,8 +82,7 @@ const steps: TeachingStep[] = [
     action: 'discard',
     highlights: [
       { target: 'op-box', kind: 'focus' },
-      { target: 'hash-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'discard' },
+      { target: 'hash-box', kind: 'compare' },
       { target: 'bucket:1', kind: 'focus' },
       { target: 'chip:1:0', kind: 'match' },
     ],
@@ -106,8 +102,7 @@ const steps: TeachingStep[] = [
     action: 'discard',
     highlights: [
       { target: 'op-box', kind: 'focus' },
-      { target: 'hash-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'discard' },
+      { target: 'hash-box', kind: 'compare' },
       { target: 'bucket:2', kind: 'discard' },
     ],
   },
@@ -126,8 +121,7 @@ const steps: TeachingStep[] = [
     action: 'confirm',
     highlights: [
       { target: 'op-box', kind: 'focus' },
-      { target: 'hash-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'confirmed' },
+      { target: 'hash-box', kind: 'compare' },
       { target: 'result-box', kind: 'confirmed' },
       { target: 'bucket:1', kind: 'match' },
       { target: 'chip:1:0', kind: 'match' },
@@ -148,8 +142,7 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'op-box', kind: 'focus' },
-      { target: 'hash-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
+      { target: 'hash-box', kind: 'compare' },
       { target: 'result-box', kind: 'focus' },
       { target: 'bucket:3', kind: 'focus' },
     ],
@@ -167,10 +160,6 @@ const steps: TeachingStep[] = [
       <div class="stat-box highlight" data-teach-target="hash-box">
         <span class="stat-label">Hash Function</span>
         <span class="stat-val hs-hash">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val hs-decision">-</span>
       </div>
       <div class="stat-box" data-teach-target="result-box">
         <span class="stat-label">Return</span>
@@ -200,19 +189,15 @@ const steps: TeachingStep[] = [
   class DesignHashSetVisuals extends HTMLElement {
     opEl!: HTMLElement | null;
     hashEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     resultEl!: HTMLElement | null;
     bucketCells!: HTMLElement[];
     resultBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     connectedCallback() {
       this.opEl = this.querySelector(".hs-op");
       this.hashEl = this.querySelector(".hs-hash");
-      this.decisionEl = this.querySelector(".hs-decision");
       this.resultEl = this.querySelector(".hs-result");
       this.bucketCells = Array.from(this.querySelectorAll(".hs-bucket-cell"));
       this.resultBox = this.querySelector('[data-teach-target="result-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
@@ -232,26 +217,6 @@ const steps: TeachingStep[] = [
               : '-';
         }
 
-        if (this.decisionEl) {
-          if (step.op === 'init') {
-            this.decisionEl.textContent = 'Create empty bucket array';
-          } else if (step.op === 'add') {
-            this.decisionEl.textContent = step.opResult
-              ? 'Not present → insert'
-              : 'Already present → ignore';
-          } else if (step.op === 'remove') {
-            this.decisionEl.textContent = step.opResult
-              ? 'Present → remove'
-              : 'Absent → no change';
-          } else if (step.op === 'contains') {
-            this.decisionEl.textContent = step.opResult
-              ? 'Found in bucket'
-              : 'Not found in bucket';
-          } else {
-            this.decisionEl.textContent = '-';
-          }
-        }
-
         if (this.resultEl) {
           if (step.op === 'contains') {
             this.resultEl.textContent = step.opResult ? 'true' : 'false';
@@ -261,7 +226,6 @@ const steps: TeachingStep[] = [
         }
 
         this.resultBox?.classList.toggle('success-box', step.op === 'contains' && step.opResult);
-        this.decisionBox?.classList.toggle('success-box', step.op === 'contains' && step.opResult);
 
         this.bucketCells.forEach((cell, idx) => {
           const arr = step.map[idx] ?? [];

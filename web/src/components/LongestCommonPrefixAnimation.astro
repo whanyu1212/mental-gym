@@ -16,8 +16,10 @@ const steps: TeachingStep[] = [
     reason: 'All strings must agree at index i for prefix to grow.',
     invariant: 'Current prefix contains only fully matched columns.',
     formula: 'while all strs[j][i] are equal -> prefix += char',
-    decision: 'Begin at i = 0.',
-    targets: ['phase-box', 'prefix-box', 'grid-box'],
+    highlights: [
+      { target: 'phase-box', kind: 'focus' },
+      { target: 'prefix-box', kind: 'focus' },
+    ],
   },
   {
     i: 0,
@@ -29,8 +31,10 @@ const steps: TeachingStep[] = [
     reason: 'Same character appears in every row at this column.',
     invariant: 'Matched columns become part of prefix.',
     formula: "strs[*][0] = 'f'",
-    decision: "Append 'f' to prefix.",
-    targets: ['col-0', 'prefix-box', 'grid-box'],
+    highlights: [
+      { target: 'col-0', kind: 'match' },
+      { target: 'prefix-box', kind: 'write' },
+    ],
   },
   {
     i: 1,
@@ -42,8 +46,10 @@ const steps: TeachingStep[] = [
     reason: 'Second column also agrees across all strings.',
     invariant: 'Prefix remains contiguous from index 0.',
     formula: "strs[*][1] = 'l'",
-    decision: "Append 'l' to prefix.",
-    targets: ['col-1', 'prefix-box', 'grid-box'],
+    highlights: [
+      { target: 'col-1', kind: 'match' },
+      { target: 'prefix-box', kind: 'write' },
+    ],
   },
   {
     i: 2,
@@ -55,8 +61,10 @@ const steps: TeachingStep[] = [
     reason: 'Not all rows share the same character at column 2.',
     invariant: 'First mismatch stops prefix expansion.',
     formula: "exists row a,b: strs[a][2] != strs[b][2]",
-    decision: "Stop and keep prefix as 'fl'.",
-    targets: ['col-2', 'prefix-box', 'grid-box'],
+    highlights: [
+      { target: 'col-2', kind: 'discard' },
+      { target: 'prefix-box', kind: 'focus' },
+    ],
   },
   {
     i: -1,
@@ -68,8 +76,10 @@ const steps: TeachingStep[] = [
     reason: "Algorithm stops at first mismatch; prior matches are maximal prefix.",
     invariant: "Returned prefix is shared by all strings and can't be extended.",
     formula: "LCP = 'fl'",
-    decision: "Return 'fl'.",
-    targets: ['prefix-box', 'result-box'],
+    highlights: [
+      { target: 'prefix-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -194,7 +204,7 @@ const steps: TeachingStep[] = [
 
   .empty-val {
     background: transparent !important;
-    border: 1px dashed #333 !important;
+    border: 1px dashed var(--border) !important;
   }
 
   .cell-val.active-eval {

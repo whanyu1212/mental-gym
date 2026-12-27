@@ -23,8 +23,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'candidate-box', kind: 'focus' },
       { target: 'count-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -79,7 +77,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'cell:2', kind: 'discard' },
       { target: 'count-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -97,7 +94,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'cell:3', kind: 'discard' },
       { target: 'count-box', kind: 'discard' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -133,7 +129,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'cell:5', kind: 'discard' },
       { target: 'count-box', kind: 'discard' },
-      { target: 'decision-box', kind: 'focus' },
     ],
   },
   {
@@ -168,8 +163,7 @@ const steps: TeachingStep[] = [
     action: 'confirm',
     highlights: [
       { target: 'candidate-box', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
-      { target: 'formula-box', kind: 'confirmed' },
+      { target: 'count-box', kind: 'confirmed' },
     ],
   },
 ];
@@ -186,14 +180,6 @@ const steps: TeachingStep[] = [
         <span class="stat-label">Count (Votes)</span>
         <span class="stat-val me-count">0</span>
       </div>
-      <div class="stat-box" data-teach-target="formula-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val me-formula">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val me-decision">-</span>
-      </div>
     </div>
 
     <div class="anim-row">
@@ -206,7 +192,7 @@ const steps: TeachingStep[] = [
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row me-ptr-col" data-idx={i}>
-              <span class="ptr ptr-up hidden" data-teach-target={i === 0 ? "pointer:i" : undefined}>i</span>
+              <span class="ptr ptr-up hidden">i</span>
             </div>
           </div>
         ))}
@@ -221,30 +207,21 @@ const steps: TeachingStep[] = [
     ptrs!: HTMLElement[];
     candEl!: HTMLElement | null;
     countEl!: HTMLElement | null;
-    formulaEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     candidateBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll(".me-cell"));
       this.ptrs = Array.from(this.querySelectorAll(".me-ptr-col"));
       this.candEl = this.querySelector(".me-candidate");
       this.countEl = this.querySelector(".me-count");
-      this.formulaEl = this.querySelector(".me-formula");
-      this.decisionEl = this.querySelector(".me-decision");
       this.candidateBox = this.querySelector('[data-teach-target="candidate-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
 
         if (this.candEl) this.candEl.textContent = step.candidate !== null ? step.candidate : "-";
         if (this.countEl) this.countEl.textContent = String(step.count);
-        if (this.formulaEl) this.formulaEl.textContent = step.formula ?? "-";
-        if (this.decisionEl) this.decisionEl.textContent = step.decision ?? "-";
 
         this.candidateBox?.classList.toggle("success-box", step.phase === "done");
-        this.decisionBox?.classList.toggle("success-box", step.phase === "done");
 
         this.cells.forEach((cell, i) => {
           const valSpan = cell.querySelector(".cell-val");
@@ -253,9 +230,9 @@ const steps: TeachingStep[] = [
           valSpan.className = "cell-val";
           if (i < step.i) valSpan.classList.add("visited");
           if (i === step.i) {
-            if (step.phase === "vote" && step.count === 0) {
+            if (step.action === "discard") {
               valSpan.classList.add("conflict");
-            } else if (step.phase === "vote" && step.count === 1) {
+            } else if (step.action === "write") {
               valSpan.classList.add("active-new");
             } else {
               valSpan.classList.add("active-eval");
@@ -267,7 +244,11 @@ const steps: TeachingStep[] = [
 
         this.ptrs.forEach((col, i) => {
           const ptr = col.querySelector(".ptr-up");
-          if (ptr) ptr.className = `ptr ptr-up ${i === step.i ? "" : "hidden"}`;
+          if (!ptr) return;
+          const active = i === step.i;
+          ptr.className = `ptr ptr-up ${active ? "" : "hidden"}`;
+          if (active) ptr.setAttribute("data-teach-target", "pointer:i");
+          else ptr.removeAttribute("data-teach-target");
         });
       });
     }

@@ -339,8 +339,8 @@ const steps: TeachingStep[] = [
     <div class="anim-row">
       <p class="anim-label">String & Sliding Window</p>
       <div class="string-container" data-teach-target="window-track">
-        <div class="window-highlight ls-window" data-teach-target="window"></div>
         <div class="array-row ls-chars">
+          <div class="window-highlight ls-window" data-teach-target="window"></div>
           {s.map((char, i) => (
             <div class="array-col">
               <div class="array-cell ls-cell" data-idx={i} data-teach-target={`char:${i}`}>
@@ -348,8 +348,8 @@ const steps: TeachingStep[] = [
                 <span class="cell-idx">{i}</span>
               </div>
               <div class="pointers-row ls-ptr-col" data-idx={i}>
-                <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? "pointer:l" : undefined}>L</span>
-                <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? "pointer:r" : undefined}>R</span>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-r hidden">R</span>
               </div>
             </div>
           ))}
@@ -372,7 +372,8 @@ const steps: TeachingStep[] = [
     windowEl!: HTMLElement | null;
     cells!: HTMLElement[];
     ptrCols!: HTMLElement[];
-    updateHighlight!: any;
+    updateHighlight!: () => void;
+    ro?: ResizeObserver;
     connectedCallback() {
       this.currentLenEl = this.querySelector(".ls-current-len");
       this.maxLenEl = this.querySelector(".ls-max-len");
@@ -386,12 +387,11 @@ const steps: TeachingStep[] = [
       this.updateHighlight = () => {
         if (!lastStep || !this.windowEl) return;
         if (lastStep.l <= lastStep.r && this.cells.length > 0) {
-          const arrayRow = this.querySelector(".ls-chars");
           const leftCell = this.cells[lastStep.l];
           const rightCell = this.cells[lastStep.r];
 
-          if (arrayRow && leftCell && rightCell) {
-            const left = leftCell.offsetLeft - arrayRow.scrollLeft - 4;
+          if (leftCell && rightCell) {
+            const left = leftCell.offsetLeft - 4;
             const width =
               rightCell.offsetLeft + rightCell.offsetWidth - leftCell.offsetLeft + 8;
             this.windowEl.style.left = `${left}px`;
@@ -406,8 +406,9 @@ const steps: TeachingStep[] = [
 
       window.addEventListener("resize", this.updateHighlight);
       const arrayRow = this.querySelector(".ls-chars");
-      if (arrayRow) {
-        arrayRow.addEventListener("scroll", this.updateHighlight);
+      if (arrayRow && typeof ResizeObserver !== "undefined") {
+        this.ro = new ResizeObserver(() => this.updateHighlight());
+        this.ro.observe(arrayRow);
       }
 
       this.addEventListener("step-change", (e) => {
@@ -441,8 +442,18 @@ const steps: TeachingStep[] = [
           const lPtr = col.querySelector(".ptr-l");
           const rPtr = col.querySelector(".ptr-r");
 
-          if (lPtr) lPtr.className = `ptr ptr-l ${i === step.l ? "" : "hidden"}`;
-          if (rPtr) rPtr.className = `ptr ptr-r ${i === step.r ? "" : "hidden"}`;
+          if (lPtr) {
+            const active = i === step.l;
+            lPtr.className = `ptr ptr-l ${active ? "" : "hidden"}`;
+            if (active) lPtr.setAttribute("data-teach-target", "pointer:l");
+            else lPtr.removeAttribute("data-teach-target");
+          }
+          if (rPtr) {
+            const active = i === step.r;
+            rPtr.className = `ptr ptr-r ${active ? "" : "hidden"}`;
+            if (active) rPtr.setAttribute("data-teach-target", "pointer:r");
+            else rPtr.removeAttribute("data-teach-target");
+          }
         });
 
         this.updateHighlight();
@@ -460,12 +471,9 @@ const steps: TeachingStep[] = [
     }
 
     disconnectedCallback() {
+      this.ro?.disconnect();
       if (this.updateHighlight) {
         window.removeEventListener("resize", this.updateHighlight);
-        const arrayRow = this.querySelector(".ls-chars");
-        if (arrayRow) {
-          arrayRow.removeEventListener("scroll", this.updateHighlight);
-        }
       }
     }
   }
@@ -491,7 +499,6 @@ const steps: TeachingStep[] = [
 
   .string-container {
     position: relative;
-    padding: 0.5rem 0;
   }
 
   .window-highlight {
@@ -502,7 +509,8 @@ const steps: TeachingStep[] = [
     border: 1px solid color-mix(in srgb, var(--status-medium) 30%, transparent);
     border-radius: 4px;
     z-index: 0;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
   }
 
   .window-highlight.conflict-window {
@@ -512,13 +520,18 @@ const steps: TeachingStep[] = [
 
   .ls-chars {
     position: relative;
+    padding: 0.5rem 0.35rem;
+  }
+
+  .ls-chars .array-col {
+    position: relative;
     z-index: 1;
   }
 
   .cell-val.in-window {
     color: var(--text);
     border-color: color-mix(in srgb, var(--status-medium) 50%, transparent);
-    background: #151515;
+    background: color-mix(in srgb, var(--status-medium) 14%, var(--surface-base));
   }
 
   .cell-val.conflict {

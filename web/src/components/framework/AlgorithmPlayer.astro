@@ -328,12 +328,40 @@ const maxIndex = Math.max(0, steps.length - 1);
 
       this.syncPlayButton();
       this.syncSpeedButton();
-      // Defer initial step-change by one macrotask so sibling/wrapper custom
-      // elements finish their connectedCallback before receiving step 0.
-      this.initTimerId = window.setTimeout(() => {
-        this.initTimerId = null;
-        this.update();
-      }, 0);
+      // Ensure Step 0 is dispatched after any ancestor <*-visuals>/<*-viz> custom element
+      // finishes upgrading and attaches its `step-change` listener.
+      const pendingHosts: string[] = [];
+      for (let el = this.parentElement; el; el = el.parentElement) {
+        const tag = el.localName;
+        if (
+          (tag.endsWith("-visuals") || tag.endsWith("-viz")) &&
+          !customElements.get(tag)
+        ) {
+          pendingHosts.push(tag);
+        }
+      }
+      if (pendingHosts.length > 0) {
+        let initialized = false;
+        const dispatchInit = () => {
+          if (initialized || !this.isConnected || signal.aborted) return;
+          initialized = true;
+          if (this.initTimerId !== null) {
+            clearTimeout(this.initTimerId);
+            this.initTimerId = null;
+          }
+          this.update();
+        };
+        Promise.all(pendingHosts.map((tag) => customElements.whenDefined(tag))).then(
+          dispatchInit,
+        );
+        // Safety fallback so Step 0 still renders if a wrapper script fails to load.
+        this.initTimerId = window.setTimeout(dispatchInit, 500);
+      } else {
+        this.initTimerId = window.setTimeout(() => {
+          this.initTimerId = null;
+          this.update();
+        }, 0);
+      }
     }
 
     disconnectedCallback(): void {

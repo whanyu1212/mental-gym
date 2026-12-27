@@ -26,7 +26,6 @@ const steps: TeachingStep[] = [
     action: 'compare',
     highlights: [
       { target: 'compare-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'original-view', kind: 'focus' },
       { target: 'clean-view', kind: 'focus' },
       { target: 'orig:0', kind: 'focus' },
@@ -126,7 +125,6 @@ const steps: TeachingStep[] = [
     action: 'discard',
     highlights: [
       { target: 'skip-box', kind: 'discard' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'orig:7', kind: 'focus' },
       { target: 'orig:24', kind: 'focus' },
       { target: 'clean:4', kind: 'focus' },
@@ -267,7 +265,6 @@ const steps: TeachingStep[] = [
     action: 'confirm',
     highlights: [
       { target: 'compare-box', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
       { target: 'clean:10', kind: 'confirmed' },
       { target: 'orig:16', kind: 'confirmed' },
       { target: 'pointer:l', kind: 'focus' },
@@ -287,10 +284,6 @@ const steps: TeachingStep[] = [
       <div class="stat-box" data-teach-target="skip-box">
         <span class="stat-label">Skipped</span>
         <span class="stat-val vp-skip">none</span>
-      </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val vp-decision">-</span>
       </div>
     </div>
 
@@ -320,8 +313,8 @@ const steps: TeachingStep[] = [
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row vp-ptr-col" data-idx={i}>
-              <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? 'pointer:l' : undefined}>L</span>
-              <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? 'pointer:r' : undefined}>R</span>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-r hidden">R</span>
             </div>
           </div>
         ))}
@@ -337,18 +330,14 @@ const steps: TeachingStep[] = [
     ptrCols!: HTMLElement[];
     compareEl!: HTMLElement | null;
     skipEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     compareBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     connectedCallback() {
       this.origCells = Array.from(this.querySelectorAll(".vp-orig-cell"));
       this.cleanCells = Array.from(this.querySelectorAll(".vp-clean-cell"));
       this.ptrCols = Array.from(this.querySelectorAll(".vp-ptr-col"));
       this.compareEl = this.querySelector(".vp-compare");
       this.skipEl = this.querySelector(".vp-skip");
-      this.decisionEl = this.querySelector(".vp-decision");
       this.compareBox = this.querySelector('[data-teach-target="compare-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
@@ -361,18 +350,7 @@ const steps: TeachingStep[] = [
           this.skipEl.textContent = step.skipped ?? 'none';
         }
 
-        if (this.decisionEl) {
-          if (!step.match) {
-            this.decisionEl.textContent = 'Mismatch → not a palindrome';
-          } else if (step.isDone) {
-            this.decisionEl.textContent = 'All mirrored pairs matched';
-          } else {
-            this.decisionEl.textContent = 'Match → move both pointers inward';
-          }
-        }
-
         this.compareBox?.classList.toggle('success-box', Boolean(step.isDone));
-        this.decisionBox?.classList.toggle('success-box', Boolean(step.isDone));
 
         this.origCells.forEach((cell, i) => {
           const valSpan = cell.querySelector(".cell-val");
@@ -415,8 +393,18 @@ const steps: TeachingStep[] = [
           const l = col.querySelector(".ptr-l");
           const r = col.querySelector(".ptr-r");
 
-          if (l) l.className = `ptr ptr-l ${i === step.l ? "" : "hidden"}`;
-          if (r) r.className = `ptr ptr-r ${i === step.r ? "" : "hidden"}`;
+          if (l) {
+            const active = i === step.l;
+            l.className = `ptr ptr-l ${active ? "" : "hidden"}`;
+            if (active) l.setAttribute("data-teach-target", "pointer:l");
+            else l.removeAttribute("data-teach-target");
+          }
+          if (r) {
+            const active = i === step.r;
+            r.className = `ptr ptr-r ${active ? "" : "hidden"}`;
+            if (active) r.setAttribute("data-teach-target", "pointer:r");
+            else r.removeAttribute("data-teach-target");
+          }
         });
       });
     }
@@ -455,9 +443,11 @@ const steps: TeachingStep[] = [
   }
 
   .non-alphanumeric {
-    background: #111 !important;
-    border-color: #333 !important;
-    color: #555 !important;
+    background: var(--surface-strong) !important;
+    border-color: var(--border) !important;
+    border-style: dashed !important;
+    color: var(--muted) !important;
+    opacity: var(--dim-soft);
   }
 
   .cell-val.active-l {
@@ -477,8 +467,8 @@ const steps: TeachingStep[] = [
   .cell-val.active-l.active-r,
   .cell-val.confirmed {
     border-color: var(--status-medium);
-    color: #e0bc5c;
-    background: var(--accent-dim);
+    color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 14%, transparent);
   }
 
   .cell-val.conflict {

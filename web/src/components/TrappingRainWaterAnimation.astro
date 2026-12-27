@@ -29,7 +29,6 @@ const steps: TeachingStep[] = [
       { target: 'max-left-box', kind: 'focus' },
       { target: 'max-right-box', kind: 'focus' },
       { target: 'total-water-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'pointer:l', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
       { target: 'bar:0', kind: 'focus' },
@@ -53,8 +52,6 @@ const steps: TeachingStep[] = [
     invariant: 'Processing one side finalizes the water for that index forever.',
     action: 'write',
     highlights: [
-      { target: 'decision-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
       { target: 'max-left-box', kind: 'write' },
       { target: 'current-index-box', kind: 'focus' },
       { target: 'bar:1', kind: 'focus' },
@@ -78,8 +75,6 @@ const steps: TeachingStep[] = [
     invariant: 'The smaller boundary decides which side is ready to compute.',
     action: 'write',
     highlights: [
-      { target: 'decision-box', kind: 'focus' },
-      { target: 'formula-box', kind: 'derive' },
       { target: 'max-right-box', kind: 'write' },
       { target: 'current-index-box', kind: 'focus' },
       { target: 'bar:10', kind: 'focus' },
@@ -103,7 +98,6 @@ const steps: TeachingStep[] = [
     invariant: 'Any dip below the active smaller boundary traps exactly the difference.',
     action: 'confirm',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
       { target: 'total-water-box', kind: 'confirmed' },
       { target: 'water:2', kind: 'confirmed' },
       { target: 'bar:2', kind: 'focus' },
@@ -128,7 +122,6 @@ const steps: TeachingStep[] = [
     action: 'write',
     highlights: [
       { target: 'max-left-box', kind: 'write' },
-      { target: 'formula-box', kind: 'derive' },
       { target: 'bar:3', kind: 'focus' },
       { target: 'current-index-box', kind: 'focus' },
     ],
@@ -150,7 +143,6 @@ const steps: TeachingStep[] = [
     invariant: 'Once an index is processed, its water amount never changes later.',
     action: 'confirm',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
       { target: 'total-water-box', kind: 'confirmed' },
       { target: 'water:9', kind: 'confirmed' },
       { target: 'bar:9', kind: 'focus' },
@@ -174,7 +166,6 @@ const steps: TeachingStep[] = [
     invariant: 'Zero trapped water happens whenever the current bar meets or exceeds the active max.',
     action: 'compare',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
       { target: 'max-right-box', kind: 'focus' },
       { target: 'bar:8', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
@@ -198,7 +189,6 @@ const steps: TeachingStep[] = [
     action: 'write',
     highlights: [
       { target: 'max-right-box', kind: 'write' },
-      { target: 'formula-box', kind: 'derive' },
       { target: 'bar:7', kind: 'focus' },
       { target: 'pointer:r', kind: 'focus' },
     ],
@@ -220,7 +210,6 @@ const steps: TeachingStep[] = [
     invariant: 'The running total always equals the sum of all finalized water columns so far.',
     action: 'confirm',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
       { target: 'total-water-box', kind: 'confirmed' },
       { target: 'water:4', kind: 'confirmed' },
       { target: 'bar:4', kind: 'focus' },
@@ -244,7 +233,6 @@ const steps: TeachingStep[] = [
     invariant: 'Water added at one index depends only on the active boundary and that bar’s height.',
     action: 'confirm',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
       { target: 'total-water-box', kind: 'confirmed' },
       { target: 'water:5', kind: 'confirmed' },
       { target: 'bar:5', kind: 'focus' },
@@ -268,7 +256,6 @@ const steps: TeachingStep[] = [
     invariant: 'The total is monotonically non-decreasing as we finalize more indices.',
     action: 'confirm',
     highlights: [
-      { target: 'formula-box', kind: 'derive' },
       { target: 'total-water-box', kind: 'confirmed' },
       { target: 'water:6', kind: 'confirmed' },
       { target: 'bar:6', kind: 'focus' },
@@ -293,8 +280,6 @@ const steps: TeachingStep[] = [
     action: 'confirm',
     highlights: [
       { target: 'total-water-box', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
-      { target: 'formula-box', kind: 'confirmed' },
       { target: 'max-left-box', kind: 'confirmed' },
       { target: 'max-right-box', kind: 'confirmed' },
     ],
@@ -321,43 +306,37 @@ const steps: TeachingStep[] = [
         <span class="stat-label">Total Water</span>
         <span class="stat-val tw-water">0</span>
       </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val tw-decision">-</span>
-      </div>
-      <div class="stat-box" data-teach-target="formula-box">
-        <span class="stat-label">Water Formula</span>
-        <span class="stat-val tw-formula">-</span>
-      </div>
     </div>
 
     <div class="anim-row">
       <p class="anim-label">Elevation Map (Two Pointers)</p>
-      <div class="chart-container">
-        <div class="bars-row">
-          {h.map((height, idx) => (
-            <div class="bar-col">
-              <div class="bar-wrapper">
-                <div
-                  class="water-block tw-water-block"
-                  data-idx={idx}
-                  data-teach-target={`water:${idx}`}
-                  style={`height: 0%; bottom: ${(height / maxH) * 100}%;`}
-                ></div>
-                <div
-                  class="solid-block tw-solid-block"
-                  data-idx={idx}
-                  data-teach-target={`bar:${idx}`}
-                  style={`height: ${(height / maxH) * 100}%`}
-                ></div>
+      <div class="chart-scroll">
+        <div class="chart-container">
+          <div class="bars-row">
+            {h.map((height, idx) => (
+              <div class="bar-col">
+                <div class="bar-wrapper">
+                  <div
+                    class="water-block tw-water-block"
+                    data-idx={idx}
+                    data-teach-target={`water:${idx}`}
+                    style={`height: 0%; bottom: ${(height / maxH) * 100}%;`}
+                  ></div>
+                  <div
+                    class="solid-block tw-solid-block"
+                    data-idx={idx}
+                    data-teach-target={`bar:${idx}`}
+                    style={`height: ${(height / maxH) * 100}%`}
+                  ></div>
+                </div>
+                <span class="bar-idx">{height}</span>
+                <div class="pointer-container tw-ptr-col" data-idx={idx}>
+                  <span class="ptr ptr-l hidden">L</span>
+                  <span class="ptr ptr-r hidden">R</span>
+                </div>
               </div>
-              <span class="bar-idx">{height}</span>
-              <div class="pointer-container tw-ptr-col" data-idx={idx}>
-                <span class="ptr ptr-l hidden" data-teach-target={idx === 0 ? 'pointer:l' : undefined}>L</span>
-                <span class="ptr ptr-r hidden" data-teach-target={idx === 0 ? 'pointer:r' : undefined}>R</span>
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -370,16 +349,12 @@ const steps: TeachingStep[] = [
     maxrEl!: HTMLElement | null;
     indexEl!: HTMLElement | null;
     waterEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
-    formulaEl!: HTMLElement | null;
     waterBlocks!: HTMLElement[];
     solidBlocks!: HTMLElement[];
     ptrs!: HTMLElement[];
     maxLeftBox!: HTMLElement | null;
     maxRightBox!: HTMLElement | null;
     totalWaterBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
-    formulaBox!: HTMLElement | null;
     connectedCallback() {
       // These live in the frontmatter, which runs at build time; the client
       // script cannot see them, so they arrive through data attributes.
@@ -388,16 +363,12 @@ const steps: TeachingStep[] = [
       this.maxrEl = this.querySelector(".tw-maxr");
       this.indexEl = this.querySelector(".tw-index");
       this.waterEl = this.querySelector(".tw-water");
-      this.decisionEl = this.querySelector(".tw-decision");
-      this.formulaEl = this.querySelector(".tw-formula");
       this.waterBlocks = Array.from(this.querySelectorAll(".tw-water-block"));
       this.solidBlocks = Array.from(this.querySelectorAll(".tw-solid-block"));
       this.ptrs = Array.from(this.querySelectorAll(".tw-ptr-col"));
       this.maxLeftBox = this.querySelector('[data-teach-target="max-left-box"]');
       this.maxRightBox = this.querySelector('[data-teach-target="max-right-box"]');
       this.totalWaterBox = this.querySelector('[data-teach-target="total-water-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
-      this.formulaBox = this.querySelector('[data-teach-target="formula-box"]');
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
@@ -411,23 +382,8 @@ const steps: TeachingStep[] = [
               : String(step.currentIndex);
         }
         if (this.waterEl) this.waterEl.textContent = String(step.totalWater);
-        if (this.formulaEl) this.formulaEl.textContent = step.formula ?? '-';
-
-        if (this.decisionEl) {
-          if (step.processedSide === 'left') {
-            this.decisionEl.textContent = 'maxL < maxR → process left';
-          } else if (step.processedSide === 'right') {
-            this.decisionEl.textContent = 'maxL ≥ maxR → process right';
-          } else if (step.processedSide === 'done') {
-            this.decisionEl.textContent = 'Pointers met — finished';
-          } else {
-            this.decisionEl.textContent = 'Compare boundaries first';
-          }
-        }
 
         this.totalWaterBox?.classList.toggle('success-box', step.processedSide === 'done');
-        this.decisionBox?.classList.toggle('success-box', step.processedSide === 'done');
-        this.formulaBox?.classList.toggle('success-box', step.processedSide === 'done');
         this.maxLeftBox?.classList.toggle('success-box', step.processedSide === 'done');
         this.maxRightBox?.classList.toggle('success-box', step.processedSide === 'done');
 
@@ -435,8 +391,18 @@ const steps: TeachingStep[] = [
           const l = col.querySelector(".ptr-l");
           const r = col.querySelector(".ptr-r");
 
-          if (l) l.className = `ptr ptr-l ${idx === step.l ? "" : "hidden"}`;
-          if (r) r.className = `ptr ptr-r ${idx === step.r ? "" : "hidden"}`;
+          if (l) {
+            const active = idx === step.l;
+            l.className = `ptr ptr-l ${active ? "" : "hidden"}`;
+            if (active) l.setAttribute("data-teach-target", "pointer:l");
+            else l.removeAttribute("data-teach-target");
+          }
+          if (r) {
+            const active = idx === step.r;
+            r.className = `ptr ptr-r ${active ? "" : "hidden"}`;
+            if (active) r.setAttribute("data-teach-target", "pointer:r");
+            else r.removeAttribute("data-teach-target");
+          }
         });
 
         this.solidBlocks.forEach((block, idx) => {
@@ -494,12 +460,16 @@ const steps: TeachingStep[] = [
     color: var(--status-easy) !important;
   }
 
+  .chart-scroll {
+    overflow-x: auto;
+  }
+
   .chart-container {
     position: relative;
-    padding: 1rem 0;
+    padding: 1rem 0 0;
     border-bottom: 1px solid var(--border);
-    height: 150px;
-    margin-bottom: 1.5rem;
+    height: 155px;
+    min-width: 24rem;
     display: flex;
     align-items: flex-end;
   }
@@ -531,17 +501,17 @@ const steps: TeachingStep[] = [
     position: absolute;
     bottom: 0;
     width: 100%;
-    background: #2a2a2a;
-    border: 1px solid #333;
+    background: color-mix(in srgb, var(--text) 16%, var(--surface-base));
+    border: 1px solid var(--border);
     border-bottom: none;
     border-radius: 3px 3px 0 0;
-    transition: opacity 0.25s, transform 0.25s, border-color 0.25s, background 0.25s;
+    transition: opacity 0.25s, transform 0.25s, border-color 0.25s, background-color 0.25s;
   }
 
   .solid-block.active-block {
-    background: color-mix(in srgb, var(--status-medium) 75%, #2a2a2a);
-    border-color: color-mix(in srgb, var(--status-medium) 90%, #333);
-    transform: translateY(-4px);
+    background: color-mix(in srgb, var(--status-medium) 70%, var(--surface-base));
+    border-color: var(--status-medium);
+    transform: translateY(-3px);
     box-shadow: 0 0 10px color-mix(in srgb, var(--status-medium) 25%, transparent);
   }
 

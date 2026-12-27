@@ -16,8 +16,10 @@ const steps: TeachingStep[] = [
     reason: 'Divide-and-conquer reduces sorting into smaller sorted merges.',
     invariant: 'After each merge, the merged range is sorted.',
     formula: 'T(n) = 2T(n/2) + O(n)',
-    decision: 'Begin with full range [0..3].',
-    targets: ['phase-box', 'main-box', 'focus-box', 'rule-box'],
+    highlights: [
+      { target: 'phase-box', kind: 'focus' },
+      { target: 'main-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -31,8 +33,11 @@ const steps: TeachingStep[] = [
     reason: 'First recursion step divides the array into two halves.',
     invariant: 'Split preserves element order within each segment.',
     formula: 'mid = (l+r)//2',
-    decision: 'Recurse on left half.',
-    targets: ['main-0', 'main-1', 'focus-box'],
+    highlights: [
+      { target: 'main-0', kind: 'compare' },
+      { target: 'main-1', kind: 'compare' },
+      { target: 'focus-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'split',
@@ -45,8 +50,10 @@ const steps: TeachingStep[] = [
     reason: 'Single element segment is already sorted.',
     invariant: 'Base case size 1 needs no sorting.',
     formula: 'if l == r -> return',
-    decision: 'Left base case reached.',
-    targets: ['main-0', 'focus-box'],
+    highlights: [
+      { target: 'main-0', kind: 'focus' },
+      { target: 'focus-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'split',
@@ -59,8 +66,10 @@ const steps: TeachingStep[] = [
     reason: 'Second base case for left branch.',
     invariant: 'Both children are now individually sorted.',
     formula: 'size 1 is sorted',
-    decision: 'Ready to merge [5] and [2].',
-    targets: ['main-1', 'focus-box'],
+    highlights: [
+      { target: 'main-1', kind: 'focus' },
+      { target: 'focus-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -74,8 +83,11 @@ const steps: TeachingStep[] = [
     reason: 'Pick smaller head first while merging two sorted lists.',
     invariant: 'Merged range [0..1] is sorted after this step.',
     formula: 'merge two sorted arrays in O(k)',
-    decision: 'Update indices 0..1 to [2,5].',
-    targets: ['main-0', 'main-1', 'focus-box'],
+    highlights: [
+      { target: 'main-0', kind: 'write' },
+      { target: 'main-1', kind: 'write' },
+      { target: 'focus-box', kind: 'write' },
+    ],
   },
 
   {
@@ -89,8 +101,11 @@ const steps: TeachingStep[] = [
     reason: 'Process the other half recursively.',
     invariant: 'Unprocessed ranges keep original relative order.',
     formula: 'recurse on right half',
-    decision: 'Split [2..3].',
-    targets: ['main-2', 'main-3', 'focus-box'],
+    highlights: [
+      { target: 'main-2', kind: 'compare' },
+      { target: 'main-3', kind: 'compare' },
+      { target: 'focus-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'split',
@@ -103,8 +118,10 @@ const steps: TeachingStep[] = [
     reason: 'Base case reached for index 2.',
     invariant: 'Single item is sorted.',
     formula: 'size 1',
-    decision: 'Hold [3].',
-    targets: ['main-2', 'focus-box'],
+    highlights: [
+      { target: 'main-2', kind: 'focus' },
+      { target: 'focus-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'split',
@@ -117,8 +134,10 @@ const steps: TeachingStep[] = [
     reason: 'Base case reached for index 3.',
     invariant: 'Both subsegments ready to merge.',
     formula: 'size 1',
-    decision: 'Prepare merge [3] and [1].',
-    targets: ['main-3', 'focus-box'],
+    highlights: [
+      { target: 'main-3', kind: 'focus' },
+      { target: 'focus-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -132,8 +151,11 @@ const steps: TeachingStep[] = [
     reason: 'Sorted merge places 1 before 3.',
     invariant: 'Range [2..3] is now sorted.',
     formula: 'merge([3],[1]) = [1,3]',
-    decision: 'Update indices 2..3 to [1,3].',
-    targets: ['main-2', 'main-3', 'focus-box'],
+    highlights: [
+      { target: 'main-2', kind: 'write' },
+      { target: 'main-3', kind: 'write' },
+      { target: 'focus-box', kind: 'write' },
+    ],
   },
 
   {
@@ -147,8 +169,13 @@ const steps: TeachingStep[] = [
     reason: 'Merging two sorted halves gives globally sorted array.',
     invariant: 'Whole range [0..3] becomes sorted.',
     formula: 'merge([2,5],[1,3]) = [1,2,3,5]',
-    decision: 'Finish global merge.',
-    targets: ['main-0', 'main-1', 'main-2', 'main-3', 'focus-box', 'main-box'],
+    highlights: [
+      { target: 'main-0', kind: 'write' },
+      { target: 'main-1', kind: 'write' },
+      { target: 'main-2', kind: 'write' },
+      { target: 'main-3', kind: 'write' },
+      { target: 'focus-box', kind: 'write' },
+    ],
   },
   {
     phase: 'done',
@@ -161,8 +188,10 @@ const steps: TeachingStep[] = [
     reason: 'All recursive merges completed.',
     invariant: 'Final array is non-decreasing.',
     formula: '[1,2,3,5]',
-    decision: 'Return sorted array.',
-    targets: ['main-box', 'result-box'],
+    highlights: [
+      { target: 'main-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -173,10 +202,6 @@ const steps: TeachingStep[] = [
       <div class="stat-box sa-phase-box" data-teach-target="phase-box">
         <span class="stat-label">Phase</span>
         <span class="stat-val sa-phase-val">init</span>
-      </div>
-      <div class="stat-box sa-rule-box" data-teach-target="rule-box">
-        <span class="stat-label">Rule</span>
-        <span class="stat-val">split to size 1, then merge sorted halves</span>
       </div>
       <div class="stat-box sa-result-box" data-teach-target="result-box">
         <span class="stat-label">Status</span>

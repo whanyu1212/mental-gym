@@ -17,8 +17,12 @@ const steps: TeachingStep[] = [
     reason: 'Each answer is product of left side and right side values.',
     invariant: 'output[i] = prefixProduct(i) * suffixProduct(i)',
     formula: 'result[i] = (∏ left) * (∏ right)',
-    decision: 'Start left and right running products at 1.',
-    targets: ['phase-box', 'prefix-run-box', 'suffix-run-box', 'output-box'],
+    highlights: [
+      { target: 'phase-box', kind: 'focus' },
+      { target: 'prefix-run-box', kind: 'focus' },
+      { target: 'suffix-run-box', kind: 'focus' },
+      { target: 'output-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -33,8 +37,11 @@ const steps: TeachingStep[] = [
     reason: 'There are no elements to the left of index 0, so left product is 1.',
     invariant: 'prefix[i] stores product of nums[0..i-1].',
     formula: 'prefix[0] = 1',
-    decision: 'Set prefix[0] = 1.',
-    targets: ['num-0', 'prefix-0', 'phase-box'],
+    highlights: [
+      { target: 'num-0', kind: 'focus' },
+      { target: 'prefix-0', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'prefix',
@@ -48,8 +55,11 @@ const steps: TeachingStep[] = [
     reason: 'Left of index 1 is [1], product is 1.',
     invariant: 'prefix running product multiplies current number after write.',
     formula: 'prefix[1] = 1',
-    decision: 'Set prefix[1] = 1.',
-    targets: ['num-1', 'prefix-1', 'phase-box'],
+    highlights: [
+      { target: 'num-1', kind: 'focus' },
+      { target: 'prefix-1', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'prefix',
@@ -63,8 +73,11 @@ const steps: TeachingStep[] = [
     reason: 'Left of index 2 is [1,2], product is 2.',
     invariant: 'prefix values accumulate products from left to right.',
     formula: 'prefix[2] = 1*2 = 2',
-    decision: 'Set prefix[2] = 2.',
-    targets: ['num-2', 'prefix-2', 'phase-box'],
+    highlights: [
+      { target: 'num-2', kind: 'focus' },
+      { target: 'prefix-2', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'prefix',
@@ -78,24 +91,30 @@ const steps: TeachingStep[] = [
     reason: 'Left of index 3 is [1,2,3], product is 6.',
     invariant: 'After final prefix step, all left products are ready.',
     formula: 'prefix[3] = 1*2*3 = 6',
-    decision: 'Set prefix[3] = 6.',
-    targets: ['num-3', 'prefix-3', 'phase-box'],
+    highlights: [
+      { target: 'num-3', kind: 'focus' },
+      { target: 'prefix-3', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
 
   {
     phase: 'suffix',
     p: 3,
     prefix: [1, 1, 2, 6],
-    output: [1, 1, 2, 6],
+    output: [1, 1, 1, 6],
     prefixRunning: 6,
     suffixRunning: 1,
-    action: 'compare',
+    action: 'write',
     exp: 'Suffix pass: output[3] = prefix[3] * suffixRunning = 6 * 1.',
     reason: 'No elements to the right of index 3, right product is 1.',
     invariant: 'output[i] finalized when right product at i is known.',
     formula: 'output[3] = 6*1 = 6',
-    decision: 'Set output[3] = 6.',
-    targets: ['num-3', 'out-3', 'phase-box', 'output-box'],
+    highlights: [
+      { target: 'num-3', kind: 'focus' },
+      { target: 'out-3', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'suffix',
@@ -104,13 +123,16 @@ const steps: TeachingStep[] = [
     output: [1, 1, 8, 6],
     prefixRunning: 6,
     suffixRunning: 4,
-    action: 'compare',
+    action: 'write',
     exp: 'Suffix pass: output[2] = prefix[2] * suffixRunning = 2 * 4.',
     reason: 'Right side of index 2 is [4], product is 4.',
     invariant: 'suffixRunning tracks product of elements to the right.',
     formula: 'output[2] = 2*4 = 8',
-    decision: 'Set output[2] = 8.',
-    targets: ['num-2', 'out-2', 'phase-box', 'output-box'],
+    highlights: [
+      { target: 'num-2', kind: 'focus' },
+      { target: 'out-2', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'suffix',
@@ -119,13 +141,16 @@ const steps: TeachingStep[] = [
     output: [1, 12, 8, 6],
     prefixRunning: 6,
     suffixRunning: 12,
-    action: 'compare',
+    action: 'write',
     exp: 'Suffix pass: output[1] = prefix[1] * suffixRunning = 1 * 12.',
     reason: 'Right side of index 1 is [3,4], product is 12.',
     invariant: 'Each step combines precomputed left and dynamic right products.',
     formula: 'output[1] = 1*12 = 12',
-    decision: 'Set output[1] = 12.',
-    targets: ['num-1', 'out-1', 'phase-box', 'output-box'],
+    highlights: [
+      { target: 'num-1', kind: 'focus' },
+      { target: 'out-1', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
   {
     phase: 'suffix',
@@ -134,13 +159,16 @@ const steps: TeachingStep[] = [
     output: [24, 12, 8, 6],
     prefixRunning: 6,
     suffixRunning: 24,
-    action: 'compare',
+    action: 'write',
     exp: 'Suffix pass: output[0] = prefix[0] * suffixRunning = 1 * 24.',
     reason: 'Right side of index 0 is [2,3,4], product is 24.',
     invariant: 'All output positions are finalized by end of suffix pass.',
     formula: 'output[0] = 1*24 = 24',
-    decision: 'Set output[0] = 24.',
-    targets: ['num-0', 'out-0', 'phase-box', 'output-box'],
+    highlights: [
+      { target: 'num-0', kind: 'focus' },
+      { target: 'out-0', kind: 'write' },
+      { target: 'phase-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -155,8 +183,10 @@ const steps: TeachingStep[] = [
     reason: 'Each index now has product of all numbers except itself.',
     invariant: 'No division used; time O(n), extra space O(1) excluding output.',
     formula: 'result = [24,12,8,6]',
-    decision: 'Return output.',
-    targets: ['output-box', 'result-box'],
+    highlights: [
+      { target: 'output-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---

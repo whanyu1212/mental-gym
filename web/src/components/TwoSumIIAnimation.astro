@@ -26,7 +26,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'pair-box', kind: 'focus' },
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'char:0', kind: 'focus' },
       { target: 'char:3', kind: 'focus' },
       { target: 'pointer:l', kind: 'focus' },
@@ -49,7 +48,6 @@ const steps: TeachingStep[] = [
     action: 'shrink',
     highlights: [
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'char:3', kind: 'discard' },
       { target: 'pointer:r', kind: 'focus' },
     ],
@@ -71,7 +69,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'pair-box', kind: 'focus' },
       { target: 'sum-box', kind: 'compare' },
-      { target: 'decision-box', kind: 'focus' },
       { target: 'char:2', kind: 'focus' },
       { target: 'char:3', kind: 'discard' },
       { target: 'pointer:r', kind: 'focus' },
@@ -94,7 +91,6 @@ const steps: TeachingStep[] = [
     highlights: [
       { target: 'pair-box', kind: 'confirmed' },
       { target: 'sum-box', kind: 'confirmed' },
-      { target: 'decision-box', kind: 'confirmed' },
       { target: 'answer-box', kind: 'confirmed' },
       { target: 'char:0', kind: 'confirmed' },
       { target: 'char:1', kind: 'confirmed' },
@@ -137,10 +133,6 @@ const steps: TeachingStep[] = [
         <span class="stat-label">L + R Sum</span>
         <span class="stat-val ts-sum">-</span>
       </div>
-      <div class="stat-box" data-teach-target="decision-box">
-        <span class="stat-label">Decision</span>
-        <span class="stat-val ts-decision">-</span>
-      </div>
       <div class="stat-box" data-teach-target="answer-box">
         <span class="stat-label">Return Indices</span>
         <span class="stat-val ts-answer">-</span>
@@ -157,8 +149,8 @@ const steps: TeachingStep[] = [
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row ts-ptr-col" data-idx={i}>
-              <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? "pointer:l" : undefined}>L</span>
-              <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? "pointer:r" : undefined}>R</span>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-r hidden">R</span>
             </div>
           </div>
         ))}
@@ -171,24 +163,20 @@ const steps: TeachingStep[] = [
   class TwoSumIIVisuals extends HTMLElement {
     sumEl!: HTMLElement | null;
     pairEl!: HTMLElement | null;
-    decisionEl!: HTMLElement | null;
     answerEl!: HTMLElement | null;
     cells!: HTMLElement[];
     ptrCols!: HTMLElement[];
     sumBox!: HTMLElement | null;
     pairBox!: HTMLElement | null;
-    decisionBox!: HTMLElement | null;
     answerBox!: HTMLElement | null;
     connectedCallback() {
       this.sumEl = this.querySelector(".ts-sum");
       this.pairEl = this.querySelector(".ts-pair");
-      this.decisionEl = this.querySelector(".ts-decision");
       this.answerEl = this.querySelector(".ts-answer");
       this.cells = Array.from(this.querySelectorAll(".ts-cell"));
       this.ptrCols = Array.from(this.querySelectorAll(".ts-ptr-col"));
       this.sumBox = this.querySelector('[data-teach-target="sum-box"]');
       this.pairBox = this.querySelector('[data-teach-target="pair-box"]');
-      this.decisionBox = this.querySelector('[data-teach-target="decision-box"]');
       this.answerBox = this.querySelector('[data-teach-target="answer-box"]');
 
       this.addEventListener("step-change", (e) => {
@@ -202,23 +190,12 @@ const steps: TeachingStep[] = [
           this.pairEl.textContent = `[${step.leftValue}, ${step.rightValue}]`;
         }
 
-        if (this.decisionEl) {
-          if (step.relation === '>') {
-            this.decisionEl.textContent = 'Sum too large → move R left';
-          } else if (step.relation === '<') {
-            this.decisionEl.textContent = 'Sum too small → move L right';
-          } else {
-            this.decisionEl.textContent = 'Exact match found';
-          }
-        }
-
         if (this.answerEl) {
           this.answerEl.textContent = step.answer ? `[${step.answer[0]}, ${step.answer[1]}]` : '-';
         }
 
         this.sumBox?.classList.toggle("success-box", Boolean(step.found));
         this.pairBox?.classList.toggle("success-box", Boolean(step.found));
-        this.decisionBox?.classList.toggle("success-box", Boolean(step.found));
         this.answerBox?.classList.toggle("success-box", Boolean(step.answer));
 
         this.cells.forEach((cell, i) => {
@@ -237,8 +214,18 @@ const steps: TeachingStep[] = [
           const ptrL = col.querySelector(".ptr-l");
           const ptrR = col.querySelector(".ptr-r");
 
-          if (ptrL) ptrL.className = `ptr ptr-l ${i === step.l ? "" : "hidden"}`;
-          if (ptrR) ptrR.className = `ptr ptr-r ${i === step.r ? "" : "hidden"}`;
+          if (ptrL) {
+            const active = i === step.l;
+            ptrL.className = `ptr ptr-l ${active ? "" : "hidden"}`;
+            if (active) ptrL.setAttribute("data-teach-target", "pointer:l");
+            else ptrL.removeAttribute("data-teach-target");
+          }
+          if (ptrR) {
+            const active = i === step.r;
+            ptrR.className = `ptr ptr-r ${active ? "" : "hidden"}`;
+            if (active) ptrR.setAttribute("data-teach-target", "pointer:r");
+            else ptrR.removeAttribute("data-teach-target");
+          }
         });
       });
     }

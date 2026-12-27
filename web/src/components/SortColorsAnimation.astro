@@ -17,8 +17,11 @@ const steps: TeachingStep[] = [
     reason: 'Three-way partition keeps 0s left, 1s middle, 2s right in one pass.',
     invariant: '[0..low) are 0s, [low..mid) are 1s, (high..end] are 2s.',
     formula: 'while mid <= high',
-    decision: 'Start scanning from mid.',
-    targets: ['array-box', 'low-box', 'mid-box', 'high-box', 'invariant-box'],
+    highlights: [
+      { target: 'low-box', kind: 'focus' },
+      { target: 'mid-box', kind: 'focus' },
+      { target: 'high-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -33,8 +36,12 @@ const steps: TeachingStep[] = [
     reason: '2 belongs to right partition.',
     invariant: 'Unknown zone is [mid..high].',
     formula: 'if nums[mid] == 2 -> swap(mid, high), high--',
-    decision: 'Swap mid with high; do not move mid yet.',
-    targets: ['cell-0', 'cell-5', 'mid-box', 'high-box'],
+    highlights: [
+      { target: 'cell-0', kind: 'compare' },
+      { target: 'cell-5', kind: 'compare' },
+      { target: 'mid-box', kind: 'focus' },
+      { target: 'high-box', kind: 'focus' },
+    ],
   },
   {
     array: [0, 0, 2, 1, 1, 2],
@@ -48,8 +55,10 @@ const steps: TeachingStep[] = [
     reason: 'Element moved into mid is unclassified, so re-check mid.',
     invariant: 'Right side beyond high is all 2s.',
     formula: 'high = high - 1',
-    decision: 'Keep mid at 0.',
-    targets: ['cell-5', 'high-box'],
+    highlights: [
+      { target: 'cell-5', kind: 'write' },
+      { target: 'high-box', kind: 'write' },
+    ],
   },
 
   {
@@ -64,8 +73,11 @@ const steps: TeachingStep[] = [
     reason: '0 belongs to left partition.',
     invariant: 'Left side before low is all 0s.',
     formula: 'if nums[mid] == 0 -> swap(low, mid), low++, mid++',
-    decision: 'Swap low and mid, then advance both.',
-    targets: ['cell-0', 'low-box', 'mid-box'],
+    highlights: [
+      { target: 'cell-0', kind: 'compare' },
+      { target: 'low-box', kind: 'focus' },
+      { target: 'mid-box', kind: 'focus' },
+    ],
   },
   {
     array: [0, 0, 2, 1, 1, 2],
@@ -79,8 +91,10 @@ const steps: TeachingStep[] = [
     reason: 'Even no-op swaps maintain partition boundaries.',
     invariant: '[0..1) are confirmed 0s.',
     formula: 'low++, mid++',
-    decision: 'Continue scanning at mid=1.',
-    targets: ['low-box', 'mid-box'],
+    highlights: [
+      { target: 'low-box', kind: 'write' },
+      { target: 'mid-box', kind: 'write' },
+    ],
   },
 
   {
@@ -95,8 +109,11 @@ const steps: TeachingStep[] = [
     reason: 'Another 0 must join left partition.',
     invariant: 'Unknown zone shrinks as pointers move.',
     formula: 'swap(low, mid), low++, mid++',
-    decision: 'Place 0 into left region.',
-    targets: ['cell-1', 'low-box', 'mid-box'],
+    highlights: [
+      { target: 'cell-1', kind: 'compare' },
+      { target: 'low-box', kind: 'focus' },
+      { target: 'mid-box', kind: 'focus' },
+    ],
   },
   {
     array: [0, 0, 2, 1, 1, 2],
@@ -110,8 +127,10 @@ const steps: TeachingStep[] = [
     reason: 'Second 0 is now fixed in left partition.',
     invariant: '[0..2) are 0s.',
     formula: 'low=2, mid=2',
-    decision: 'Evaluate next unknown at index 2.',
-    targets: ['low-box', 'mid-box'],
+    highlights: [
+      { target: 'low-box', kind: 'write' },
+      { target: 'mid-box', kind: 'write' },
+    ],
   },
 
   {
@@ -126,8 +145,12 @@ const steps: TeachingStep[] = [
     reason: '2 should move to right partition.',
     invariant: '(high..end] remains all 2s after operation.',
     formula: 'swap(mid, high), high--',
-    decision: 'Swap index 2 and 4.',
-    targets: ['cell-2', 'cell-4', 'mid-box', 'high-box'],
+    highlights: [
+      { target: 'cell-2', kind: 'compare' },
+      { target: 'cell-4', kind: 'compare' },
+      { target: 'mid-box', kind: 'focus' },
+      { target: 'high-box', kind: 'focus' },
+    ],
   },
   {
     array: [0, 0, 1, 1, 2, 2],
@@ -141,8 +164,10 @@ const steps: TeachingStep[] = [
     reason: 'Swapped-in value at mid is unknown.',
     invariant: '(3..end] are 2s.',
     formula: 'high = 3',
-    decision: 'Re-check mid=2.',
-    targets: ['cell-4', 'high-box'],
+    highlights: [
+      { target: 'cell-4', kind: 'write' },
+      { target: 'high-box', kind: 'write' },
+    ],
   },
 
   {
@@ -157,8 +182,10 @@ const steps: TeachingStep[] = [
     reason: '1 already belongs in middle partition.',
     invariant: '[low..mid] can grow as 1s.',
     formula: 'if nums[mid] == 1 -> mid++',
-    decision: 'Advance mid only.',
-    targets: ['cell-2', 'mid-box'],
+    highlights: [
+      { target: 'cell-2', kind: 'match' },
+      { target: 'mid-box', kind: 'focus' },
+    ],
   },
   {
     array: [0, 0, 1, 1, 2, 2],
@@ -172,8 +199,10 @@ const steps: TeachingStep[] = [
     reason: 'Still middle-region value.',
     invariant: 'All elements before mid are partitioned correctly.',
     formula: 'mid++',
-    decision: 'Advance mid to 4.',
-    targets: ['cell-3', 'mid-box'],
+    highlights: [
+      { target: 'cell-3', kind: 'match' },
+      { target: 'mid-box', kind: 'focus' },
+    ],
   },
 
   {
@@ -188,8 +217,10 @@ const steps: TeachingStep[] = [
     reason: 'Unknown region is empty.',
     invariant: 'Entire array now satisfies 0s, then 1s, then 2s.',
     formula: 'loop ends when mid > high',
-    decision: 'Return sorted array.',
-    targets: ['array-box', 'result-box'],
+    highlights: [
+      { target: 'array-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
   },
 ];
 ---
@@ -197,10 +228,6 @@ const steps: TeachingStep[] = [
 <sort-colors-visuals>
   <AlgorithmPlayer title="Dutch National Flag (3-way partition)" steps={steps}>
     <div class="stats-row sc-meta-row">
-      <div class="stat-box sc-invariant-box" data-teach-target="invariant-box">
-        <span class="stat-label">Invariant</span>
-        <span class="stat-val">[0..L)=0, [L..M)=1, (H..n-1]=2</span>
-      </div>
       <div class="stat-box sc-low-box" data-teach-target="low-box">
         <span class="stat-label">low (L)</span>
         <span class="stat-val sc-low-val">0</span>
@@ -333,9 +360,9 @@ const steps: TeachingStep[] = [
   }
 
   .val-1 {
-    background: rgba(255, 255, 255, 0.05);
-    border-color: #888;
-    color: #ddd;
+    background: color-mix(in srgb, var(--text) 7%, var(--surface-base));
+    border-color: var(--muted);
+    color: var(--text);
   }
 
   .val-2 {

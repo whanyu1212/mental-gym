@@ -195,10 +195,7 @@ const steps: TeachingStep[] = [
                   <span class="cell-idx">{i}</span>
                 </div>
                 <div class="pointers-row swm-ptr-col" data-idx={i}>
-                  <span
-                    class="ptr ptr-up hidden"
-                    data-teach-target={i === 0 ? "pointer:i" : undefined}
-                  >
+                  <span class="ptr ptr-up hidden">
                     i
                   </span>
                 </div>
@@ -297,7 +294,10 @@ const steps: TeachingStep[] = [
 
         this.ptrs.forEach((col, i) => {
           const ptr = col.querySelector(".ptr-up");
-          ptr?.classList.toggle("hidden", i !== step.i);
+          const active = i === step.i;
+          ptr?.classList.toggle("hidden", !active);
+          if (active) ptr?.setAttribute("data-teach-target", "pointer:i");
+          else ptr?.removeAttribute("data-teach-target");
         });
 
         this.updateWindowHighlight();
@@ -395,7 +395,7 @@ const steps: TeachingStep[] = [
     top: 0;
     bottom: 2rem;
     background: color-mix(in srgb, var(--status-info) 8%, transparent);
-    border: 1px solid rgba(90, 130, 176, 0.3);
+    border: 1px solid color-mix(in srgb, var(--status-info) 35%, transparent);
     border-radius: 4px;
     z-index: 0;
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -442,7 +442,7 @@ const steps: TeachingStep[] = [
   }
 
   .deque-item {
-    background: #151515;
+    background: var(--surface-base);
     border: 1px solid var(--border);
     padding: 0.5rem;
     border-radius: var(--radius-xs);

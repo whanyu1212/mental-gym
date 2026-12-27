@@ -170,8 +170,8 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
     <div class="anim-row pis-string-row">
       <p class="anim-label">String s2 (Sliding Window)</p>
       <div class="string-container" data-teach-target="window-track">
-        <div class="window-highlight pis-window" data-teach-target="window"></div>
-        <div class="array-row pis-chars" style="position: relative; z-index: 1;">
+        <div class="array-row pis-chars">
+          <div class="window-highlight pis-window" data-teach-target="window"></div>
           {s2.split("").map((char, i) => (
             <div class="array-col">
               <div class="array-cell pis-cell" data-idx={i} data-teach-target={`char:${i}`}>
@@ -179,8 +179,8 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
                 <span class="cell-idx">{i}</span>
               </div>
               <div class="pointers-row pis-ptr-col" data-idx={i}>
-                <span class="ptr ptr-l hidden" data-teach-target={i === 0 ? "pointer:l" : undefined}>L</span>
-                <span class="ptr ptr-r hidden" data-teach-target={i === 0 ? "pointer:r" : undefined}>R</span>
+                <span class="ptr ptr-l hidden">L</span>
+                <span class="ptr ptr-r hidden">R</span>
               </div>
             </div>
           ))}
@@ -203,7 +203,8 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
     enteringCharEl!: HTMLElement | null;
     windowStatusBox!: HTMLElement | null;
     matchCountBox!: HTMLElement | null;
-    updateHighlight!: any;
+    updateHighlight!: () => void;
+    ro?: ResizeObserver;
     connectedCallback() {
       this.windowEl = this.querySelector(".pis-window");
       this.cells = Array.from(this.querySelectorAll(".pis-cell"));
@@ -223,12 +224,11 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
         if (!lastStep || !this.windowEl) return;
 
         if (lastStep.l <= lastStep.r && this.cells.length > 0) {
-          const arrayRow = this.querySelector(".pis-chars");
           const leftCell = this.cells[lastStep.l];
           const rightCell = this.cells[lastStep.r];
 
-          if (arrayRow && leftCell && rightCell) {
-            const left = leftCell.offsetLeft - arrayRow.scrollLeft - 4;
+          if (leftCell && rightCell) {
+            const left = leftCell.offsetLeft - 4;
             const width =
               rightCell.offsetLeft + rightCell.offsetWidth - leftCell.offsetLeft + 8;
             this.windowEl.style.left = `${left}px`;
@@ -242,6 +242,11 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
       };
 
       window.addEventListener("resize", this.updateHighlight);
+      const arrayRow = this.querySelector(".pis-chars");
+      if (arrayRow && typeof ResizeObserver !== "undefined") {
+        this.ro = new ResizeObserver(() => this.updateHighlight());
+        this.ro.observe(arrayRow);
+      }
 
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
@@ -290,8 +295,18 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
           const lPtr = col.querySelector(".ptr-l");
           const rPtr = col.querySelector(".ptr-r");
 
-          if (lPtr) lPtr.className = `ptr ptr-l ${i === step.l ? "" : "hidden"}`;
-          if (rPtr) rPtr.className = `ptr ptr-r ${i === step.r ? "" : "hidden"}`;
+          if (lPtr) {
+            const active = i === step.l;
+            lPtr.className = `ptr ptr-l ${active ? "" : "hidden"}`;
+            if (active) lPtr.setAttribute("data-teach-target", "pointer:l");
+            else lPtr.removeAttribute("data-teach-target");
+          }
+          if (rPtr) {
+            const active = i === step.r;
+            rPtr.className = `ptr ptr-r ${active ? "" : "hidden"}`;
+            if (active) rPtr.setAttribute("data-teach-target", "pointer:r");
+            else rPtr.removeAttribute("data-teach-target");
+          }
         });
 
         this.updateHighlight();
@@ -313,6 +328,7 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
     }
 
     disconnectedCallback() {
+      this.ro?.disconnect();
       if (this.updateHighlight) {
         window.removeEventListener("resize", this.updateHighlight);
       }
@@ -364,8 +380,8 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
     min-width: 8rem;
     padding: 0.85rem 1rem;
     border-radius: 16px;
-    border: 1px solid color-mix(in srgb, var(--border-primary) 80%, transparent);
-    background: color-mix(in srgb, var(--surface-secondary) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+    background: color-mix(in srgb, var(--surface-base) 78%, transparent);
     backdrop-filter: blur(16px);
     box-shadow: var(--shadow-sm);
   }
@@ -396,7 +412,16 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
 
   .string-container {
     position: relative;
-    padding: 0.5rem 0;
+  }
+
+  .pis-chars {
+    position: relative;
+    padding: 0.5rem 0.35rem;
+  }
+
+  .pis-chars .array-col {
+    position: relative;
+    z-index: 1;
   }
 
   .window-highlight {
@@ -407,7 +432,8 @@ const s1Keys = Object.keys(steps[0].s1Count).sort();
     border: 1px solid color-mix(in srgb, var(--status-info) 30%, transparent);
     border-radius: 10px;
     z-index: 0;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    pointer-events: none;
+    transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1), width 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
   }
 
   .window-highlight.success-window {
