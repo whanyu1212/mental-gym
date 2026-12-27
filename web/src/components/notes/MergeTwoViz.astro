@@ -14,11 +14,15 @@ const steps: TeachingStep[] = [
     p1: 2,
     p2: 2,
     pw: 5,
+    finalizedFrom: 6,
+    consumedAfter: 2,
+    cmp: '3 vs 6',
     arr1: [1, 2, 3, 0, 0, 0],
-    exp: 'Merge Sorted Array: nums1=[1,2,3,_,_,_] (m=3), nums2=[2,5,6] (n=3). Start p1=2, p2=2, write=5 and fill from the back.',
-    reason: 'Writing from the back uses empty spare capacity first so unread nums1 values are never overwritten.',
-    invariant: 'nums1[write + 1:] is already in final sorted order.',
-    formula: 'place max(nums1[p1], nums2[p2]) at nums1[write]; write -= 1',
+    action: 'compare',
+    exp: 'Merge Sorted Array in place: nums1 = [1, 2, 3, _, _, _], nums2 = [2, 5, 6]. Start p1 = 2, p2 = 2, W = 5 and write the larger value from the back.',
+    reason: 'Writing right-to-left fills empty spare slots first, guaranteeing W >= p1 so unread nums1 values are never overwritten.',
+    invariant: 'nums1[W+1..] is finalized in sorted order; W >= p1 at every step.',
+    formula: 'nums1[W] = max(nums1[p1], nums2[p2]);  W -= 1',
     highlights: [
       { target: 'a1:2', kind: 'focus' },
       { target: 'a2:2', kind: 'focus' },
@@ -27,83 +31,129 @@ const steps: TeachingStep[] = [
   },
   {
     id: 'step1',
-    phase: 'compare',
+    phase: 'write',
     p1: 2,
-    p2: 1,
-    pw: 4,
+    p2: 2,
+    pw: 5,
+    finalizedFrom: 5,
+    consumedAfter: 1,
+    cmp: '6 > 3 → take nums2',
     arr1: [1, 2, 3, 0, 0, 6],
-    exp: 'nums1[2]=3 vs nums2[2]=6: 6 > 3 → write 6 at nums1[5]. Move p2=1, write=4.',
+    action: 'write',
+    exp: 'Compare nums1[p1=2] = 3 vs nums2[p2=2] = 6: 6 is larger → write 6 into nums1[W=5], then decrement p2 → 1, W → 4.',
     reason: 'The largest remaining element overall belongs in the rightmost open slot.',
-    invariant: 'nums1[5:] = [6] is finalized.',
-    formula: '6 > 3 → nums1[5]=6; p2=1; write=4',
+    invariant: 'nums1[5..] = [6] is finalized.',
+    formula: '6 > 3 → nums1[5] = 6;  p2 = 1, W = 4',
     highlights: [
       { target: 'a1:2', kind: 'compare' },
       { target: 'a2:2', kind: 'confirmed' },
       { target: 'a1:5', kind: 'confirmed' },
+      { target: 'cmp-box', kind: 'write' },
     ],
   },
   {
     id: 'step2',
-    phase: 'compare',
+    phase: 'write',
     p1: 2,
-    p2: 0,
-    pw: 3,
+    p2: 1,
+    pw: 4,
+    finalizedFrom: 4,
+    consumedAfter: 0,
+    cmp: '5 > 3 → take nums2',
     arr1: [1, 2, 3, 0, 5, 6],
-    exp: 'nums1[2]=3 vs nums2[1]=5: 5 > 3 → write 5 at nums1[4]. Move p2=0, write=3.',
-    reason: '5 is still larger than nums1[2]=3, so nums2 advances again.',
-    invariant: 'nums1[4:] = [5, 6] is finalized.',
-    formula: '5 > 3 → nums1[4]=5; p2=0; write=3',
+    action: 'write',
+    exp: 'Compare nums1[p1=2] = 3 vs nums2[p2=1] = 5: 5 > 3 → write 5 into nums1[W=4], then decrement p2 → 0, W → 3.',
+    reason: '5 is still larger than nums1[2] = 3, so nums2 advances again.',
+    invariant: 'nums1[4..] = [5, 6] is finalized.',
+    formula: '5 > 3 → nums1[4] = 5;  p2 = 0, W = 3',
     highlights: [
       { target: 'a1:2', kind: 'compare' },
       { target: 'a2:1', kind: 'confirmed' },
       { target: 'a1:4', kind: 'confirmed' },
+      { target: 'cmp-box', kind: 'write' },
     ],
   },
   {
     id: 'step3',
-    phase: 'compare',
-    p1: 1,
+    phase: 'write',
+    p1: 2,
     p2: 0,
-    pw: 2,
+    pw: 3,
+    finalizedFrom: 3,
+    consumedAfter: 0,
+    cmp: '3 >= 2 → take nums1',
     arr1: [1, 2, 3, 3, 5, 6],
-    exp: 'nums1[2]=3 vs nums2[0]=2: 3 >= 2 → copy 3 into nums1[3]. Move p1=1, write=2.',
-    reason: 'nums1[2] now moves to its final slot, leaving index 2 free for a smaller value.',
-    invariant: 'nums1[3:] = [3, 5, 6] is finalized.',
-    formula: '3 >= 2 → nums1[3]=3; p1=1; write=2',
+    action: 'write',
+    exp: 'Compare nums1[p1=2] = 3 vs nums2[p2=0] = 2: 3 >= 2 → copy 3 into nums1[W=3], then decrement p1 → 1, W → 2.',
+    reason: 'Slot 2 is now free spare capacity while 3 settles into its final slot 3.',
+    invariant: 'nums1[3..] = [3, 5, 6] is finalized.',
+    formula: '3 >= 2 → nums1[3] = 3;  p1 = 1, W = 2',
     highlights: [
-      { target: 'a1:2', kind: 'confirmed' },
+      { target: 'a1:2', kind: 'compare' },
       { target: 'a2:0', kind: 'compare' },
       { target: 'a1:3', kind: 'confirmed' },
+      { target: 'cmp-box', kind: 'write' },
     ],
   },
   {
     id: 'step4',
-    phase: 'compare',
+    phase: 'write',
+    p1: 1,
+    p2: 0,
+    pw: 2,
+    finalizedFrom: 2,
+    consumedAfter: 0,
+    cmp: '2 >= 2 → take nums1',
+    arr1: [1, 2, 2, 3, 5, 6],
+    action: 'write',
+    exp: 'Compare nums1[p1=1] = 2 vs nums2[p2=0] = 2: tie → copy nums1[1] = 2 into nums1[W=2], then decrement p1 → 0, W → 1.',
+    reason: 'Breaking ties in favor of nums1 keeps p1 advancing while p2 waits.',
+    invariant: 'nums1[2..] = [2, 3, 5, 6] is finalized.',
+    formula: '2 >= 2 → nums1[2] = 2;  p1 = 0, W = 1',
+    highlights: [
+      { target: 'a1:1', kind: 'compare' },
+      { target: 'a2:0', kind: 'compare' },
+      { target: 'a1:2', kind: 'confirmed' },
+      { target: 'cmp-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'step5',
+    phase: 'write',
     p1: 0,
     p2: 0,
     pw: 1,
+    finalizedFrom: 1,
+    consumedAfter: -1,
+    cmp: '2 > 1 → take nums2',
     arr1: [1, 2, 2, 3, 5, 6],
-    exp: 'nums1[1]=2 vs nums2[0]=2: equal → place nums1[1]=2 at nums1[2]. Move p1=0, write=1.',
-    reason: 'Taking from nums1 on ties keeps p1 advancing cleanly while p2 waits.',
-    invariant: 'nums1[2:] = [2, 3, 5, 6] is finalized.',
-    formula: '2 >= 2 → nums1[2]=2; p1=0; write=1',
+    action: 'write',
+    exp: 'Compare nums1[p1=0] = 1 vs nums2[p2=0] = 2: 2 > 1 → write 2 into nums1[W=1], then p2 becomes −1 (nums2 exhausted!).',
+    reason: 'Once p2 < 0, any remaining prefix in nums1 (here nums1[0] = 1) is already in its exact sorted spot.',
+    invariant: 'Loop condition `while p2 >= 0` stops cleanly.',
+    formula: '2 > 1 → nums1[1] = 2;  p2 = −1 (stop)',
     highlights: [
+      { target: 'a1:0', kind: 'compare' },
+      { target: 'a2:0', kind: 'confirmed' },
       { target: 'a1:1', kind: 'confirmed' },
-      { target: 'a2:0', kind: 'compare' },
-      { target: 'a1:2', kind: 'confirmed' },
+      { target: 'cmp-box', kind: 'write' },
     ],
   },
   {
     id: 'done',
     phase: 'found',
-    p1: 0,
+    p1: -1,
     p2: -1,
     pw: -1,
+    finalizedFrom: 0,
+    consumedAfter: -1,
+    cmp: 'Complete',
     arr1: [1, 2, 2, 3, 5, 6],
-    exp: 'nums1[0]=1 vs nums2[0]=2: 2 > 1 → write 2 at nums1[1]. p2 becomes -1; remaining nums1[0]=1 is already in place. Done!',
-    reason: 'Once nums2 is exhausted, any prefix left in nums1 is already in sorted position.',
-    invariant: 'All m + n elements merged in place: O(m + n) time, O(1) extra space.',
-    formula: '2 > 1 → nums1[1]=2; p2=-1 → [1, 2, 2, 3, 5, 6] ✓',
+    action: 'confirm',
+    exp: 'Done! nums1 = [1, 2, 2, 3, 5, 6] merged completely in place in O(m + n) time and O(1) extra space.',
+    reason: 'Writing backward turned an O(m + n)-space merge into an O(1)-space merge.',
+    invariant: 'All m + n elements are in sorted order.',
+    formula: 'nums1 = [1, 2, 2, 3, 5, 6] ✓',
     highlights: [
       { target: 'a1:0', kind: 'confirmed' },
       { target: 'a1:1', kind: 'confirmed' },
@@ -116,15 +166,24 @@ const steps: TeachingStep[] = [
 ];
 ---
 
-<mt-viz>
+<mt-viz data-m={m}>
   <AlgorithmPlayer title="Merge Sorted Array — nums1=[1,2,3,_,_,_], nums2=[2,5,6]" steps={steps}>
+    <div class="stats-row">
+      <div class="stat-box" data-teach-target="cmp-box">
+        <span class="stat-label">Compare (p1 vs p2)</span>
+        <span class="stat-val mt-cmp">3 vs 6</span>
+      </div>
+    </div>
+
     <div class="anim-row">
-      <p class="anim-label">nums1 (green = finalized, dashed = spare/free slot)</p>
+      <p class="anim-label">nums1 (green = finalized suffix, dashed = spare/open slot)</p>
       <div class="array-row">
         {arr1.map((val, i) => (
           <div class="array-col">
-            <div class={`array-cell mt-a1-cell ${i >= m ? 'slot' : ''}`} data-idx={i} data-teach-target={`a1:${i}`}>
-              <span class="cell-val mt-a1-val">{i < m ? val : '_'}</span>
+            <div class={`array-cell mt-a1-cell ${i >= m ? 'slot' : ''}`} data-idx={i}>
+              <span class="cell-val mt-a1-val" data-teach-target={`a1:${i}`}>
+                {i < m ? val : '_'}
+              </span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row">
@@ -141,8 +200,8 @@ const steps: TeachingStep[] = [
       <div class="array-row">
         {Array.from({ length: n }, (_, i) => (
           <div class="array-col">
-            <div class="array-cell mt-a2-cell" data-idx={i} data-teach-target={`a2:${i}`}>
-              <span class="cell-val">{arr2[i]}</span>
+            <div class="array-cell mt-a2-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`a2:${i}`}>{arr2[i]}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row">
@@ -161,36 +220,42 @@ const steps: TeachingStep[] = [
     a1Vals!: HTMLElement[];
     a2Cells!: HTMLElement[];
     ptrs!: HTMLElement[];
+    cmpEl!: HTMLElement | null;
     connectedCallback() {
+      const m = Number(this.dataset.m ?? '3');
       this.a1Cells = Array.from(this.querySelectorAll('.mt-a1-cell'));
       this.a1Vals = Array.from(this.querySelectorAll('.mt-a1-val'));
       this.a2Cells = Array.from(this.querySelectorAll('.mt-a2-cell'));
       this.ptrs = Array.from(this.querySelectorAll('[data-mt-ptr]'));
+      this.cmpEl = this.querySelector('.mt-cmp');
 
       this.addEventListener('step-change', (e) => {
         const step = e.detail.step;
+        if (this.cmpEl) this.cmpEl.textContent = step.cmp ?? '—';
 
+        const finalizedFrom: number = step.finalizedFrom ?? 6;
         if (Array.isArray(step.arr1) && this.a1Vals.length === step.arr1.length) {
           step.arr1.forEach((v: number, i: number) => {
-            const isUnusedCapacity = i >= 3 && i <= step.pw && step.phase !== 'found';
+            const isUnusedCapacity = i >= m && i < finalizedFrom;
             this.a1Vals[i].textContent = isUnusedCapacity ? '_' : String(v);
           });
         }
 
         this.a1Cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
-          const isOpenSlot = step.phase !== 'found' && i > step.p1 && i <= step.pw;
+          const isOpenSlot = step.phase !== 'found' && i > step.p1 && i < finalizedFrom;
           cell.className = 'array-cell mt-a1-cell' + (isOpenSlot ? ' slot' : '');
-          if (step.phase === 'found' || i > step.pw) cell.classList.add('finalized');
+          if (step.phase === 'found' || i >= finalizedFrom) cell.classList.add('finalized');
           else if (i === step.pw) cell.classList.add('write-ptr');
           else if (i === step.p1) cell.classList.add('p1-ptr');
         });
 
+        const consumedAfter: number = step.consumedAfter ?? 2;
         this.a2Cells.forEach((cell) => {
           const i = parseInt(cell.dataset.idx ?? '0', 10);
           cell.className = 'array-cell mt-a2-cell';
           if (i === step.p2) cell.classList.add('p2-ptr');
-          else if (i > step.p2) cell.classList.add('consumed');
+          else if (i > consumedAfter) cell.classList.add('consumed');
         });
 
         this.ptrs.forEach((el) => {
@@ -242,7 +307,7 @@ const steps: TeachingStep[] = [
   .mt-a1-cell.write-ptr .cell-val {
     border-color: var(--status-medium);
     color: var(--status-medium);
-    background: rgba(255, 192, 30, 0.08);
+    background: color-mix(in srgb, var(--status-medium) 12%, transparent);
     transform: translateY(-4px);
   }
 

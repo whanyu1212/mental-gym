@@ -1,0 +1,317 @@
+---
+import AlgorithmPlayer from '../../framework/AlgorithmPlayer.astro';
+import type { LinkedListAnimSpec } from '../../../lib/teaching/noteAnimTypes';
+
+interface Props {
+  spec: LinkedListAnimSpec;
+}
+
+const { spec } = Astro.props;
+---
+
+<note-ll-player>
+  <AlgorithmPlayer title={spec.title} steps={spec.steps}>
+    <div class="stats-row nll-stats"></div>
+
+    <div class="anim-row nll-panel">
+      <p class="anim-label nll-lane1-lbl">{spec.caption ?? 'Linked List'}</p>
+      <div class="nll-chain nll-lane1"></div>
+      <div class="nll-cycle-bar hidden">
+        <span class="nll-cycle-icon">↩</span>
+        <span class="nll-cycle-text"></span>
+      </div>
+    </div>
+
+    <div class="anim-row nll-panel nll-lane2-wrap hidden">
+      <p class="anim-label nll-lane2-lbl">Secondary</p>
+      <div class="nll-chain nll-lane2"></div>
+    </div>
+
+    <div class="anim-row nll-aux-wrap hidden">
+      <p class="anim-label nll-aux-lbl">Aux</p>
+      <div class="hashmap-row nll-aux"></div>
+    </div>
+  </AlgorithmPlayer>
+</note-ll-player>
+
+<script>
+  import type { LLStep, LLNodeItem, StatItem } from '../../../lib/teaching/noteAnimTypes';
+  import { escapeHtml } from '../../../lib/teaching/escapeHtml';
+
+  class NoteLLPlayer extends HTMLElement {
+    statsEl!: HTMLElement | null;
+    lane1Lbl!: HTMLElement | null;
+    defaultLane1Label = 'Linked List';
+    lane1El!: HTMLElement | null;
+    cycleBar!: HTMLElement | null;
+    cycleText!: HTMLElement | null;
+    lane2Wrap!: HTMLElement | null;
+    lane2Lbl!: HTMLElement | null;
+    lane2El!: HTMLElement | null;
+    auxWrap!: HTMLElement | null;
+    auxLbl!: HTMLElement | null;
+    auxEl!: HTMLElement | null;
+    ac?: AbortController;
+
+    connectedCallback() {
+      this.ac?.abort();
+      this.ac = new AbortController();
+      this.statsEl = this.querySelector('.nll-stats');
+      this.lane1Lbl = this.querySelector('.nll-lane1-lbl');
+      this.defaultLane1Label = this.lane1Lbl?.textContent ?? 'Linked List';
+      this.lane1El = this.querySelector('.nll-lane1');
+      this.cycleBar = this.querySelector('.nll-cycle-bar');
+      this.cycleText = this.querySelector('.nll-cycle-text');
+      this.lane2Wrap = this.querySelector('.nll-lane2-wrap');
+      this.lane2Lbl = this.querySelector('.nll-lane2-lbl');
+      this.lane2El = this.querySelector('.nll-lane2');
+      this.auxWrap = this.querySelector('.nll-aux-wrap');
+      this.auxLbl = this.querySelector('.nll-aux-lbl');
+      this.auxEl = this.querySelector('.nll-aux');
+
+      const renderChain = (el: HTMLElement | null, nodes: LLNodeItem[]) => {
+        if (!el) return;
+        el.innerHTML = nodes
+          .map((node, i) => {
+            const ptrs = (node.pointers ?? [])
+              .map((p) => `<span class="ptr nll-ptr">${escapeHtml(p)}</span>`)
+              .join('');
+            const arrow =
+              i < nodes.length - 1
+                ? `<span class="nll-arrow ${node.cutAfter ? 'is-cut' : ''}">${node.cutAfter ? '×' : '→'}</span>`
+                : '';
+            return (
+              `<div class="nll-col">` +
+              `<div class="nll-node state-${escapeHtml(node.state ?? 'default')}">${escapeHtml(node.val)}</div>` +
+              (node.sub ? `<span class="nll-sub">${escapeHtml(node.sub)}</span>` : '') +
+              `<div class="pointers-row nll-ptrs">${ptrs}</div>` +
+              `</div>${arrow}`
+            );
+          })
+          .join('');
+      };
+
+      this.addEventListener('step-change', (e: Event) => {
+        const s = (e as CustomEvent<{ step: LLStep }>).detail.step;
+
+        if (this.statsEl) {
+          const stats: StatItem[] = s.stats ?? [];
+          this.statsEl.innerHTML = stats
+            .map(
+              (st) =>
+                `<div class="stat-box nll-stat tone-${escapeHtml(st.tone ?? 'default')}">` +
+                `<span class="stat-label">${escapeHtml(st.label)}</span>` +
+                `<span class="stat-val">${escapeHtml(st.value)}</span>` +
+                `</div>`,
+            )
+            .join('');
+        }
+
+        if (this.lane1Lbl) this.lane1Lbl.textContent = s.laneLabel ?? this.defaultLane1Label;
+        renderChain(this.lane1El, s.nodes ?? []);
+
+        if (this.cycleBar && this.cycleText) {
+          if (s.cycleTo !== undefined && s.cycleTo !== null) {
+            this.cycleBar.classList.remove('hidden');
+            this.cycleText.textContent =
+              s.cycleLabel ?? `tail.next loops back to index ${s.cycleTo}`;
+          } else {
+            this.cycleBar.classList.add('hidden');
+          }
+        }
+
+        if (this.lane2Wrap) {
+          if (s.secondNodes && s.secondNodes.length > 0) {
+            this.lane2Wrap.classList.remove('hidden');
+            if (this.lane2Lbl) this.lane2Lbl.textContent = s.secondLaneLabel ?? 'List 2';
+            renderChain(this.lane2El, s.secondNodes);
+          } else {
+            this.lane2Wrap.classList.add('hidden');
+          }
+        }
+
+        if (this.auxWrap && this.auxEl) {
+          if (!s.auxItems || s.auxItems.length === 0) {
+            this.auxWrap.classList.add('hidden');
+          } else {
+            this.auxWrap.classList.remove('hidden');
+            if (this.auxLbl) this.auxLbl.textContent = s.auxLabel ?? 'State';
+            this.auxEl.innerHTML = s.auxItems
+              .map(
+                (it) =>
+                  `<span class="hashmap-entry nll-aux-${escapeHtml(it.tone ?? 'default')}">${escapeHtml(it.text)}</span>`,
+              )
+              .join('');
+          }
+        }
+      }, { signal: this.ac.signal });
+    }
+
+    disconnectedCallback() {
+      this.ac?.abort();
+    }
+  }
+
+  if (!customElements.get('note-ll-player')) {
+    customElements.define('note-ll-player', NoteLLPlayer);
+  }
+</script>
+
+<style>
+  note-ll-player { display: block; }
+
+  .nll-stats {
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .nll-stats :global(.nll-stat .stat-val) { font-size: var(--fs-fine); }
+  .nll-stats :global(.tone-accent .stat-val) { color: var(--accent); }
+  .nll-stats :global(.tone-easy) {
+    border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, transparent);
+  }
+  .nll-stats :global(.tone-easy .stat-val) { color: var(--status-easy); }
+  .nll-stats :global(.tone-info .stat-val) { color: var(--status-info); }
+  .nll-stats :global(.tone-hard) {
+    border-color: color-mix(in srgb, var(--status-hard) 55%, transparent);
+    background: color-mix(in srgb, var(--status-hard) 10%, transparent);
+  }
+  .nll-stats :global(.tone-hard .stat-val) { color: var(--status-hard); }
+
+  .nll-panel {
+    padding: 0.75rem 0.9rem;
+    margin-bottom: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+  }
+
+  .nll-lane2-wrap.hidden,
+  .nll-aux-wrap.hidden,
+  .nll-cycle-bar.hidden { display: none; }
+
+  .nll-chain {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.3rem;
+    overflow-x: auto;
+    padding: 0.35rem 0;
+  }
+
+  .nll-chain :global(.nll-col) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+  }
+
+  .nll-chain :global(.nll-node) {
+    min-width: 2.6rem;
+    height: 2.5rem;
+    padding: 0 0.45rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-strong);
+    font-family: var(--font-mono);
+    font-size: var(--fs-sm);
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .nll-chain :global(.nll-node.state-active) {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+  }
+
+  .nll-chain :global(.nll-node.state-confirmed) {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 16%, var(--surface-strong));
+    color: var(--status-easy);
+  }
+
+  .nll-chain :global(.nll-node.state-compare) {
+    border-color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 14%, var(--surface-strong));
+    color: var(--status-info);
+  }
+
+  .nll-chain :global(.nll-node.state-write) {
+    border-color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 14%, var(--surface-strong));
+    color: var(--status-medium);
+  }
+
+  .nll-chain :global(.nll-node.state-discard) {
+    border-style: dashed;
+    border-color: var(--status-hard);
+    color: var(--status-hard);
+    opacity: 0.65;
+  }
+
+  .nll-chain :global(.nll-node.state-visited) { opacity: var(--dim-soft); }
+  .nll-chain :global(.nll-node.state-muted) { opacity: var(--dim-hard); }
+
+  .nll-chain :global(.nll-sub) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--muted);
+  }
+
+  .nll-chain :global(.nll-ptrs) {
+    min-height: 1.35rem;
+    justify-content: center;
+  }
+
+  .nll-chain :global(.nll-ptr) {
+    background: color-mix(in srgb, var(--accent) 20%, transparent);
+    color: var(--accent);
+    padding: 0 0.35rem;
+  }
+
+  .nll-chain :global(.nll-arrow) {
+    margin-top: 0.65rem;
+    font-family: var(--font-mono);
+    color: var(--muted);
+  }
+
+  .nll-chain :global(.nll-arrow.is-cut) {
+    color: var(--status-hard);
+    font-weight: 700;
+  }
+
+  .nll-cycle-bar {
+    margin-top: 0.45rem;
+    padding: 0.35rem 0.65rem;
+    border-radius: var(--radius-xs);
+    border: 1px dashed color-mix(in srgb, var(--status-medium) 55%, transparent);
+    background: color-mix(in srgb, var(--status-medium) 8%, transparent);
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    color: var(--status-medium);
+    text-align: center;
+  }
+
+  .nll-aux :global(.nll-aux-active) {
+    border-color: var(--accent) !important;
+    color: var(--accent) !important;
+    background: var(--accent-dim) !important;
+  }
+
+  .nll-aux :global(.nll-aux-confirmed) {
+    border-color: var(--status-easy) !important;
+    color: var(--status-easy) !important;
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent) !important;
+  }
+
+  .nll-aux :global(.nll-aux-discard) {
+    border-color: var(--status-hard) !important;
+    color: var(--status-hard) !important;
+    text-decoration: line-through;
+  }
+</style>

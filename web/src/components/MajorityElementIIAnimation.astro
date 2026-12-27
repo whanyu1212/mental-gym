@@ -2,7 +2,10 @@
 import type { TeachingStep } from '../lib/teaching/types';
 import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
 
-const nums = [1, 1, 1, 2, 2, 2, 3];
+// nums = [1, 1, 1, 2, 3, 4, 4] (n = 7, threshold > 2):
+// - Pass 1 exercises triple-cancellation (i=4: 3 drops cnt2 to 0) AND candidate takeover (i=5: 4 replaces 2)!
+// - Pass 2 proves WHY verification is mandatory: count(1) = 3 > 2 (KEPT), count(4) = 2 <= 2 (REJECTED!).
+const nums = [1, 1, 1, 2, 3, 4, 4];
 const threshold = Math.floor(nums.length / 3);
 
 const steps: TeachingStep[] = [
@@ -17,12 +20,10 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'write',
-    exp: 'Start Pass 1: initialize two empty candidate slots with zero votes. Any element appearing more than floor(7 / 3) = 2 times must survive.',
-    reason:
-      'At most two values can appear more than n/3 times, so track two candidate slots.',
-    invariant:
-      'After processing any prefix, all non-candidate values can be paired away against candidate votes.',
-    formula: 'candidate slots = 2, threshold = floor(n / 3) = 2',
+    exp: 'Pass 1: track at most TWO candidate slots (at most 2 values can appear > ⌊7/3⌋ = 2 times). Any outsider cancels 1 vote from BOTH candidates as a triple.',
+    reason: 'Removing triples of 3 distinct elements never changes which values appear > n/3 times.',
+    invariant: 'Any true > n/3 element must survive Pass 1, but a survivor is NOT guaranteed to exceed n/3 until Pass 2 verifies it.',
+    formula: 'slots = 2,  threshold = ⌊n / 3⌋ = 2',
     highlights: [
       { target: 'phase', kind: 'focus' },
       { target: 'c1-box', kind: 'focus' },
@@ -41,10 +42,10 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'write',
-    exp: 'i = 0, value 1: slot 1 is empty (count1 = 0), so adopt 1 as candidate1 with count1 = 1.',
-    reason: 'count1 is zero, so fill slot 1 with the current number.',
-    invariant: 'A zero count means that slot can safely adopt a new candidate.',
-    formula: 'if count1 == 0 -> candidate1 = x, count1 = 1',
+    exp: 'i = 0, val = 1: slot 1 is empty (cnt1 = 0) → adopt c1 = 1 with cnt1 = 1.',
+    reason: 'An empty slot adopts the current value.',
+    invariant: 'c1 = 1 (cnt1 = 1).',
+    formula: 'cnt1 == 0 → c1 = 1, cnt1 = 1',
     slot: 'c1',
     highlights: [
       { target: 'cell-0', kind: 'write' },
@@ -63,14 +64,13 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'expand',
-    exp: 'i = 1, value 1: matches candidate1, so increment count1 to 2.',
-    reason: 'Current value matches candidate1, so candidate1 gains one vote.',
-    invariant: 'Matching a candidate increases only that candidate counter.',
-    formula: 'x == candidate1 -> count1++',
+    exp: 'i = 1, val = 1: matches c1 → increment cnt1 to 2.',
+    reason: 'Matching candidate 1 adds a net vote.',
+    invariant: 'c1 = 1 (cnt1 = 2).',
+    formula: 'x == c1 → cnt1 = 2',
     slot: 'c1',
     highlights: [
       { target: 'cell-1', kind: 'match' },
-      { target: 'c1-box', kind: 'focus' },
       { target: 'cnt1-box', kind: 'write' },
     ],
   },
@@ -85,14 +85,13 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'expand',
-    exp: 'i = 2, value 1: matches candidate1 again, raising count1 to 3.',
-    reason: 'Another match for candidate1; continue accumulating vote balance.',
-    invariant: 'Frequent elements preserve positive vote balance over time.',
-    formula: 'x == candidate1 -> count1++',
+    exp: 'i = 2, val = 1: matches c1 again → cnt1 climbs to 3.',
+    reason: 'Candidate 1 builds a strong vote cushion.',
+    invariant: 'c1 = 1 (cnt1 = 3).',
+    formula: 'x == c1 → cnt1 = 3',
     slot: 'c1',
     highlights: [
       { target: 'cell-2', kind: 'match' },
-      { target: 'c1-box', kind: 'focus' },
       { target: 'cnt1-box', kind: 'write' },
     ],
   },
@@ -107,10 +106,10 @@ const steps: TeachingStep[] = [
     v1: 0,
     v2: 0,
     action: 'write',
-    exp: 'i = 3, value 2: does not match candidate1 and count2 is 0, so adopt 2 as candidate2 with count2 = 1.',
-    reason: 'No match with candidate1 and count2 is zero, so fill slot 2.',
-    invariant: 'Second empty slot absorbs a new potential majority candidate.',
-    formula: 'if count2 == 0 -> candidate2 = x, count2 = 1',
+    exp: 'i = 3, val = 2: differs from c1 and cnt2 == 0 → adopt c2 = 2 with cnt2 = 1.',
+    reason: 'Slot 2 is empty, so 2 takes candidate slot 2.',
+    invariant: 'c1 = 1 (3), c2 = 2 (1).',
+    formula: 'cnt2 == 0 → c2 = 2, cnt2 = 1',
     slot: 'c2',
     highlights: [
       { target: 'cell-3', kind: 'write' },
@@ -121,289 +120,170 @@ const steps: TeachingStep[] = [
   {
     phase: 1,
     i: 4,
-    current: 2,
+    current: 3,
     c1: 1,
     c2: 2,
-    cnt1: 3,
-    cnt2: 2,
+    cnt1: 2,
+    cnt2: 0,
     v1: 0,
     v2: 0,
-    action: 'expand',
-    exp: 'i = 4, value 2: matches candidate2, so increment count2 to 2.',
-    reason: 'Current value matches candidate2, so candidate2 gains a vote.',
-    invariant: 'Votes for each candidate are tracked independently.',
-    formula: 'x == candidate2 -> count2++',
-    slot: 'c2',
+    action: 'discard',
+    exp: 'i = 4, val = 3: outsider! Matches neither c1 (1) nor c2 (2) → triple-cancel (1, 2, 3): cnt1 drops 3 → 2, cnt2 drops 1 → 0!',
+    reason: 'Discarding the triple {1, 2, 3} removes one vote from each slot; slot 2 is now open for takeover.',
+    invariant: 'c1 = 1 (2), c2 = 2 (0 — vacated!).',
+    formula: 'x ∉ {1, 2} → cnt1-- (2), cnt2-- (0)',
+    slot: 'both',
+    callout: {
+      title: 'Triple Cancellation',
+      body: 'Value 3 cancels one vote from c1 (1) and one from c2 (2), dropping cnt2 to 0 so slot 2 can be replaced next.',
+      tone: 'warning',
+    },
     highlights: [
-      { target: 'cell-4', kind: 'match' },
-      { target: 'c2-box', kind: 'focus' },
-      { target: 'cnt2-box', kind: 'write' },
+      { target: 'cell-4', kind: 'discard' },
+      { target: 'cnt1-box', kind: 'discard' },
+      { target: 'cnt2-box', kind: 'discard' },
     ],
   },
   {
     phase: 1,
     i: 5,
-    current: 2,
+    current: 4,
     c1: 1,
-    c2: 2,
-    cnt1: 3,
-    cnt2: 3,
+    c2: 4,
+    cnt1: 2,
+    cnt2: 1,
     v1: 0,
     v2: 0,
-    action: 'expand',
-    exp: 'i = 5, value 2: matches candidate2 again, raising count2 to 3.',
-    reason: 'Another match with candidate2, strengthening its vote balance.',
-    invariant: 'High-frequency numbers keep surviving cancellation pressure.',
-    formula: 'x == candidate2 -> count2++',
+    action: 'write',
+    exp: 'i = 5, val = 4: differs from c1, and cnt2 == 0 → 4 replaces 2 in slot 2! c2 = 4, cnt2 = 1.',
+    reason: 'Because cnt2 hit 0 during cancellation, slot 2 adopts the new contender 4.',
+    invariant: 'c1 = 1 (2), c2 = 4 (1).',
+    formula: 'cnt2 == 0 → c2 = 4, cnt2 = 1',
     slot: 'c2',
     highlights: [
-      { target: 'cell-5', kind: 'match' },
-      { target: 'c2-box', kind: 'focus' },
+      { target: 'cell-5', kind: 'write' },
+      { target: 'c2-box', kind: 'write' },
       { target: 'cnt2-box', kind: 'write' },
     ],
   },
   {
     phase: 1,
     i: 6,
-    current: 3,
+    current: 4,
     c1: 1,
-    c2: 2,
+    c2: 4,
     cnt1: 2,
     cnt2: 2,
     v1: 0,
     v2: 0,
-    action: 'discard',
-    exp: 'i = 6, value 3: matches neither candidate (1 or 2) while both slots are non-empty, so decrement both count1 and count2 to 2.',
-    reason:
-      'Current value matches neither candidate and both counts are positive, so cancel one vote from each.',
-    invariant:
-      'A triple (candidate1, candidate2, outsider) can be removed without changing true > n/3 answers.',
-    formula: 'x != c1 and x != c2 and count1>0 and count2>0 -> count1--, count2--',
-    slot: 'both',
+    action: 'expand',
+    exp: 'i = 6, val = 4: matches c2 → cnt2 becomes 2. Pass 1 ends with two survivors: c1 = 1 (cnt1 = 2) and c2 = 4 (cnt2 = 2).',
+    reason: 'Notice c2 = 4 survived Pass 1 only because it arrived late — we MUST verify real counts in Pass 2!',
+    invariant: 'Pass 1 survivors: {1, 4}.',
+    formula: 'x == c2 → cnt2 = 2  (Pass 1 complete)',
+    slot: 'c2',
     highlights: [
-      { target: 'cell-6', kind: 'discard' },
-      { target: 'c1-box', kind: 'discard' },
-      { target: 'c2-box', kind: 'discard' },
-      { target: 'cnt1-box', kind: 'discard' },
-      { target: 'cnt2-box', kind: 'discard' },
+      { target: 'cell-6', kind: 'match' },
+      { target: 'c1-box', kind: 'focus' },
+      { target: 'c2-box', kind: 'focus' },
     ],
   },
   {
     phase: 2,
     i: -1,
-    vi: -1,
-    current: null,
+    verifyTarget: 1,
     c1: 1,
-    c2: 2,
+    c2: 4,
     cnt1: 2,
     cnt2: 2,
-    v1: 0,
+    v1: 3,
     v2: 0,
-    action: 'compare',
-    exp: 'Start Pass 2: count the actual occurrences of surviving candidates 1 and 2 across the array.',
-    reason:
-      'Pass 1 only gives possible candidates; pass 2 must count real frequencies.',
-    invariant:
-      'Only candidate1 and candidate2 can still be valid answers after cancellation.',
-    formula: 'verify count(candidate1) and count(candidate2), then compare to floor(n/3)',
+    action: 'confirm',
+    exp: 'Pass 2 — Verify c1 = 1: count actual occurrences across nums → indices 0, 1, 2 give count(1) = 3 > 2 → KEEP 1 ✓!',
+    reason: '3 strictly exceeds ⌊7/3⌋ = 2, confirming 1 is a true n/3 majority element.',
+    invariant: 'Confirmed answers so far: [1].',
+    formula: 'count(1) = 3 > 2 → KEEP 1 ✓',
+    result: [1],
     highlights: [
       { target: 'phase', kind: 'focus' },
-      { target: 'verify1-box', kind: 'focus' },
-      { target: 'verify2-box', kind: 'focus' },
-      { target: 'threshold', kind: 'compare' },
+      { target: 'cell-0', kind: 'confirmed' },
+      { target: 'cell-1', kind: 'confirmed' },
+      { target: 'cell-2', kind: 'confirmed' },
+      { target: 'verify1-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'write' },
     ],
   },
   {
     phase: 2,
     i: -1,
-    vi: 0,
-    current: 1,
+    verifyTarget: 4,
     c1: 1,
-    c2: 2,
-    cnt1: 2,
-    cnt2: 2,
-    v1: 1,
-    v2: 0,
-    action: 'compare',
-    exp: 'Verify index 0 (value 1): matches candidate1, so verify1 becomes 1.',
-    reason: 'nums[0] equals candidate1, so verification count for candidate1 increases.',
-    invariant: 'Verification pass does not change candidates, only true frequencies.',
-    formula: 'if x == candidate1 -> verify1++',
-    highlights: [
-      { target: 'cell-0', kind: 'match' },
-      { target: 'verify1-box', kind: 'write' },
-    ],
-  },
-  {
-    phase: 2,
-    i: -1,
-    vi: 1,
-    current: 1,
-    c1: 1,
-    c2: 2,
-    cnt1: 2,
-    cnt2: 2,
-    v1: 2,
-    v2: 0,
-    action: 'compare',
-    exp: 'Verify index 1 (value 1): matches candidate1, so verify1 becomes 2.',
-    reason: 'Another 1 found, so candidate1 verification count increases again.',
-    invariant: 'Every exact match contributes one to the corresponding verify counter.',
-    formula: 'if x == candidate1 -> verify1++',
-    highlights: [
-      { target: 'cell-1', kind: 'match' },
-      { target: 'verify1-box', kind: 'write' },
-    ],
-  },
-  {
-    phase: 2,
-    i: -1,
-    vi: 2,
-    current: 1,
-    c1: 1,
-    c2: 2,
-    cnt1: 2,
-    cnt2: 2,
-    v1: 3,
-    v2: 0,
-    action: 'compare',
-    exp: 'Verify index 2 (value 1): matches candidate1, so verify1 reaches 3 (> 2).',
-    reason: 'Third 1 confirms strong support for candidate1.',
-    invariant: 'Verification counters track exact occurrences in full array.',
-    formula: 'if x == candidate1 -> verify1++',
-    highlights: [
-      { target: 'cell-2', kind: 'match' },
-      { target: 'verify1-box', kind: 'write' },
-    ],
-  },
-  {
-    phase: 2,
-    i: -1,
-    vi: 3,
-    current: 2,
-    c1: 1,
-    c2: 2,
-    cnt1: 2,
-    cnt2: 2,
-    v1: 3,
-    v2: 1,
-    action: 'compare',
-    exp: 'Verify index 3 (value 2): matches candidate2, so verify2 becomes 1.',
-    reason: 'nums[3] equals candidate2, so candidate2 verification count increases.',
-    invariant: 'Each candidate is validated independently in pass 2.',
-    formula: 'if x == candidate2 -> verify2++',
-    highlights: [
-      { target: 'cell-3', kind: 'match' },
-      { target: 'verify2-box', kind: 'write' },
-    ],
-  },
-  {
-    phase: 2,
-    i: -1,
-    vi: 4,
-    current: 2,
-    c1: 1,
-    c2: 2,
+    c2: 4,
     cnt1: 2,
     cnt2: 2,
     v1: 3,
     v2: 2,
-    action: 'compare',
-    exp: 'Verify index 4 (value 2): matches candidate2, so verify2 becomes 2.',
-    reason: 'Another 2 found for candidate2.',
-    invariant: 'Verification counters are simple frequency counts.',
-    formula: 'if x == candidate2 -> verify2++',
+    action: 'discard',
+    exp: 'Pass 2 — Verify c2 = 4: indices 5, 6 give count(4) = 2, which is NOT > 2 → REJECT 4 ✗! This proves why Pass 2 is mandatory.',
+    reason: 'Late arrivals can survive Pass 1 with positive vote balance even when their true frequency is <= n/3.',
+    invariant: '4 is filtered out by Pass 2 verification.',
+    formula: 'count(4) = 2 <= 2 → REJECT 4 ✗',
+    result: [1],
+    callout: {
+      title: 'Why Pass 2 Is Mandatory',
+      body: 'Candidate 4 survived Pass 1 with cnt2 = 2, yet only appeared twice (2 <= ⌊7/3⌋). Without Pass 2 we would return a false positive!',
+      tone: 'danger',
+    },
     highlights: [
-      { target: 'cell-4', kind: 'match' },
-      { target: 'verify2-box', kind: 'write' },
+      { target: 'cell-5', kind: 'region-subtract' },
+      { target: 'cell-6', kind: 'region-subtract' },
+      { target: 'verify2-box', kind: 'region-subtract' },
+      { target: 'c2-box', kind: 'discard' },
     ],
   },
   {
     phase: 2,
     i: -1,
-    vi: 5,
-    current: 2,
+    verifyTarget: null,
     c1: 1,
-    c2: 2,
+    c2: 4,
     cnt1: 2,
     cnt2: 2,
     v1: 3,
-    v2: 3,
-    action: 'compare',
-    exp: 'Verify index 5 (value 2): matches candidate2, so verify2 reaches 3 (> 2).',
-    reason: 'Third 2 found, so candidate2 also reaches three occurrences.',
-    invariant: 'Candidates that truly exceed n/3 survive verification.',
-    formula: 'if x == candidate2 -> verify2++',
-    highlights: [
-      { target: 'cell-5', kind: 'match' },
-      { target: 'verify2-box', kind: 'write' },
-    ],
-  },
-  {
-    phase: 2,
-    i: -1,
-    vi: 6,
-    current: 3,
-    c1: 1,
-    c2: 2,
-    cnt1: 2,
-    cnt2: 2,
-    v1: 3,
-    v2: 3,
-    action: 'compare',
-    exp: 'Verify index 6 (value 3): matches neither candidate, so verify1 and verify2 stay at 3.',
-    reason: '3 matches neither candidate, so verification counts stay unchanged.',
-    invariant: 'Non-candidate values do not contribute during verification.',
-    formula: 'x not in {candidate1, candidate2} -> no change',
-    highlights: [{ target: 'cell-6', kind: 'discard' }],
-  },
-  {
-    phase: 2,
-    i: -1,
-    vi: -1,
-    current: null,
-    c1: 1,
-    c2: 2,
-    cnt1: 2,
-    cnt2: 2,
-    v1: 3,
-    v2: 3,
+    v2: 2,
     action: 'confirm',
-    exp: 'Done! Both 1 (3 times) and 2 (3 times) exceed floor(7 / 3) = 2, so return [1, 2].',
-    reason:
-      'Both verification counts are greater than floor(n/3), so both candidates are valid answers.',
-    invariant: 'Output includes exactly candidates with frequency > n/3.',
-    formula: '3 > 2 and 3 > 2 -> result = [1, 2]',
-    result: [1, 2],
+    exp: 'Done! Only 1 cleared the > 2 threshold → return [1] in O(n) time and O(1) space.',
+    reason: 'Pass 1 narrows candidates to at most 2; Pass 2 filters out false positives in one linear pass.',
+    invariant: 'Result = [1].',
+    formula: 'return [1] ✓',
+    result: [1],
     verified: true,
     highlights: [
       { target: 'verify1-box', kind: 'confirmed' },
-      { target: 'verify2-box', kind: 'confirmed' },
       { target: 'result-box', kind: 'confirmed' },
       { target: 'c1-box', kind: 'confirmed' },
-      { target: 'c2-box', kind: 'confirmed' },
     ],
   },
 ];
 ---
 
 <majority-element-ii-visuals>
-  <AlgorithmPlayer title="nums = [1, 1, 1, 2, 2, 2, 3]" steps={steps}>
+  <AlgorithmPlayer title="nums = [1, 1, 1, 2, 3, 4, 4] (threshold > ⌊7/3⌋ = 2)" steps={steps}>
     <div class="stats-row me2-stats">
       <div class="stat-box me2-c1-box" data-teach-target="c1-box">
         <span class="stat-label">Candidate 1</span>
-        <span class="stat-val me2-c1">-</span>
+        <span class="stat-val me2-c1">—</span>
       </div>
       <div class="stat-box me2-cnt1-box" data-teach-target="cnt1-box">
-        <span class="stat-label">Count 1</span>
+        <span class="stat-label">Votes 1</span>
         <span class="stat-val me2-cnt1">0</span>
       </div>
       <div class="stat-box me2-c2-box" data-teach-target="c2-box">
         <span class="stat-label">Candidate 2</span>
-        <span class="stat-val me2-c2">-</span>
+        <span class="stat-val me2-c2">—</span>
       </div>
       <div class="stat-box me2-cnt2-box" data-teach-target="cnt2-box">
-        <span class="stat-label">Count 2</span>
+        <span class="stat-label">Votes 2</span>
         <span class="stat-val me2-cnt2">0</span>
       </div>
     </div>
@@ -419,7 +299,7 @@ const steps: TeachingStep[] = [
       </div>
       <div class="stat-box me2-threshold-box" data-teach-target="threshold">
         <span class="stat-label">Threshold</span>
-        <span class="stat-val">>{threshold}</span>
+        <span class="stat-val">&gt;{threshold}</span>
       </div>
       <div class="stat-box me2-result-box" data-teach-target="result-box">
         <span class="stat-label">Result</span>
@@ -428,23 +308,20 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="me2-phase-badge-row">
-      <span class="me2-phase-badge" data-teach-target="phase">Phase 1: Find Candidates</span>
+      <span class="me2-phase-badge" data-teach-target="phase">Pass 1: Find Candidates</span>
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Generalized Boyer-Moore (n/3) — Two Candidate Voting</p>
+      <p class="anim-label">Generalized Boyer-Moore (&gt; n/3) — Cancellation, Replacement &amp; Verification</p>
       <div class="array-row me2-array">
         {nums.map((n, i) => (
           <div class="array-col">
-            <div class="array-cell me2-cell" data-idx={i} data-teach-target={`cell-${i}`}>
-              <span class="cell-val">{n}</span>
+            <div class="array-cell me2-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`cell-${i}`}>{n}</span>
               <span class="cell-idx">{i}</span>
             </div>
             <div class="pointers-row me2-ptr-col" data-idx={i}>
               <span class="ptr ptr-up hidden">i</span>
-            </div>
-            <div class="pointers-row me2-vptr-col" data-idx={i}>
-              <span class="ptr ptr-down hidden">v</span>
             </div>
           </div>
         ))}
@@ -457,7 +334,6 @@ const steps: TeachingStep[] = [
   class MajorityElementIIVisuals extends HTMLElement {
     cells!: HTMLElement[];
     ptrs!: HTMLElement[];
-    vptrs!: HTMLElement[];
     c1El!: HTMLElement | null;
     c2El!: HTMLElement | null;
     cnt1El!: HTMLElement | null;
@@ -474,8 +350,6 @@ const steps: TeachingStep[] = [
     connectedCallback() {
       this.cells = Array.from(this.querySelectorAll('.me2-cell'));
       this.ptrs = Array.from(this.querySelectorAll('.me2-ptr-col'));
-      this.vptrs = Array.from(this.querySelectorAll('.me2-vptr-col'));
-
       this.c1El = this.querySelector('.me2-c1');
       this.c2El = this.querySelector('.me2-c2');
       this.cnt1El = this.querySelector('.me2-cnt1');
@@ -483,7 +357,6 @@ const steps: TeachingStep[] = [
       this.v1El = this.querySelector('.me2-v1');
       this.v2El = this.querySelector('.me2-v2');
       this.resultEl = this.querySelector('.me2-result');
-
       this.c1Box = this.querySelector('.me2-c1-box');
       this.c2Box = this.querySelector('.me2-c2-box');
       this.v1Box = this.querySelector('.me2-v1-box');
@@ -494,12 +367,12 @@ const steps: TeachingStep[] = [
       this.addEventListener('step-change', (e) => {
         const s = e.detail.step;
 
-        if (this.c1El) this.c1El.textContent = s.c1 ?? '-';
-        if (this.c2El) this.c2El.textContent = s.c2 ?? '-';
+        if (this.c1El) this.c1El.textContent = s.c1 !== null && s.c1 !== undefined ? String(s.c1) : '—';
+        if (this.c2El) this.c2El.textContent = s.c2 !== null && s.c2 !== undefined ? String(s.c2) : '—';
         if (this.cnt1El) this.cnt1El.textContent = String(s.cnt1 ?? 0);
         if (this.cnt2El) this.cnt2El.textContent = String(s.cnt2 ?? 0);
-        if (this.v1El) this.v1El.textContent = String(s.v1 ?? 0);
-        if (this.v2El) this.v2El.textContent = String(s.v2 ?? 0);
+        if (this.v1El) this.v1El.textContent = s.v1 ? `${s.v1} ✓` : '0';
+        if (this.v2El) this.v2El.textContent = s.v2 ? `${s.v2} ✗` : '0';
 
         if (this.resultEl) {
           const out = Array.isArray(s.result) ? s.result : [];
@@ -508,78 +381,64 @@ const steps: TeachingStep[] = [
 
         if (this.phaseBadge) {
           if (s.phase === 2) {
-            this.phaseBadge.textContent = 'Phase 2: Verify Counts';
+            this.phaseBadge.textContent = 'Pass 2: Verify True Counts';
             this.phaseBadge.classList.add('phase2');
           } else {
-            this.phaseBadge.textContent = 'Phase 1: Find Candidates';
+            this.phaseBadge.textContent = 'Pass 1: Find Candidates';
             this.phaseBadge.classList.remove('phase2');
           }
         }
 
         this.c1Box?.classList.remove('pulse', 'confirmed', 'canceled');
         this.c2Box?.classList.remove('pulse', 'confirmed', 'canceled');
-        this.v1Box?.classList.remove('pulse', 'confirmed');
-        this.v2Box?.classList.remove('pulse', 'confirmed');
+        this.v1Box?.classList.remove('confirmed', 'canceled');
+        this.v2Box?.classList.remove('confirmed', 'canceled');
         this.resultBox?.classList.remove('confirmed');
 
-        if (s.action === 'write' || s.action === 'expand') {
+        if (s.phase === 1 && (s.action === 'write' || s.action === 'expand')) {
           if (s.slot === 'c1') this.c1Box?.classList.add('pulse');
           if (s.slot === 'c2') this.c2Box?.classList.add('pulse');
         }
-        if (s.action === 'discard') {
+        if (s.phase === 1 && s.action === 'discard') {
           this.c1Box?.classList.add('canceled');
           this.c2Box?.classList.add('canceled');
         }
-        if (s.phase === 2 && s.action === 'compare') {
-          if (s.current === s.c1) this.v1Box?.classList.add('pulse');
-          if (s.current === s.c2) this.v2Box?.classList.add('pulse');
-        }
-        if (s.action === 'confirm') {
-          this.c1Box?.classList.add('confirmed');
-          this.c2Box?.classList.add('confirmed');
-          this.v1Box?.classList.add('confirmed');
-          this.v2Box?.classList.add('confirmed');
-          this.resultBox?.classList.add('confirmed');
+        if (s.phase === 2) {
+          if (s.v1 > 2) {
+            this.v1Box?.classList.add('confirmed');
+            this.c1Box?.classList.add('confirmed');
+          }
+          if (s.v2 > 0) {
+            this.v2Box?.classList.add('canceled');
+            this.c2Box?.classList.add('canceled');
+          }
+          if (s.verified) this.resultBox?.classList.add('confirmed');
         }
 
         this.cells.forEach((cell, idx) => {
           const val = cell.querySelector('.cell-val');
           if (!val) return;
+          const n = Number(val.textContent);
           val.className = 'cell-val';
 
           if (s.phase === 1) {
             if (idx < s.i) {
               val.classList.add('visited');
             } else if (idx === s.i) {
-              if (s.current === s.c1 || s.current === s.c2) {
-                val.classList.add('active-match');
-              } else {
-                val.classList.add('active-cancel');
-              }
+              if (s.action === 'discard') val.classList.add('active-cancel');
+              else val.classList.add('active-match');
             }
           } else {
-            if (idx < (s.vi ?? -1)) val.classList.add('visited');
-            if (idx === s.vi) {
-              if (s.current === s.c1 || s.current === s.c2) {
-                val.classList.add('active-match');
-              } else {
-                val.classList.add('active-cancel');
-              }
-            }
-            if (s.verified && (Number(val.textContent) === s.c1 || Number(val.textContent) === s.c2)) {
-              val.classList.add('confirmed');
-            }
+            if (s.verifyTarget === 1 && n === 1) val.classList.add('confirmed');
+            else if (s.verifyTarget === 4 && n === 4) val.classList.add('active-cancel');
+            else if (s.verified && n === 1) val.classList.add('confirmed');
+            else val.classList.add('visited');
           }
         });
 
         this.ptrs.forEach((col, idx) => {
           const ptr = col.querySelector('.ptr-up');
           if (ptr) ptr.className = `ptr ptr-up ${s.phase === 1 && idx === s.i ? '' : 'hidden'}`;
-        });
-
-        this.vptrs.forEach((col, idx) => {
-          const ptr = col.querySelector('.ptr-down');
-          if (ptr) ptr.className = `ptr ptr-down ${s.phase === 2 && idx === s.vi ? '' : 'hidden'}`;
         });
       });
     }
@@ -661,16 +520,25 @@ const steps: TeachingStep[] = [
     background: color-mix(in srgb, var(--status-hard) 10%, transparent);
   }
 
+  .stat-box.canceled .stat-val {
+    color: var(--status-hard);
+  }
+
   .stat-box.confirmed {
     border-color: color-mix(in srgb, var(--status-easy) 55%, transparent);
     background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .stat-box.confirmed .stat-val {
+    color: var(--status-easy);
   }
 
   .cell-val.visited {
     opacity: var(--dim-soft);
   }
 
-  .cell-val.active-match {
+  .cell-val.active-match,
+  .cell-val.confirmed {
     border-color: var(--status-easy);
     color: var(--status-easy);
     background: color-mix(in srgb, var(--status-easy) 15%, transparent);
@@ -684,23 +552,10 @@ const steps: TeachingStep[] = [
     transform: translateY(-4px);
   }
 
-  .cell-val.confirmed {
-    border-color: var(--status-easy);
-    color: var(--status-easy);
-    background: color-mix(in srgb, var(--status-easy) 15%, transparent);
-  }
-
   .ptr-up {
     color: var(--accent);
     font-weight: 700;
     font-size: var(--fs-lg);
-    transition: opacity 0.2s;
-  }
-
-  .ptr-down {
-    color: var(--status-easy);
-    font-weight: 700;
-    font-size: var(--fs-sm);
     transition: opacity 0.2s;
   }
 </style>

@@ -1,0 +1,273 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const matrix = [
+  [1, 3, 5, 7],
+  [10, 11, 16, 20],
+  [23, 30, 34, 60],
+];
+const rows = 3;
+const cols = 4;
+const target = 16;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    low: 0,
+    high: 11,
+    mid: -1,
+    found: -1,
+    phase: 'init',
+    action: 'write',
+    exp: 'Treat the 3×4 sorted matrix as one flattened sorted array of indices 0..11. Each virtual index k maps to (k // 4, k % 4).',
+    reason: 'Because every row starts larger than the previous row ends, row-major order is strictly sorted.',
+    invariant: 'Search space [low..high] = [0..11] contains target = 16 if present.',
+    formula: 'row = mid // 4,  col = mid % 4',
+    highlights: [
+      { target: 'range-box', kind: 'focus' },
+      { target: 'coord-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'mid-5',
+    low: 0,
+    high: 11,
+    mid: 5,
+    found: -1,
+    phase: 'compare',
+    action: 'compare',
+    exp: 'mid = (0 + 11) // 2 = 5 -> divmod(5, 4) = (1, 1). matrix[1][1] = 11 < 16, so discard flat indices [0..5].',
+    reason: 'Every cell before (1, 1) in row-major order is <= 11 < 16.',
+    invariant: 'Set low = mid + 1 = 6; indices 0..5 are eliminated in one check.',
+    formula: 'divmod(5, 4) = (1, 1) -> 11 < 16 -> low = 6',
+    highlights: [
+      { target: 'mcell-5', kind: 'compare' },
+      { target: 'coord-box', kind: 'compare' },
+    ],
+  },
+  {
+    id: 'mid-8',
+    low: 6,
+    high: 11,
+    mid: 8,
+    found: -1,
+    phase: 'compare',
+    action: 'shrink',
+    exp: 'Now [low..high] = [6..11]. mid = (6 + 11) // 2 = 8 -> divmod(8, 4) = (2, 0). matrix[2][0] = 23 > 16, so discard [8..11].',
+    reason: 'Row 2 starts at 23 > 16, eliminating the entire bottom row at once.',
+    invariant: 'Set high = mid - 1 = 7; only indices [6..7] remain.',
+    formula: 'divmod(8, 4) = (2, 0) -> 23 > 16 -> high = 7',
+    highlights: [
+      { target: 'mcell-8', kind: 'compare' },
+      { target: 'coord-box', kind: 'compare' },
+      { target: 'range-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'mid-6-found',
+    low: 6,
+    high: 7,
+    mid: 6,
+    found: 6,
+    phase: 'done',
+    action: 'confirm',
+    exp: 'mid = (6 + 7) // 2 = 6 -> divmod(6, 4) = (1, 2). matrix[1][2] = 16 == target! Return True in O(log(m·n)) time.',
+    reason: 'One binary search over m·n virtual indices avoids two separate searches and handles all edge cases uniformly.',
+    invariant: 'matrix[1][2] = 16 matches target = 16.',
+    formula: 'divmod(6, 4) = (1, 2) -> matrix[1][2] == 16 -> True',
+    highlights: [
+      { target: 'mcell-6', kind: 'confirmed' },
+      { target: 'coord-box', kind: 'confirmed' },
+      { target: 'result-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<search-2d-matrix-visuals data-cols={cols}>
+  <AlgorithmPlayer title={`3×4 Sorted Matrix, target = ${target}`} steps={steps}>
+    <div class="stats-row s2d-stats">
+      <div class="stat-box" data-teach-target="range-box">
+        <span class="stat-label">Flat [low..high]</span>
+        <span class="stat-val s2d-range">[0..11]</span>
+      </div>
+      <div class="stat-box s2d-coord-box" data-teach-target="coord-box">
+        <span class="stat-label">mid → (r, c)</span>
+        <span class="stat-val s2d-coord">—</span>
+      </div>
+      <div class="stat-box s2d-result-box" data-teach-target="result-box">
+        <span class="stat-label">Result</span>
+        <span class="stat-val s2d-result">Searching…</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">2D Matrix (corner tag = virtual 1D index 0..11; dimmed = ruled out)</p>
+      <div class="s2d-grid-wrap">
+        <div class="s2d-grid">
+          {matrix.map((row, r) =>
+            row.map((val, c) => {
+              const flatIdx = r * cols + c;
+              return (
+                <div class="s2d-cell" data-flat={flatIdx} data-teach-target={`mcell-${flatIdx}`}>
+                  <span class="s2d-flat-tag">#{flatIdx}</span>
+                  <span class="s2d-val">{val}</span>
+                  <span class="s2d-rc">({r},{c})</span>
+                </div>
+              );
+            }),
+          )}
+        </div>
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</search-2d-matrix-visuals>
+
+<script>
+  class Search2DMatrixVisuals extends HTMLElement {
+    rangeEl!: HTMLElement | null;
+    coordEl!: HTMLElement | null;
+    resultEl!: HTMLElement | null;
+    resultBox!: HTMLElement | null;
+    cells!: HTMLElement[];
+
+    connectedCallback() {
+      const cols = Number(this.dataset.cols ?? 4);
+      this.rangeEl = this.querySelector('.s2d-range');
+      this.coordEl = this.querySelector('.s2d-coord');
+      this.resultEl = this.querySelector('.s2d-result');
+      this.resultBox = this.querySelector('.s2d-result-box');
+      this.cells = Array.from(this.querySelectorAll('.s2d-cell'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+
+        if (this.rangeEl) this.rangeEl.textContent = `[${s.low}..${s.high}]`;
+        if (this.coordEl) {
+          if (s.mid >= 0) {
+            const r = Math.floor(s.mid / cols);
+            const c = s.mid % cols;
+            this.coordEl.textContent = `${s.mid} → (${r}, ${c})`;
+          } else {
+            this.coordEl.textContent = '—';
+          }
+        }
+        if (this.resultEl) {
+          this.resultEl.textContent = s.found >= 0 ? 'True ✓' : 'Searching…';
+        }
+        this.resultBox?.classList.toggle('is-confirmed', s.found >= 0);
+
+        this.cells.forEach((cell) => {
+          const idx = Number(cell.dataset.flat ?? -1);
+          cell.className = 's2d-cell';
+          if (idx < s.low || idx > s.high) {
+            cell.classList.add('is-discarded');
+          } else if (idx === s.found) {
+            cell.classList.add('is-found');
+          } else if (idx === s.mid) {
+            cell.classList.add('is-mid');
+          } else {
+            cell.classList.add('is-active');
+          }
+          if (idx === s.low) cell.classList.add('is-low');
+          if (idx === s.high) cell.classList.add('is-high');
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('search-2d-matrix-visuals')) {
+    customElements.define('search-2d-matrix-visuals', Search2DMatrixVisuals);
+  }
+</script>
+
+<style>
+  search-2d-matrix-visuals { display: block; }
+
+  .s2d-stats { margin-bottom: 1.25rem; }
+
+  .s2d-coord-box .stat-val { color: var(--accent); font-size: var(--fs-fine); }
+
+  .s2d-result-box.is-confirmed {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+
+  .s2d-result-box.is-confirmed .stat-val { color: var(--status-easy); }
+
+  .s2d-grid-wrap {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+    padding: 0.25rem 0;
+  }
+
+  .s2d-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(3.8rem, 4.6rem));
+    gap: 0.45rem;
+  }
+
+  .s2d-cell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.55rem 0.35rem 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+    font-family: var(--font-mono);
+    transition: border-color 0.2s, background-color 0.2s, opacity 0.2s, transform 0.2s;
+  }
+
+  .s2d-flat-tag {
+    position: absolute;
+    top: 3px;
+    left: 5px;
+    font-size: var(--fs-micro);
+    color: var(--muted);
+    opacity: 0.75;
+  }
+
+  .s2d-val {
+    font-size: var(--fs-base);
+    font-weight: 700;
+    color: var(--text);
+    margin-top: 0.25rem;
+  }
+
+  .s2d-rc {
+    font-size: var(--fs-micro);
+    color: var(--muted);
+  }
+
+  .s2d-cell.is-active {
+    border-color: color-mix(in srgb, var(--status-info) 45%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 8%, var(--surface-base));
+  }
+
+  .s2d-cell.is-discarded {
+    opacity: var(--dim-hard);
+    border-style: dashed;
+  }
+
+  .s2d-cell.is-mid {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    transform: translateY(-3px);
+  }
+
+  .s2d-cell.is-mid .s2d-val { color: var(--accent); }
+
+  .s2d-cell.is-found {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 18%, var(--surface-base));
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .s2d-cell.is-found .s2d-val { color: var(--status-easy); }
+</style>

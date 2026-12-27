@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { noteAnimationById } from "../src/data/noteAnimations/index.ts";
 
 const componentsDir = new URL("../src/components/", import.meta.url);
 const tokensSource = readFileSync(new URL("../src/styles/tokens.css", import.meta.url), "utf8");
@@ -17,11 +18,10 @@ function collectDefinedTokens(): Set<string> {
 }
 
 /**
- * Covers all problem animations registered in `web/src/data/animations.ts`:
- * every `*Animation.astro` plus the two problem-wired note visualizations
- * (`PrefixSumHashmapViz.astro` and `PrefixXorViz.astro`).
+ * Covers all interactive animations across the site:
+ * every problem `*Animation.astro` and every learning-material `notes/*Viz.astro`.
  */
-function problemAnimationFiles(): { name: string; source: string }[] {
+function allAnimationFiles(): { name: string; source: string }[] {
 	const rootFiles = readdirSync(componentsDir)
 		.filter((name) => name.endsWith("Animation.astro"))
 		.sort()
@@ -30,14 +30,25 @@ function problemAnimationFiles(): { name: string; source: string }[] {
 			source: readFileSync(new URL(name, componentsDir), "utf8"),
 		}));
 
-	const noteAnimations = ["notes/PrefixSumHashmapViz.astro", "notes/PrefixXorViz.astro"].map(
-		(rel) => ({
-			name: rel,
-			source: readFileSync(new URL(rel, componentsDir), "utf8"),
-		}),
-	);
+	const notesDir = new URL("notes/", componentsDir);
+	const noteFiles = readdirSync(notesDir)
+		.filter((name) => name.endsWith("Viz.astro"))
+		.sort()
+		.map((name) => ({
+			name: `notes/${name}`,
+			source: readFileSync(new URL(name, notesDir), "utf8"),
+		}));
 
-	return [...rootFiles, ...noteAnimations];
+	const playersDir = new URL("notes/players/", componentsDir);
+	const playerFiles = readdirSync(playersDir)
+		.filter((name) => name.endsWith(".astro"))
+		.sort()
+		.map((name) => ({
+			name: `notes/players/${name}`,
+			source: readFileSync(new URL(name, playersDir), "utf8"),
+		}));
+
+	return [...rootFiles, ...noteFiles, ...playerFiles];
 }
 
 function extractStyleBlock(source: string): string {
@@ -57,7 +68,7 @@ test("all problem animations use defined CSS custom properties and no hardcoded 
 	const missingTokens: string[] = [];
 	const hardcodedColors: string[] = [];
 
-	for (const { name, source } of problemAnimationFiles()) {
+	for (const { name, source } of allAnimationFiles()) {
 		const css = extractStyleBlock(source);
 		const localDefined = new Set<string>();
 		for (const m of css.matchAll(/(--[a-zA-Z0-9_-]+)\s*:/g)) {
@@ -88,7 +99,7 @@ test("all problem animations use highlights schema, valid highlight kinds, and d
 	const staticIndexZeroPointer: string[] = [];
 	const danglingTargets: string[] = [];
 
-	for (const { name, source } of problemAnimationFiles()) {
+	for (const { name, source } of allAnimationFiles()) {
 		const frontmatter = extractFrontmatter(source);
 		const body = source.slice(frontmatter.length);
 
@@ -142,7 +153,7 @@ test("MajorityElementIIAnimation defines exp on every step and ProductExceptSelf
 	const me2StepsMatch = me2.match(/const steps(?:\s*:\s*[^=]+)?=\s*\[([\s\S]*)\];/);
 	assert.ok(me2StepsMatch, "MajorityElementIIAnimation should declare steps array");
 	const me2StepBlocks = me2StepsMatch[1].split(/\n\s*\},\s*\n\s*\{/);
-	assert.ok(me2StepBlocks.length >= 17, "expected all 17 steps in MajorityElementIIAnimation");
+	assert.ok(me2StepBlocks.length >= 10, "expected full candidate + verification trace in MajorityElementIIAnimation");
 	for (const [idx, block] of me2StepBlocks.entries()) {
 		assert.match(
 			block,
@@ -162,6 +173,56 @@ test("MajorityElementIIAnimation defines exp on every step and ProductExceptSelf
 	);
 	assert.ok(suffixP3Steps.length >= 1, "expected suffix p=3 step in ProductExceptSelfAnimation");
 	for (const block of suffixP3Steps) {
-		assert.doesNotMatch(block, /output:\s*\[\s*1,\s*1,\s*2,\s*6\s*\]/);
+		assert.match(block, /output:\s*\[\s*1,\s*2,\s*6,\s*24\s*\]/);
+		assert.doesNotMatch(block, /output:\s*\[\s*1,\s*2,\s*30,\s*24\s*\]/);
 	}
+});
+
+test("every ProblemBrief in pattern notes resolves an animation and noteAnimationById specs are well-formed", () => {
+	const animRegistry = readFileSync(new URL("animations.ts", componentsDir), "utf8");
+	const mappedSlugs = new Set([...animRegistry.matchAll(/"([0-9]+-[^"]+)":/g)].map((m) => m[1]));
+	const patternsDir = new URL("../../notes/patterns/", import.meta.url);
+	const missing: string[] = [];
+	let total = 0;
+
+	for (const file of readdirSync(patternsDir).filter((f) => f.endsWith(".mdx")).sort()) {
+		const raw = readFileSync(new URL(file, patternsDir), "utf8");
+		for (const m of raw.matchAll(/<ProblemBrief([\s\S]*?)>/g)) {
+			total++;
+			const attrs = m[1];
+			const id = attrs.match(/id="([^"]+)"/)?.[1] ?? "";
+			const localHref = attrs.match(/localHref="([^"]+)"/)?.[1];
+			const slug = localHref?.match(/algorithms\/([^/?#]+)/)?.[1];
+			const hasPublishedAnim = Boolean(slug && mappedSlugs.has(slug));
+			const hasNoteAnim = Boolean(noteAnimationById[id]);
+			if (!hasPublishedAnim && !hasNoteAnim) {
+				missing.push(`${file}: ${id}`);
+			}
+		}
+	}
+
+	assert.ok(total >= 120, `expected at least 120 ProblemBrief entries, got ${total}`);
+	assert.deepEqual(missing, []);
+
+	for (const [id, spec] of Object.entries(noteAnimationById)) {
+		assert.equal(spec.id, id, `spec id mismatch for ${id}`);
+		assert.ok(spec.steps.length >= 2, `${id} should have at least 2 steps`);
+		for (const [idx, step] of spec.steps.entries()) {
+			assert.ok(typeof step.exp === "string" && step.exp.trim().length > 0, `${id} step ${idx} missing exp`);
+			assert.ok(typeof step.reason === "string" && step.reason.trim().length > 0, `${id} step ${idx} missing reason`);
+			assert.ok(Boolean(step.invariant), `${id} step ${idx} missing invariant`);
+		}
+	}
+
+	// Ensure every animation host custom element tag matches AlgorithmPlayer's upgrade-wait suffixes.
+	const badTags: string[] = [];
+	for (const { name, source } of allAnimationFiles()) {
+		for (const m of source.matchAll(/customElements\.define\(\s*['"]([^'"]+)['"]/g)) {
+			const tag = m[1];
+			if (!tag.endsWith("-visuals") && !tag.endsWith("-viz") && !tag.endsWith("-player")) {
+				badTags.push(`${name}: ${tag}`);
+			}
+		}
+	}
+	assert.deepEqual(badTags, []);
 });

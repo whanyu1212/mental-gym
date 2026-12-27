@@ -179,8 +179,8 @@ const steps: TeachingStep[] = [
   {
     id: 'skip-duplicate-i',
     i: 2,
-    l: 3,
-    r: 4,
+    l: -1,
+    r: -1,
     fixedValue: -1,
     target: 1,
     pair: null,
@@ -256,11 +256,11 @@ const steps: TeachingStep[] = [
   },
   {
     id: 'finished',
-    i: 4,
-    l: 5,
-    r: 5,
-    fixedValue: 1,
-    target: -1,
+    i: -1,
+    l: -1,
+    r: -1,
+    fixedValue: null,
+    target: null,
     pair: null,
     sum: null,
     relation: 'done',
@@ -268,7 +268,7 @@ const steps: TeachingStep[] = [
     skippedDuplicate: false,
     results: ['[-1, -1, 2]', '[-1, 0, 1]'],
     formula: 'Search complete',
-    exp: 'Advance i one last time, but there is no longer room for a valid L-R window. The algorithm finishes with two unique triplets.',
+    exp: 'Done! No remaining index has room for a valid L-R window. The algorithm finishes with two unique triplets.',
     reason: 'Every viable fixed index has been processed or skipped by duplicate rules.',
     invariant: 'The collected triplets are the final deduplicated answer set.',
     action: 'confirm',
@@ -362,7 +362,12 @@ const steps: TeachingStep[] = [
       this.addEventListener("step-change", (e) => {
         const step = e.detail.step;
 
-        if (this.fixedEl) this.fixedEl.textContent = `${step.i} → ${step.fixedValue}`;
+        if (this.fixedEl) {
+          this.fixedEl.textContent =
+            step.i >= 0 && step.fixedValue !== null && step.fixedValue !== undefined
+              ? `${step.i} → ${step.fixedValue}`
+              : '—';
+        }
         if (this.targetEl) {
           this.targetEl.textContent =
             step.target !== null && step.target !== undefined
@@ -530,7 +535,7 @@ const steps: TeachingStep[] = [
     color: var(--status-easy);
   }
 
-  .result-entry {
+  three-sum-visuals :global(.result-entry) {
     background: color-mix(in srgb, var(--status-easy) 10%, transparent) !important;
     border-color: var(--status-easy) !important;
     color: var(--status-easy) !important;

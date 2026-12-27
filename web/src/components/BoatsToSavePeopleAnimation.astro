@@ -1,0 +1,297 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const people = [1, 2, 3, 3];
+const limit = 4;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    l: 0,
+    r: 3,
+    boarded: [],
+    boats: [],
+    pairText: '—',
+    phase: 'init',
+    action: 'write',
+    exp: 'Sort weights ascending: [1, 2, 3, 3], boat limit = 4 (max 2 people per boat). Greedily pair the heaviest waiting person (R) with the lightest (L) whenever they fit!',
+    reason: 'If the heaviest person cannot even share a boat with the lightest person, they cannot share with anyone and must go solo.',
+    invariant: 'Indices outside [L..R] have already been placed on boats.',
+    formula: 'if people[L] + people[R] <= limit: L++; always R--, boats++',
+    highlights: [
+      { target: 'pair-box', kind: 'focus' },
+      { target: 'boats-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'boat-1-pair',
+    l: 0,
+    r: 3,
+    boarded: [0, 3],
+    boats: [{ members: [1, 3], sum: 4, paired: true }],
+    pairText: '1 + 3 = 4 ≤ 4 (pair!)',
+    phase: 'pair',
+    action: 'confirm',
+    exp: 'L=0 (weight 1) + R=3 (weight 3) = 4 <= limit 4! Pair them onto Boat #1, advancing BOTH L → 1 and R → 2.',
+    reason: 'Pairing the lightest with the heaviest saves a boat while keeping medium weights available for each other.',
+    invariant: '1 boat dispatched; remaining people = [2, 3] at indices [1..2].',
+    formula: '1 + 3 = 4 <= 4  ->  Boat #1 = [1, 3], L=1, R=2',
+    highlights: [
+      { target: 'cell-0', kind: 'confirmed' },
+      { target: 'cell-3', kind: 'confirmed' },
+      { target: 'pair-box', kind: 'confirmed' },
+      { target: 'dock-panel', kind: 'write' },
+    ],
+  },
+  {
+    id: 'boat-2-solo',
+    l: 1,
+    r: 2,
+    boarded: [0, 2, 3],
+    boats: [
+      { members: [1, 3], sum: 4, paired: true },
+      { members: [3], sum: 3, paired: false },
+    ],
+    pairText: '2 + 3 = 5 > 4 (R goes solo)',
+    phase: 'solo',
+    action: 'shrink',
+    exp: 'L=1 (weight 2) + R=2 (weight 3) = 5 > limit 4! Person R (weight 3) cannot pair with anyone -> takes Boat #2 solo; only R moves (R → 1).',
+    reason: 'Heaviest remaining person ALWAYS boards; L stays put for the next boat.',
+    invariant: '2 boats dispatched; only index 1 (weight 2) remains.',
+    formula: '2 + 3 = 5 > 4  ->  Boat #2 = [3], R=1 (L stays 1)',
+    highlights: [
+      { target: 'cell-1', kind: 'compare' },
+      { target: 'cell-2', kind: 'write' },
+      { target: 'pair-box', kind: 'discard' },
+      { target: 'dock-panel', kind: 'write' },
+    ],
+  },
+  {
+    id: 'boat-3-last',
+    l: 1,
+    r: 1,
+    boarded: [0, 1, 2, 3],
+    boats: [
+      { members: [1, 3], sum: 4, paired: true },
+      { members: [3], sum: 3, paired: false },
+      { members: [2], sum: 2, paired: false },
+    ],
+    pairText: 'L == R (last person solo)',
+    phase: 'done',
+    action: 'confirm',
+    exp: 'L == R == 1: one person left (weight 2). Inclusive `while L <= R` boards them onto Boat #3 -> return 3 boats!',
+    reason: 'Using `while left <= right` (not `<`) guarantees the final unpaired person gets a boat.',
+    invariant: 'All 4 people rescued in minimum 3 boats.',
+    formula: 'L == R  ->  Boat #3 = [2]  ->  return 3',
+    highlights: [
+      { target: 'cell-1', kind: 'confirmed' },
+      { target: 'boats-box', kind: 'confirmed' },
+      { target: 'dock-panel', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<boats-save-visuals data-limit={limit}>
+  <AlgorithmPlayer title={`Sorted people = [${people.join(', ')}], limit = ${limit}`} steps={steps}>
+    <div class="stats-row bsp-stats">
+      <div class="stat-box bsp-pair-box" data-teach-target="pair-box">
+        <span class="stat-label">Lightest + Heaviest vs Limit</span>
+        <span class="stat-val bsp-pair">—</span>
+      </div>
+      <div class="stat-box bsp-boats-box" data-teach-target="boats-box">
+        <span class="stat-label">Boats Used</span>
+        <span class="stat-val bsp-boats">0</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Sorted Queue — dimmed people have already boarded</p>
+      <div class="array-row bsp-array">
+        {people.map((w, i) => (
+          <div class="array-col">
+            <div class="array-cell bsp-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`cell-${i}`}>{w}</span>
+              <span class="cell-idx">idx {i}</span>
+            </div>
+            <div class="pointers-row bsp-ptr-col" data-idx={i}>
+              <span class="ptr ptr-l hidden">L</span>
+              <span class="ptr ptr-r hidden">R</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div class="anim-row" data-teach-target="dock-panel">
+      <p class="anim-label">Dispatched Boats (max 2 people, max weight {limit})</p>
+      <div class="bsp-dock"></div>
+    </div>
+  </AlgorithmPlayer>
+</boats-save-visuals>
+
+<script>
+  class BoatsSaveVisuals extends HTMLElement {
+    pairEl!: HTMLElement | null;
+    pairBox!: HTMLElement | null;
+    boatsEl!: HTMLElement | null;
+    boatsBox!: HTMLElement | null;
+    dockEl!: HTMLElement | null;
+    cells!: HTMLElement[];
+    ptrCols!: HTMLElement[];
+
+    connectedCallback() {
+      const limit = Number(this.dataset.limit ?? 4);
+      this.pairEl = this.querySelector('.bsp-pair');
+      this.pairBox = this.querySelector('.bsp-pair-box');
+      this.boatsEl = this.querySelector('.bsp-boats');
+      this.boatsBox = this.querySelector('.bsp-boats-box');
+      this.dockEl = this.querySelector('.bsp-dock');
+      this.cells = Array.from(this.querySelectorAll('.bsp-cell'));
+      this.ptrCols = Array.from(this.querySelectorAll('.bsp-ptr-col'));
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const boarded = new Set<number>(s.boarded ?? []);
+        const boats: { members: number[]; sum: number; paired: boolean }[] = s.boats ?? [];
+
+        if (this.pairEl) this.pairEl.textContent = s.pairText;
+        if (this.boatsEl) this.boatsEl.textContent = String(boats.length);
+
+        this.pairBox?.classList.toggle('is-fit', s.phase === 'pair');
+        this.pairBox?.classList.toggle('is-over', s.phase === 'solo');
+        this.boatsBox?.classList.toggle('is-done', s.phase === 'done');
+
+        this.cells.forEach((cell, i) => {
+          const val = cell.querySelector('.cell-val');
+          if (!val) return;
+          val.className = 'cell-val';
+          if (i === s.l || i === s.r) {
+            val.classList.add(s.phase === 'done' || s.phase === 'pair' ? 'bsp-fit' : 'bsp-active');
+          } else if (boarded.has(i)) {
+            val.classList.add('bsp-boarded');
+          }
+        });
+
+        this.ptrCols.forEach((col, i) => {
+          col.querySelector('.ptr-l')?.classList.toggle('hidden', i !== s.l);
+          col.querySelector('.ptr-r')?.classList.toggle('hidden', i !== s.r);
+        });
+
+        if (this.dockEl) {
+          if (boats.length === 0) {
+            this.dockEl.innerHTML = `<span class="bsp-empty">No boats dispatched yet</span>`;
+          } else {
+            this.dockEl.innerHTML = boats
+              .map(
+                (b, idx) =>
+                  `<div class="bsp-boat ${b.paired ? 'is-paired' : 'is-solo'}">` +
+                  `<span class="bsp-boat-id">Boat #${idx + 1}</span>` +
+                  `<span class="bsp-boat-crew">[${b.members.join(' + ')}]</span>` +
+                  `<span class="bsp-boat-wt">${b.sum} / ${limit}</span>` +
+                  `</div>`,
+              )
+              .join('');
+          }
+        }
+      });
+    }
+  }
+
+  if (!customElements.get('boats-save-visuals')) {
+    customElements.define('boats-save-visuals', BoatsSaveVisuals);
+  }
+</script>
+
+<style>
+  boats-save-visuals { display: block; }
+
+  .bsp-stats { margin-bottom: 1.25rem; }
+
+  .bsp-pair-box { flex: 2 1 13rem; }
+  .bsp-pair-box .stat-val { font-size: var(--fs-fine); }
+
+  .bsp-pair-box.is-fit,
+  .bsp-boats-box.is-done {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+  .bsp-pair-box.is-fit .stat-val,
+  .bsp-boats-box.is-done .stat-val { color: var(--status-easy); }
+
+  .bsp-pair-box.is-over {
+    border-color: color-mix(in srgb, var(--status-medium) 55%, transparent);
+    background: color-mix(in srgb, var(--status-medium) 10%, transparent);
+  }
+  .bsp-pair-box.is-over .stat-val { color: var(--status-medium); }
+
+  .bsp-array { overflow-x: auto; padding: 0.3rem 0; }
+
+  .cell-val.bsp-active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent);
+    transform: translateY(-3px);
+  }
+
+  .cell-val.bsp-fit {
+    border-color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 16%, transparent);
+    color: var(--status-easy);
+    transform: translateY(-3px);
+  }
+
+  .cell-val.bsp-boarded {
+    opacity: var(--dim-hard);
+    border-style: dashed;
+  }
+
+  .bsp-dock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    min-height: 3.4rem;
+    padding: 0.65rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xs);
+    background: var(--surface-base);
+    align-items: center;
+  }
+
+  .bsp-dock :global(.bsp-empty) {
+    font-family: var(--font-mono);
+    font-size: var(--fs-fine);
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .bsp-dock :global(.bsp-boat) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.4rem 0.7rem;
+    border-radius: var(--radius-xs);
+    border: 1px solid var(--border);
+    background: var(--surface-strong);
+    font-family: var(--font-mono);
+  }
+
+  .bsp-dock :global(.bsp-boat.is-paired) {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 10%, var(--surface-strong));
+  }
+
+  .bsp-dock :global(.bsp-boat.is-solo) {
+    border-color: color-mix(in srgb, var(--status-info) 55%, transparent);
+    background: color-mix(in srgb, var(--status-info) 8%, var(--surface-strong));
+  }
+
+  .bsp-dock :global(.bsp-boat-id) { font-size: var(--fs-micro); color: var(--muted); }
+  .bsp-dock :global(.bsp-boat-crew) { font-size: var(--fs-base); font-weight: 700; color: var(--text); }
+  .bsp-dock :global(.bsp-boat-wt) { font-size: var(--fs-micro); color: var(--accent); }
+
+  .ptr-l { background: color-mix(in srgb, var(--status-info) 20%, transparent); color: var(--status-info); }
+  .ptr-r { background: color-mix(in srgb, var(--status-easy) 20%, transparent); color: var(--status-easy); }
+</style>

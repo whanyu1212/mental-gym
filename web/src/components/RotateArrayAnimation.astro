@@ -1,0 +1,220 @@
+---
+import type { TeachingStep } from '../lib/teaching/types';
+import AlgorithmPlayer from './framework/AlgorithmPlayer.astro';
+
+const initial = [1, 2, 3, 4, 5, 6, 7];
+const k = 3;
+
+const steps: TeachingStep[] = [
+  {
+    id: 'init',
+    array: [1, 2, 3, 4, 5, 6, 7],
+    range: null,
+    blockSplit: 4, // X = [0..3], Y = [4..6]
+    yIndices: [4, 5, 6],
+    phase: 'init',
+    action: 'write',
+    exp: 'Normalize k = k % n = 3 % 7 = 3. Split nums into X = [1, 2, 3, 4] (first n−k) and Y = [5, 6, 7] (last k). Goal: turn X Y into Y X in O(1) extra space!',
+    reason: 'By algebra of reversal, (X Y)^R = Y^R X^R — reversing the whole array moves Y to the front and X to the back!',
+    invariant: 'Original layout = X (blue) followed by Y (amber).',
+    formula: 'X = [1,2,3,4],  Y = [5,6,7]  ->  target = Y X',
+    highlights: [
+      { target: 'step-box', kind: 'focus' },
+      { target: 'formula-box', kind: 'focus' },
+    ],
+  },
+  {
+    id: 'rev-all',
+    array: [7, 6, 5, 4, 3, 2, 1],
+    range: [0, 6],
+    blockSplit: 3, // Y^R = [0..2], X^R = [3..6]
+    yIndices: [0, 1, 2],
+    phase: 'rev1',
+    action: 'write',
+    exp: 'Reversal 1 — reverse entire array [0..6]: [1,2,3,4,5,6,7] → [7,6,5 | 4,3,2,1]. Block Y is now at the front, X is at the back, but both are upside-down!',
+    reason: 'Two-pointer mirror swaps reverse [0..6] in place in O(n) time.',
+    invariant: 'Array is now Y^R X^R: [7, 6, 5] followed by [4, 3, 2, 1].',
+    formula: 'reverse(0, 6)  ->  (X Y)^R = Y^R X^R',
+    highlights: [
+      { target: 'step-box', kind: 'write' },
+      { target: 'formula-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'rev-first-k',
+    array: [5, 6, 7, 4, 3, 2, 1],
+    range: [0, 2],
+    blockSplit: 3,
+    yIndices: [0, 1, 2],
+    phase: 'rev2',
+    action: 'write',
+    exp: 'Reversal 2 — reverse the first k = 3 elements [0..2]: [7, 6, 5] → [5, 6, 7]. Prefix block Y is now restored to its exact original order!',
+    reason: 'Reversing a reversed block cancels out: (Y^R)^R = Y.',
+    invariant: 'Array is now Y X^R: [5, 6, 7] followed by [4, 3, 2, 1].',
+    formula: 'reverse(0, k−1)  ->  (Y^R)^R X^R = Y X^R',
+    highlights: [
+      { target: 'step-box', kind: 'write' },
+      { target: 'formula-box', kind: 'write' },
+    ],
+  },
+  {
+    id: 'rev-rest',
+    array: [5, 6, 7, 1, 2, 3, 4],
+    range: [3, 6],
+    blockSplit: 3,
+    yIndices: [0, 1, 2],
+    phase: 'done',
+    action: 'confirm',
+    exp: 'Reversal 3 — reverse the remaining n − k = 4 elements [3..6]: [4, 3, 2, 1] → [1, 2, 3, 4]. Done: [5, 6, 7, 1, 2, 3, 4] = Y X!',
+    reason: 'Each element was swapped at most twice -> O(n) time and strict O(1) extra space.',
+    invariant: 'Final array = Y X = [5, 6, 7, 1, 2, 3, 4].',
+    formula: 'reverse(k, n−1)  ->  Y (X^R)^R = Y X ✓',
+    highlights: [
+      { target: 'step-box', kind: 'confirmed' },
+      { target: 'formula-box', kind: 'confirmed' },
+    ],
+  },
+];
+---
+
+<rotate-array-visuals>
+  <AlgorithmPlayer title={`nums = [${initial.join(', ')}], k = ${k} — 3-Reversal Rotation`} steps={steps}>
+    <div class="stats-row ra-stats">
+      <div class="stat-box ra-step-box" data-teach-target="step-box">
+        <span class="stat-label">Reversal Step</span>
+        <span class="stat-val ra-step">Init (X Y)</span>
+      </div>
+      <div class="stat-box ra-form-box" data-teach-target="formula-box">
+        <span class="stat-label">Block Algebra</span>
+        <span class="stat-val ra-alg">X · Y</span>
+      </div>
+    </div>
+
+    <div class="anim-row">
+      <p class="anim-label">Array — amber = rotated suffix block Y (last k=3); blue = prefix block X</p>
+      <div class="array-row ra-array">
+        {initial.map((n, i) => (
+          <div class="array-col">
+            <span class="ra-block-tag" data-idx={i}>{i >= 4 ? 'Y' : 'X'}</span>
+            <div class="array-cell ra-cell" data-idx={i}>
+              <span class="cell-val" data-teach-target={`cell-${i}`}>{n}</span>
+              <span class="cell-idx">{i}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  </AlgorithmPlayer>
+</rotate-array-visuals>
+
+<script>
+  class RotateArrayVisuals extends HTMLElement {
+    stepEl!: HTMLElement | null;
+    stepBox!: HTMLElement | null;
+    algEl!: HTMLElement | null;
+    formBox!: HTMLElement | null;
+    cells!: HTMLElement[];
+    tags!: HTMLElement[];
+
+    connectedCallback() {
+      this.stepEl = this.querySelector('.ra-step');
+      this.stepBox = this.querySelector('.ra-step-box');
+      this.algEl = this.querySelector('.ra-alg');
+      this.formBox = this.querySelector('.ra-form-box');
+      this.cells = Array.from(this.querySelectorAll('.ra-cell'));
+      this.tags = Array.from(this.querySelectorAll('.ra-block-tag'));
+
+      const labels: Record<string, [string, string]> = {
+        init: ['Init (split X | Y)', 'X · Y'],
+        rev1: ['1/3 Reverse [0..6]', 'Yᴿ · Xᴿ'],
+        rev2: ['2/3 Reverse [0..2]', 'Y · Xᴿ'],
+        done: ['3/3 Reverse [3..6]', 'Y · X ✓'],
+      };
+
+      this.addEventListener('step-change', (e) => {
+        const s = e.detail.step;
+        const [stepLbl, algLbl] = labels[s.phase] ?? ['—', '—'];
+        const ySet = new Set<number>(s.yIndices ?? []);
+
+        if (this.stepEl) this.stepEl.textContent = stepLbl;
+        if (this.algEl) this.algEl.textContent = algLbl;
+        this.stepBox?.classList.toggle('is-done', s.phase === 'done');
+        this.formBox?.classList.toggle('is-done', s.phase === 'done');
+
+        this.cells.forEach((cell, i) => {
+          const val = cell.querySelector('.cell-val');
+          const tag = this.tags[i];
+          if (!val) return;
+          val.textContent = String(s.array[i]);
+          val.className = 'cell-val';
+
+          const isY = ySet.has(i);
+          val.classList.add(isY ? 'ra-y' : 'ra-x');
+          if (s.range && i >= s.range[0] && i <= s.range[1]) {
+            val.classList.add('ra-active-slice');
+          }
+          if (tag) {
+            tag.textContent = isY ? 'Y' : 'X';
+            tag.className = `ra-block-tag ${isY ? 'tag-y' : 'tag-x'}`;
+          }
+        });
+      });
+    }
+  }
+
+  if (!customElements.get('rotate-array-visuals')) {
+    customElements.define('rotate-array-visuals', RotateArrayVisuals);
+  }
+</script>
+
+<style>
+  rotate-array-visuals { display: block; }
+
+  .ra-stats { margin-bottom: 1.25rem; }
+
+  .ra-step-box.is-done,
+  .ra-form-box.is-done {
+    border-color: color-mix(in srgb, var(--status-easy) 60%, transparent);
+    background: color-mix(in srgb, var(--status-easy) 12%, transparent);
+  }
+  .ra-step-box.is-done .stat-val,
+  .ra-form-box.is-done .stat-val { color: var(--status-easy); }
+
+  .ra-array { overflow-x: auto; padding: 0.3rem 0; }
+
+  .ra-block-tag {
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    padding: 0.08rem 0.4rem;
+    border-radius: var(--radius-pill);
+    margin-bottom: 0.25rem;
+  }
+
+  .ra-block-tag.tag-x {
+    color: var(--status-info);
+    background: color-mix(in srgb, var(--status-info) 14%, transparent);
+  }
+
+  .ra-block-tag.tag-y {
+    color: var(--status-medium);
+    background: color-mix(in srgb, var(--status-medium) 16%, transparent);
+  }
+
+  .cell-val.ra-x {
+    border-color: color-mix(in srgb, var(--status-info) 55%, var(--border));
+    background: color-mix(in srgb, var(--status-info) 10%, transparent);
+    color: var(--status-info);
+  }
+
+  .cell-val.ra-y {
+    border-color: color-mix(in srgb, var(--status-medium) 60%, var(--border));
+    background: color-mix(in srgb, var(--status-medium) 12%, transparent);
+    color: var(--status-medium);
+  }
+
+  .cell-val.ra-active-slice {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-sm);
+  }
+</style>

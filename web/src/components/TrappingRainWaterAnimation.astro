@@ -299,8 +299,8 @@ const steps: TeachingStep[] = [
         <span class="stat-val tw-maxr">1</span>
       </div>
       <div class="stat-box" data-teach-target="current-index-box">
-        <span class="stat-label">Processing Index</span>
-        <span class="stat-val tw-index">-</span>
+        <span class="stat-label">Limiting Side</span>
+        <span class="stat-val tw-index">—</span>
       </div>
       <div class="stat-box highlight" data-teach-target="total-water-box">
         <span class="stat-label">Total Water</span>
@@ -309,10 +309,16 @@ const steps: TeachingStep[] = [
     </div>
 
     <div class="anim-row">
-      <p class="anim-label">Elevation Map (Two Pointers)</p>
+      <p class="anim-label">Elevation Map (dashed guides = maxL &amp; maxR waterlines)</p>
       <div class="chart-scroll">
         <div class="chart-container">
-          <div class="bars-row">
+          <div class="bars-plot tw-bars-plot">
+            <div class="tw-guide tw-guide-l" aria-hidden="true">
+              <span class="tw-guide-tag tw-guide-tag-l">maxL</span>
+            </div>
+            <div class="tw-guide tw-guide-r" aria-hidden="true">
+              <span class="tw-guide-tag tw-guide-tag-r">maxR</span>
+            </div>
             {h.map((height, idx) => (
               <div class="bar-col">
                 <div class="bar-wrapper">
@@ -327,9 +333,17 @@ const steps: TeachingStep[] = [
                     data-idx={idx}
                     data-teach-target={`bar:${idx}`}
                     style={`height: ${(height / maxH) * 100}%`}
-                  ></div>
+                  >
+                    {height > 0 ? <span class="solid-height">{height}</span> : null}
+                  </div>
                 </div>
-                <span class="bar-idx">{height}</span>
+              </div>
+            ))}
+          </div>
+          <div class="bars-footer">
+            {h.map((height, idx) => (
+              <div class="bar-foot-col">
+                <span class="bar-idx">{idx}</span>
                 <div class="pointer-container tw-ptr-col" data-idx={idx}>
                   <span class="ptr ptr-l hidden">L</span>
                   <span class="ptr ptr-r hidden">R</span>
@@ -349,6 +363,10 @@ const steps: TeachingStep[] = [
     maxrEl!: HTMLElement | null;
     indexEl!: HTMLElement | null;
     waterEl!: HTMLElement | null;
+    guideL!: HTMLElement | null;
+    guideR!: HTMLElement | null;
+    guideTagL!: HTMLElement | null;
+    guideTagR!: HTMLElement | null;
     waterBlocks!: HTMLElement[];
     solidBlocks!: HTMLElement[];
     ptrs!: HTMLElement[];
@@ -363,6 +381,10 @@ const steps: TeachingStep[] = [
       this.maxrEl = this.querySelector(".tw-maxr");
       this.indexEl = this.querySelector(".tw-index");
       this.waterEl = this.querySelector(".tw-water");
+      this.guideL = this.querySelector(".tw-guide-l");
+      this.guideR = this.querySelector(".tw-guide-r");
+      this.guideTagL = this.querySelector(".tw-guide-tag-l");
+      this.guideTagR = this.querySelector(".tw-guide-tag-r");
       this.waterBlocks = Array.from(this.querySelectorAll(".tw-water-block"));
       this.solidBlocks = Array.from(this.querySelectorAll(".tw-solid-block"));
       this.ptrs = Array.from(this.querySelectorAll(".tw-ptr-col"));
@@ -376,12 +398,36 @@ const steps: TeachingStep[] = [
         if (this.maxlEl) this.maxlEl.textContent = String(step.maxL);
         if (this.maxrEl) this.maxrEl.textContent = String(step.maxR);
         if (this.indexEl) {
-          this.indexEl.textContent =
-            step.currentIndex === null || step.currentIndex === undefined
-              ? '-'
-              : String(step.currentIndex);
+          if (step.processedSide === 'done') this.indexEl.textContent = 'Done';
+          else if (step.processedSide === 'left') this.indexEl.textContent = `Left (idx ${step.currentIndex})`;
+          else if (step.processedSide === 'right') this.indexEl.textContent = `Right (idx ${step.currentIndex})`;
+          else this.indexEl.textContent = step.maxL < step.maxR ? 'Left (maxL < maxR)' : 'Right (maxR ≤ maxL)';
         }
         if (this.waterEl) this.waterEl.textContent = String(step.totalWater);
+
+        const nCols = this.solidBlocks.length || 1;
+        const leftLimiting = step.processedSide === 'left' || (step.processedSide === 'start' && step.maxL < step.maxR);
+        const rightLimiting = step.processedSide === 'right' || (step.processedSide === 'start' && step.maxR <= step.maxL);
+
+        if (this.guideL) {
+          const pctH = (step.maxL / maxH) * 100;
+          const spanRight = ((step.l + 1) / nCols) * 100;
+          this.guideL.style.bottom = `${pctH}%`;
+          this.guideL.style.width = `${Math.min(100, spanRight)}%`;
+          this.guideL.style.opacity = step.maxL > 0 ? '1' : '0';
+          this.guideL.classList.toggle('is-limiting', leftLimiting);
+        }
+        if (this.guideTagL) this.guideTagL.textContent = `maxL=${step.maxL}`;
+
+        if (this.guideR) {
+          const pctH = (step.maxR / maxH) * 100;
+          const spanLeft = (step.r / nCols) * 100;
+          this.guideR.style.bottom = `${pctH}%`;
+          this.guideR.style.left = `${Math.max(0, spanLeft)}%`;
+          this.guideR.style.opacity = step.maxR > 0 ? '1' : '0';
+          this.guideR.classList.toggle('is-limiting', rightLimiting);
+        }
+        if (this.guideTagR) this.guideTagR.textContent = `maxR=${step.maxR}`;
 
         this.totalWaterBox?.classList.toggle('success-box', step.processedSide === 'done');
         this.maxLeftBox?.classList.toggle('success-box', step.processedSide === 'done');
@@ -466,29 +512,101 @@ const steps: TeachingStep[] = [
 
   .chart-container {
     position: relative;
-    padding: 1rem 0 0;
-    border-bottom: 1px solid var(--border);
-    height: 155px;
+    padding: 1.5rem 0 0;
     min-width: 24rem;
     display: flex;
-    align-items: flex-end;
+    flex-direction: column;
   }
 
-  .bars-row {
+  .bars-plot {
+    position: relative;
     display: flex;
     justify-content: space-around;
     width: 100%;
-    height: 100%;
-    position: relative;
+    height: 135px;
+    border-bottom: 2px solid var(--border);
   }
 
-  .bar-col {
+  .bars-footer {
+    display: flex;
+    justify-content: space-around;
+    width: 100%;
+  }
+
+  .bar-col,
+  .bar-foot-col {
     display: flex;
     flex-direction: column;
     align-items: center;
-    height: 100%;
     width: 2rem;
+  }
+
+  .bar-col {
+    height: 100%;
     justify-content: flex-end;
+  }
+
+  .tw-guide {
+    position: absolute;
+    height: 0;
+    pointer-events: none;
+    z-index: 4;
+    transition: bottom 0.25s ease, width 0.25s ease, left 0.25s ease, opacity 0.2s ease;
+  }
+
+  .tw-guide-l {
+    left: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--status-hard) 55%, transparent);
+  }
+
+  .tw-guide-r {
+    right: 0;
+    border-top: 2px dashed color-mix(in srgb, var(--status-easy) 55%, transparent);
+  }
+
+  .tw-guide.is-limiting {
+    border-top-style: solid;
+  }
+
+  .tw-guide-l.is-limiting {
+    border-top-color: var(--status-hard);
+  }
+
+  .tw-guide-r.is-limiting {
+    border-top-color: var(--status-easy);
+  }
+
+  .tw-guide-tag {
+    position: absolute;
+    top: -1.2rem;
+    font-family: var(--font-mono);
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 0.05rem 0.3rem;
+    border-radius: var(--radius-xs);
+    white-space: nowrap;
+  }
+
+  .tw-guide-tag-l {
+    left: 2px;
+    color: var(--status-hard);
+    background: color-mix(in srgb, var(--status-hard) 14%, var(--surface-base));
+  }
+
+  .tw-guide-tag-r {
+    right: 2px;
+    color: var(--status-easy);
+    background: color-mix(in srgb, var(--status-easy) 14%, var(--surface-base));
+  }
+
+  .solid-height {
+    display: block;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: var(--fs-micro);
+    font-weight: 700;
+    color: var(--text);
+    padding-top: 2px;
   }
 
   .bar-wrapper {

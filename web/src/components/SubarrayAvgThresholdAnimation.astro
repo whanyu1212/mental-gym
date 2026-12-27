@@ -113,7 +113,7 @@ const steps: TeachingStep[] = [
     decision: 'Does not qualify.',
     highlights: [
       { target: 'cell:3', kind: 'compare' },
-      { target: 'cell:0', kind: 'compare' },
+      { target: 'cell:0', kind: 'discard' },
       { target: 'sum-box', kind: 'focus' },
       { target: 'evict-box', kind: 'focus' },
     ],
@@ -135,7 +135,7 @@ const steps: TeachingStep[] = [
     decision: 'Still short of the bar.',
     highlights: [
       { target: 'cell:4', kind: 'compare' },
-      { target: 'cell:1', kind: 'compare' },
+      { target: 'cell:1', kind: 'discard' },
       { target: 'sum-box', kind: 'focus' },
     ],
   },
@@ -156,7 +156,7 @@ const steps: TeachingStep[] = [
     decision: 'Qualifies. count = 1.',
     highlights: [
       { target: 'cell:5', kind: 'confirmed' },
-      { target: 'cell:2', kind: 'confirmed' },
+      { target: 'cell:2', kind: 'discard' },
       { target: 'sum-box', kind: 'focus' },
       { target: 'count-box', kind: 'focus' },
     ],
@@ -182,7 +182,7 @@ const steps: TeachingStep[] = [
     decision: 'Qualifies. count = 2.',
     highlights: [
       { target: 'cell:6', kind: 'confirmed' },
-      { target: 'cell:3', kind: 'confirmed' },
+      { target: 'cell:3', kind: 'discard' },
       { target: 'sum-box', kind: 'focus' },
       { target: 'count-box', kind: 'focus' },
     ],
@@ -204,7 +204,7 @@ const steps: TeachingStep[] = [
     decision: 'Qualifies. count = 3.',
     highlights: [
       { target: 'cell:7', kind: 'confirmed' },
-      { target: 'cell:4', kind: 'confirmed' },
+      { target: 'cell:4', kind: 'discard' },
       { target: 'sum-box', kind: 'focus' },
       { target: 'count-box', kind: 'focus' },
     ],
@@ -259,8 +259,8 @@ const steps: TeachingStep[] = [
         <div class="array-row sat-cells" style="position: relative; z-index: 1;">
           {arr.map((val, i) => (
             <div class="array-col">
-              <div class="array-cell sat-cell" data-idx={i} data-teach-target={`cell:${i}`}>
-                <span class="cell-val">{val}</span>
+              <div class="array-cell sat-cell" data-idx={i}>
+                <span class="cell-val" data-teach-target={`cell:${i}`}>{val}</span>
                 <span class="cell-idx">{i}</span>
               </div>
               <div class="pointers-row sat-ptr-col" data-idx={i}>
