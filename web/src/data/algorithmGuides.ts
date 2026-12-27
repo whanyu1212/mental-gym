@@ -2644,6 +2644,216 @@ export const guides = {
 		],
 		relatedNotes: ["linked_list", "time-complexity", "space-complexity"],
 	},
+	"2-add-two-numbers": {
+		slug: "2-add-two-numbers",
+		pattern: "Dummy head + single carry-propagating pass",
+		recognitionSignals: [
+			"two non-negative integers stored in linked lists with least-significant digit first",
+			"need digit-by-digit arithmetic without overflowing fixed-width integers",
+			"inputs may have different lengths and produce an extra trailing carry digit",
+		],
+		dissection:
+			"Walk both linked lists from head to tail, adding corresponding digits plus an incoming carry into a new output list until both inputs and the carry are exhausted.",
+		intuition:
+			"Because the least-significant digit sits at the head, addition runs naturally left-to-right just like elementary column addition. Keeping `carry` in the loop condition (`while l1 or l2 or carry:`) handles unequal list lengths and a final carry like `99 + 1 = 100` in one unified loop with no post-loop cleanup.",
+		invariant:
+			"At the start of every iteration, `dummy.next..curr` holds the exact sum of all digit pairs consumed so far, and `carry` is the overflow (`0` or `1`) into the next place value.",
+		bruteForce: {
+			approach:
+				"Convert both linked lists into integers, add them, and convert the sum back into a linked list.",
+			complexity: {
+				time: "O(max(m, n))",
+				space: "O(max(m, n))",
+				note: "Overflows 64-bit integers in fixed-width languages (up to 100 digits) and does unnecessary conversion passes.",
+			},
+		},
+		constraintReasoning:
+			"Lists can have up to 100 digits (far beyond 64-bit integer limits), so digit-wise linked-list simulation is both O(max(m, n)) time and overflow-proof in any language.",
+		approachSteps: [
+			"Create a sentinel `dummy = curr = ListNode(0)` and initialize `carry = 0`.",
+			"Loop `while l1 or l2 or carry:`: read `v1 = l1.val if l1 else 0` and `v2 = l2.val if l2 else 0`.",
+			"Compute `carry, digit = divmod(v1 + v2 + carry, 10)`, attach `ListNode(digit)` to `curr.next`, and advance `curr`.",
+			"Advance `l1` and `l2` whenever non-null; return `dummy.next` after the loop finishes.",
+		],
+		complexity: {
+			time: "O(max(m, n))",
+			space: "O(1)",
+			note: "O(1) auxiliary space beyond the O(max(m, n)) output list required to represent the sum.",
+		},
+		pitfalls: [
+			"Forgetting `or carry` in the `while` condition drops the final carry digit on inputs like `[9, 9] + [1] -> [0, 0, 1]`.",
+			"Stopping at `while l1 and l2:` instead of `or` forces awkward duplicate tail-processing loops.",
+			"Dereferencing `l1.val` or `l1.next` after the shorter list has already reached `None`.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "l1 = [2,4,3], l2 = [5,6,4]", expected: "[7,0,8]", note: "342 + 465 = 807 with an internal carry from 4 + 6 = 10." },
+			{ kind: "boundary", input: "l1 = [0], l2 = [0]", expected: "[0]", note: "Single zero digit produces a single-node list [0], not an empty list." },
+			{ kind: "trap", input: "l1 = [9,9], l2 = [1]", expected: "[0,0,1]", note: "Unequal lengths plus carry cascading past the end of both lists — catches missing `or carry`." },
+		],
+		followUps: [
+			"Add Two Numbers II (#445): what if the most-significant digit comes first and you cannot reverse the input lists? Push digits onto two stacks (or pad and recurse).",
+			"How would you handle arbitrary base `b` instead of base 10? Replace `divmod(..., 10)` with `divmod(..., b)`.",
+		],
+		relatedNotes: ["linked_list", "time-complexity", "space-complexity"],
+	},
+	"19-remove-nth-node-from-end-of-list": {
+		slug: "19-remove-nth-node-from-end-of-list",
+		pattern: "Dummy head + fixed-gap two pointers",
+		recognitionSignals: [
+			"delete or locate the nth node counting backward from the tail of a singly linked list",
+			"asked to solve in a single pass without pre-computing the list length",
+			"target node may be the head itself, requiring a safe predecessor",
+		],
+		dissection:
+			"Delete the nth node from the end of a singly linked list in one pass by maintaining two pointers separated by `n + 1` nodes so the trailing pointer lands on the target's predecessor.",
+		intuition:
+			"To unlink a node in a singly linked list you must stop one node *before* it. Anchor `left` at a `dummy` node before `head` and advance `right` `n` steps from `head`; then walk both together until `right` falls off the end (`None`). The constant gap guarantees `left.next` is always the exact node to delete—even when deleting the original head.",
+		invariant:
+			"Once the head-start finishes, `right` is always `n + 1` steps ahead of `left`, so when `right` reaches `None`, `left` sits on the predecessor of the `n`-th node from the end.",
+		bruteForce: {
+			approach:
+				"Walk the list once to count its length `L`, then walk `L - n` steps in a second pass to unlink the target node.",
+			complexity: {
+				time: "O(L)",
+				space: "O(1)",
+				note: "Same asymptotic cost, but requires two full traversals instead of one pass.",
+			},
+		},
+		constraintReasoning:
+			"Although `L <= 30` makes two passes fast enough, the fixed-gap dummy-head template is the canonical one-pass O(L) time, O(1) space pattern interviewers test for pointer-offset precision.",
+		approachSteps: [
+			"Create `dummy = ListNode(0, head)` and set `left = dummy`, `right = head`.",
+			"Advance `right = right.next` exactly `n` times to establish the `n + 1` gap from `left`.",
+			"Advance `left = left.next` and `right = right.next` together while `right` is not `None`.",
+			"Bypass the target node with `left.next = left.next.next` and return `dummy.next`.",
+		],
+		complexity: {
+			time: "O(L)",
+			space: "O(1)",
+			note: "Single traversal with two pointer variables and one sentinel node.",
+		},
+		pitfalls: [
+			"Omitting the dummy node and crashing or returning stale `head` when removing the first node (`n == L`).",
+			"Starting `left` and `right` both at `head` with an `n`-step gap lands `left` *on* the target node instead of its predecessor, making O(1) unlinking impossible.",
+			"Advancing `right` `n + 1` times from `head` instead of `n` times (off-by-one when `left` already starts one step back at `dummy`).",
+		],
+		testCases: [
+			{ kind: "canonical", input: "head = [1,2,3,4,5], n = 2", expected: "[1,2,3,5]", note: "Removes an interior node (4) cleanly in one pass." },
+			{ kind: "boundary", input: "head = [1], n = 1", expected: "[]", note: "Single-node list empties to None; tests that returning `dummy.next` works when head is deleted." },
+			{ kind: "trap", input: "head = [1,2], n = 2", expected: "[2]", note: "Removes the head of a multi-node list — catches missing dummy sentinel or off-by-one gap." },
+		],
+		followUps: [
+			"What if `n` could exceed the list length? Guard the head-start loop (`if right is None: return dummy.next`) so invalid offsets leave the list unchanged.",
+			"Delete the Middle Node of a Linked List (#2095): how does switching from a fixed gap to 1x/2x fast-slow pointers land on the middle node's predecessor?",
+		],
+		relatedNotes: ["linked_list", "two_pointers", "time-complexity", "space-complexity"],
+	},
+	"23-merge-k-sorted-lists": {
+		slug: "23-merge-k-sorted-lists",
+		pattern: "Pairwise divide-and-conquer merge (or k-way min-heap)",
+		recognitionSignals: [
+			"merge `k` already-sorted linked lists (or streams) into one sorted output",
+			"sequentially merging one list at a time degrades to O(N * k)",
+			"each node only needs to compete against O(log k) rounds or a size-k frontier",
+		],
+		dissection:
+			"Combine `k` sorted singly linked lists into one sorted list in O(N log k) time by repeatedly pairing adjacent lists and merging each pair with the standard two-list splice until one list remains.",
+		intuition:
+			"Merging list 0 with list 1, then with list 2, …, re-walks the growing prefix up to `k` times (O(N * k)). Pairing neighbors instead cuts the number of lists in half every round (`k -> k/2 -> k/4 -> ... -> 1`), so each of the `N` total nodes is touched in only `ceil(log2 k)` rounds.",
+		invariant:
+			"After round `r`, every element in `lists` is a valid sorted linked list containing disjoint original nodes, and `len(lists)` has halved from the previous round.",
+		bruteForce: {
+			approach:
+				"Collect all `N` node values into a flat array, sort the array in O(N log N), and rebuild a new linked list—or merge lists sequentially into one accumulator in O(N * k).",
+			complexity: {
+				time: "O(N log N) or O(N * k)",
+				space: "O(N) or O(1)",
+				note: "Ignores the existing sorted order inside each list (O(N log N)) or rescans early nodes repeatedly (O(N * k)).",
+			},
+		},
+		constraintReasoning:
+			"With up to `k = 10^4` lists and `N = 10^4` total nodes, O(N * k) can reach 10^8 operations, whereas O(N log k) stays well under ~1.4 × 10^5 node visits.",
+		approachSteps: [
+			"Handle the empty outer list (`if not lists: return None`).",
+			"While `len(lists) > 1`: build `merged_lists` by iterating `i = 0, 2, 4, ...` and merging `lists[i]` with `lists[i + 1]` (or `None` when `len(lists)` is odd).",
+			"Reuse the sentinel dummy-head two-list splice (`_merge_two_lists`) to relink existing nodes in O(1) space per merge.",
+			"Replace `lists = merged_lists` each round and return `lists[0]` once a single merged list remains.",
+		],
+		complexity: {
+			time: "O(N log k)",
+			space: "O(k)",
+			note: "O(k) for the per-round list of merged heads (or O(1) extra space if writing merged heads back in place into `lists`); min-heap alternative is also O(N log k) time, O(k) space.",
+		},
+		pitfalls: [
+			"Returning `lists[0]` without guarding `if not lists: return None` raises `IndexError` on `lists = []`.",
+			"Forgetting the odd-length guard `lists[i + 1] if i + 1 < len(lists) else None` drops the last list or crashes on odd `k`.",
+			"In the Python min-heap alternative, pushing `(node.val, node)` crashes with `TypeError` when two nodes share the same `.val`—always include a unique tie-breaker `(node.val, idx, node)`.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "lists = [[1,4,5],[1,3,4],[2,6]]", expected: "[1,1,2,3,4,4,5,6]", note: "Odd number of lists with duplicate values across lists." },
+			{ kind: "boundary", input: "lists = [] and lists = [[]]", expected: "[]", note: "Both empty outer array and array containing only empty lists return None." },
+			{ kind: "trap", input: "lists = [[],[2,5],[],[-1,2]]", expected: "[-1,2,2,5]", note: "Sparse mix of empty and non-empty lists plus negative and duplicate values." },
+		],
+		followUps: [
+			"When does the min-heap approach beat pairwise divide-and-conquer? When lists arrive as live/infinite streams where you cannot hold all `N` nodes in memory before emitting the smallest element.",
+			"Can you reduce pairwise divide-and-conquer to O(1) auxiliary space? Yes—merge in place using an expanding stride (`interval = 1, 2, 4, ...`, storing results at `lists[i]`).",
+		],
+		relatedNotes: ["linked_list", "time-complexity", "space-complexity"],
+	},
+	"146-lru-cache": {
+		slug: "146-lru-cache",
+		pattern: "Hash map + two-sentinel doubly linked list",
+		recognitionSignals: [
+			"fixed-capacity key-value cache with O(1) average `get` and `put`",
+			"evict the least recently used entry whenever inserting exceeds capacity",
+			"both reading (`get`) and updating (`put`) refresh an entry's recency",
+		],
+		dissection:
+			"Maintain an O(1) key-to-node hash map paired with a doubly linked list ordered from least recently used (`left.next`) to most recently used (`right.prev`), so lookups, recency promotion, and LRU eviction all take O(1) time.",
+		intuition:
+			"A hash map gives O(1) lookup by key but does not track recency order; a linked list encodes recency by position, and making it *doubly* linked lets you unlink any node landed on via the map in O(1) using `node.prev`. Pinning dummy `left` and `right` sentinels guarantees every real node sits between two non-null neighbors, eliminating empty/single-node/head/tail edge cases.",
+		invariant:
+			"Every key in `self.cache` points to its exact node in the doubly linked list between `self.left` and `self.right`, ordered strictly from oldest (`left.next`) to freshest (`right.prev`), with `len(self.cache) <= self.capacity`.",
+		bruteForce: {
+			approach:
+				"Store `(key, value)` pairs in a plain list or array and move accessed keys to the back on every `get`/`put`.",
+			complexity: {
+				time: "O(capacity) per op",
+				space: "O(capacity)",
+				note: "Linear scan and shifting violate the strict O(1) average time requirement.",
+			},
+		},
+		constraintReasoning:
+			"Up to 2 × 10^5 `get`/`put` operations with capacity up to 3,000 means O(capacity) per call would approach 6 × 10^8 steps; O(1) map + doubly linked list finishes in milliseconds.",
+		approachSteps: [
+			"Define a doubly linked `Node(key, val)` storing `key` as a back-reference so evicting `left.next` can delete `self.cache[lru.key]` in O(1).",
+			"Initialize `self.cache = {}` and wire two dummy sentinels `self.left <-> self.right`.",
+			"Implement `_remove(node)` (stitch `node.prev` and `node.next`) and `_insert_mru(node)` (insert directly before `self.right`).",
+			"On `get(key)`: return `-1` if missing; otherwise `_remove(node)`, `_insert_mru(node)`, and return `node.val`.",
+			"On `put(key, value)`: if `key` already exists, `_remove` its old node; insert the new node at MRU and update `self.cache[key]`; if `len(self.cache) > self.capacity`, evict `lru = self.left.next` from both the list and `self.cache`.",
+		],
+		complexity: {
+			time: "O(1)",
+			space: "O(capacity)",
+			note: "O(1) worst-case pointer rewiring and O(1) average hash map operations for both `get` and `put`.",
+		},
+		pitfalls: [
+			"Forgetting to store `node.key` on the list node leaves you unable to delete the evicted LRU node from `self.cache` in O(1).",
+			"Forgetting that `get(key)` and overwriting an existing key in `put(key, value)` must both promote the key to MRU.",
+			"Using a singly linked list instead of doubly linked makes removing an arbitrary node found via the map O(n) instead of O(1).",
+			"Evicting *before* checking whether `key` already exists wrongly evicts a live entry on an in-place update when at capacity.",
+		],
+		testCases: [
+			{ kind: "canonical", input: "cap=2: put(1,10), put(2,20), get(1), put(3,30), get(2), put(4,40), get(1), get(3), get(4)", expected: "[10, -1, -1, 30, 40]", note: "Confirms `get(1)` promotes key 1 so key 2 is evicted before key 1." },
+			{ kind: "boundary", input: "cap=1: get(1), put(1,10), get(1), put(2,20), get(1), get(2)", expected: "[-1, 10, -1, 20]", note: "Capacity-1 cache stresses empty-to-full-to-evict transitions on the dummy sentinels." },
+			{ kind: "trap", input: "cap=2: put(1,1), put(2,2), put(1,100), put(3,3), get(1), get(2), get(3)", expected: "[100, -1, 3]", note: "Updating existing key 1 must refresh its recency without shrinking capacity or evicting key 1." },
+		],
+		followUps: [
+			"LFU Cache (#460): how do you evict the *least frequently* used key (breaking ties by LRU) in O(1) using a `min_freq` pointer and one doubly linked list per frequency?",
+			"How would you make `LRUCache` thread-safe in production? Guard mutations with a lock or shard keys across N independent cache stripes to reduce contention.",
+		],
+		relatedNotes: ["linked_list", "arrays_and_hashing", "time-complexity", "space-complexity"],
+	},
 } satisfies AlgorithmGuides;
 
 export function getGuide(slug: string): AlgorithmGuide | undefined {

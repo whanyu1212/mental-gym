@@ -3402,6 +3402,579 @@ class Solution:
     sourceUrl: "https://leetcode.com/problems/koko-eating-bananas/",
   },
   {
+    id: "2",
+    slug: "2-add-two-numbers",
+    leetcodeSlug: "add-two-numbers",
+    title: "Add Two Numbers",
+    difficulty: "Medium",
+    group: "Linked List",
+    topics: ["linked-list", "math", "recursion"],
+    description: `<p>You are given two <strong>non-empty</strong> linked lists representing two non-negative integers. The digits are stored in <strong>reverse order</strong>, and each of their nodes contains a single digit. Add the two numbers and return the sum&nbsp;as a linked list.</p>
+
+<p>You may assume the two numbers do not contain any leading zero, except the number 0 itself.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2020/10/02/addtwonumber1.jpg" style="width: 483px; height: 342px;" />
+<pre>
+<strong>Input:</strong> l1 = [2,4,3], l2 = [5,6,4]
+<strong>Output:</strong> [7,0,8]
+<strong>Explanation:</strong> 342 + 465 = 807.
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+
+<pre>
+<strong>Input:</strong> l1 = [0], l2 = [0]
+<strong>Output:</strong> [0]
+</pre>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<pre>
+<strong>Input:</strong> l1 = [9,9,9,9,9,9,9], l2 = [9,9,9,9]
+<strong>Output:</strong> [8,9,9,9,0,0,0,1]
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li>The number of nodes in each linked list is in the range <code>[1, 100]</code>.</li>
+	<li><code>0 &lt;= Node.val &lt;= 9</code></li>
+	<li>It is guaranteed that the list represents a number that does not have leading zeros.</li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import Optional
+
+
+# Definition for singly-linked list.
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+
+class Solution:
+    def addTwoNumbers(
+        self, l1: Optional[ListNode], l2: Optional[ListNode]
+    ) -> Optional[ListNode]:
+        """Add two numbers stored least significant digit first."""
+        dummy = curr = ListNode(0)
+        carry = 0
+
+        while l1 or l2 or carry:
+            v1 = l1.val if l1 else 0
+            v2 = l2.val if l2 else 0
+
+            carry, digit = divmod(v1 + v2 + carry, 10)
+            curr.next = ListNode(digit)
+            curr = curr.next
+
+            l1 = l1.next if l1 else None
+            l2 = l2.next if l2 else None
+
+        return dummy.next
+
+
+if __name__ == "__main__":
+
+    def digits(node: ListNode | None) -> list[int]:
+        result = []
+        while node:
+            result.append(node.val)
+            node = node.next
+        return result
+
+    solution = Solution()
+    left = ListNode(2, ListNode(4, ListNode(3)))  # 342
+    right = ListNode(5, ListNode(6, ListNode(4)))  # 465
+
+    # Expected: [7, 0, 8]
+    print(digits(solution.addTwoNumbers(left, right)))
+
+    # Expected: [0, 0, 1]
+    print(digits(solution.addTwoNumbers(ListNode(9, ListNode(9)), ListNode(1))))`,
+    },
+    sourceUrl: "https://leetcode.com/problems/add-two-numbers/",
+  },
+  {
+    id: "19",
+    slug: "19-remove-nth-node-from-end-of-list",
+    leetcodeSlug: "remove-nth-node-from-end-of-list",
+    title: "Remove Nth Node From End of List",
+    difficulty: "Medium",
+    group: "Linked List",
+    topics: ["linked-list", "two-pointers"],
+    description: `<p>Given the <code>head</code> of a linked list, remove the <code>n<sup>th</sup></code> node from the end of the list and return its head.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+<img alt="" src="https://assets.leetcode.com/uploads/2020/10/03/remove_ex1.jpg" style="width: 542px; height: 222px;" />
+<pre>
+<strong>Input:</strong> head = [1,2,3,4,5], n = 2
+<strong>Output:</strong> [1,2,3,5]
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+
+<pre>
+<strong>Input:</strong> head = [1], n = 1
+<strong>Output:</strong> []
+</pre>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<pre>
+<strong>Input:</strong> head = [1,2], n = 1
+<strong>Output:</strong> [1]
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li>The number of nodes in the list is <code>sz</code>.</li>
+	<li><code>1 &lt;= sz &lt;= 30</code></li>
+	<li><code>0 &lt;= Node.val &lt;= 100</code></li>
+	<li><code>1 &lt;= n &lt;= sz</code></li>
+</ul>
+
+<p>&nbsp;</p>
+<p><strong>Follow up:</strong> Could you do this in one pass?</p>
+`,
+    solutions: {
+      python: `from typing import Optional
+
+
+# Definition for singly-linked list.
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+
+class Solution:
+    def removeNthFromEnd(self, head: Optional[ListNode], n: int) -> Optional[ListNode]:
+        """Remove the nth node from the end of the list in one pass."""
+        # Fixed-gap two pointers with a dummy head.
+        # Time: O(n), Space: O(1) — single pass, no length pre-count needed.
+        #
+        # Starting \`left\` on \`dummy\` (one step before \`head\`) creates a gap of
+        # \`n + 1\` once \`right\` advances \`n\` steps. When \`right\` reaches \`None\`,
+        # \`left\` lands on the predecessor of the target node — including when
+        # removing \`head\`.
+        dummy = ListNode(0, head)
+        left = dummy
+        right = head
+
+        for _ in range(n):
+            if right is None:
+                return dummy.next
+            right = right.next
+
+        while right:
+            assert left is not None
+            left = left.next
+            right = right.next
+
+        if left is not None and left.next is not None:
+            left.next = left.next.next
+
+        return dummy.next
+
+
+if __name__ == "__main__":
+
+    def run_case(values: list[int], n: int) -> list[int]:
+        head = None
+        for value in reversed(values):
+            head = ListNode(value, head)
+
+        node = Solution().removeNthFromEnd(head, n)
+        result: list[int] = []
+        while node:
+            result.append(node.val)
+            node = node.next
+        return result
+
+    # Expected: [1, 2, 3, 5]
+    print(run_case([1, 2, 3, 4, 5], 2))
+
+    # Expected: []
+    print(run_case([1], 1))
+
+    # Expected: [1]
+    print(run_case([1, 2], 1))
+
+    # Expected: [2]
+    print(run_case([1, 2], 2))`,
+    },
+    sourceUrl: "https://leetcode.com/problems/remove-nth-node-from-end-of-list/",
+  },
+  {
+    id: "23",
+    slug: "23-merge-k-sorted-lists",
+    leetcodeSlug: "merge-k-sorted-lists",
+    title: "Merge k Sorted Lists",
+    difficulty: "Hard",
+    group: "Linked List",
+    topics: ["linked-list", "divide-and-conquer", "heap-priority-queue", "merge-sort", "tournament-sort"],
+    description: `<p>You are given an array of <code>k</code> linked-lists <code>lists</code>, each linked-list is sorted in ascending order.</p>
+
+<p><em>Merge all the linked-lists into one sorted linked-list and return it.</em></p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+
+<pre>
+<strong>Input:</strong> lists = [[1,4,5],[1,3,4],[2,6]]
+<strong>Output:</strong> [1,1,2,3,4,4,5,6]
+<strong>Explanation:</strong> The linked-lists are:
+[
+  1-&gt;4-&gt;5,
+  1-&gt;3-&gt;4,
+  2-&gt;6
+]
+merging them into one sorted linked list:
+1-&gt;1-&gt;2-&gt;3-&gt;4-&gt;4-&gt;5-&gt;6
+</pre>
+
+<p><strong class="example">Example 2:</strong></p>
+
+<pre>
+<strong>Input:</strong> lists = []
+<strong>Output:</strong> []
+</pre>
+
+<p><strong class="example">Example 3:</strong></p>
+
+<pre>
+<strong>Input:</strong> lists = [[]]
+<strong>Output:</strong> []
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>k == lists.length</code></li>
+	<li><code>0 &lt;= k &lt;= 10<sup>4</sup></code></li>
+	<li><code>0 &lt;= lists[i].length &lt;= 500</code></li>
+	<li><code>-10<sup>4</sup> &lt;= lists[i][j] &lt;= 10<sup>4</sup></code></li>
+	<li><code>lists[i]</code> is sorted in <strong>ascending order</strong>.</li>
+	<li>The sum of <code>lists[i].length</code> will not exceed <code>10<sup>4</sup></code>.</li>
+</ul>
+`,
+    solutions: {
+      python: `from typing import List, Optional
+
+
+# Definition for singly-linked list.
+class ListNode:
+    def __init__(self, val=0, next=None):
+        self.val = val
+        self.next = next
+
+
+class Solution:
+    def mergeKLists(self, lists: List[Optional[ListNode]]) -> Optional[ListNode]:
+        """Merge k sorted linked lists into a single sorted list."""
+        # Pairwise divide-and-conquer merge.
+        # Time: O(N log k), Space: O(k) for the per-round list of merged heads
+        # (where N is total nodes across all lists and k = len(lists)).
+        #
+        # Merging lists one-by-one into a growing accumulator re-scans early
+        # nodes up to k times -> O(N * k). Pairing neighbors halves the number
+        # of lists every round, so each node is visited O(log k) times.
+        if not lists:
+            return None
+
+        while len(lists) > 1:
+            merged_lists: List[Optional[ListNode]] = []
+            for i in range(0, len(lists), 2):
+                l1 = lists[i]
+                l2 = lists[i + 1] if (i + 1) < len(lists) else None
+                merged_lists.append(self._merge_two_lists(l1, l2))
+            lists = merged_lists
+
+        return lists[0]
+
+    def _merge_two_lists(
+        self, list1: Optional[ListNode], list2: Optional[ListNode]
+    ) -> Optional[ListNode]:
+        """Merge two sorted lists in place by relinking existing
+        nodes."""
+        dummy = tail = ListNode()
+        while list1 and list2:
+            if list1.val < list2.val:
+                tail.next = list1
+                list1 = list1.next
+            else:
+                tail.next = list2
+                list2 = list2.next
+            tail = tail.next
+
+        tail.next = list1 or list2
+        return dummy.next
+
+
+# --- Alternatives ---
+#
+# 1. Min-Heap (Priority Queue) — O(N log k) time, O(k) space.
+#    Keep the active front of each non-empty list in a heap. Include the list
+#    index \`i\` as a tie-breaker so Python never compares two \`ListNode\` objects
+#    when their \`.val\`s are equal:
+#
+#    import heapq
+#
+#    heap: list[tuple[int, int, ListNode]] = []
+#    for i, node in enumerate(lists):
+#        if node:
+#            heapq.heappush(heap, (node.val, i, node))
+#
+#    dummy = tail = ListNode()
+#    while heap:
+#        _, i, node = heapq.heappop(heap)
+#        tail.next = node
+#        tail = tail.next
+#        if node.next:
+#            heapq.heappush(heap, (node.next.val, i, node.next))
+#    return dummy.next
+
+
+if __name__ == "__main__":
+
+    def to_linked(values: list[int]) -> Optional[ListNode]:
+        head = None
+        for value in reversed(values):
+            head = ListNode(value, head)
+        return head
+
+    def run_case(groups: list[list[int]]) -> list[int]:
+        merged = Solution().mergeKLists([to_linked(group) for group in groups])
+        result: list[int] = []
+        while merged:
+            result.append(merged.val)
+            merged = merged.next
+        return result
+
+    # Expected: [1, 1, 2, 3, 4, 4, 5, 6]
+    print(run_case([[1, 4, 5], [1, 3, 4], [2, 6]]))
+
+    # Expected: []
+    print(run_case([]))
+
+    # Expected: []
+    print(run_case([[]]))`,
+    },
+    sourceUrl: "https://leetcode.com/problems/merge-k-sorted-lists/",
+  },
+  {
+    id: "146",
+    slug: "146-lru-cache",
+    leetcodeSlug: "lru-cache",
+    title: "LRU Cache",
+    difficulty: "Medium",
+    group: "Linked List",
+    topics: ["hash-table", "linked-list", "design", "doubly-linked-list"],
+    description: `<p>Design a data structure that follows the constraints of a <strong><a href="https://en.wikipedia.org/wiki/Cache_replacement_policies#LRU" target="_blank">Least Recently Used (LRU) cache</a></strong>.</p>
+
+<p>Implement the <code>LRUCache</code> class:</p>
+
+<ul>
+	<li><code>LRUCache(int capacity)</code> Initialize the LRU cache with <strong>positive</strong> size <code>capacity</code>.</li>
+	<li><code>int get(int key)</code> Return the value of the <code>key</code> if the key exists, otherwise return <code>-1</code>.</li>
+	<li><code>void put(int key, int value)</code> Update the value of the <code>key</code> if the <code>key</code> exists. Otherwise, add the <code>key-value</code> pair to the cache. If the number of keys exceeds the <code>capacity</code> from this operation, <strong>evict</strong> the least recently used key.</li>
+</ul>
+
+<p>The functions <code>get</code> and <code>put</code> must each run in <code>O(1)</code> average time complexity.</p>
+
+<p>&nbsp;</p>
+<p><strong class="example">Example 1:</strong></p>
+
+<pre>
+<strong>Input</strong>
+[&quot;LRUCache&quot;, &quot;put&quot;, &quot;put&quot;, &quot;get&quot;, &quot;put&quot;, &quot;get&quot;, &quot;put&quot;, &quot;get&quot;, &quot;get&quot;, &quot;get&quot;]
+[[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]
+<strong>Output</strong>
+[null, null, null, 1, null, -1, null, -1, 3, 4]
+
+<strong>Explanation</strong>
+LRUCache lRUCache = new LRUCache(2);
+lRUCache.put(1, 1); // cache is {1=1}
+lRUCache.put(2, 2); // cache is {1=1, 2=2}
+lRUCache.get(1);    // return 1
+lRUCache.put(3, 3); // LRU key was 2, evicts key 2, cache is {1=1, 3=3}
+lRUCache.get(2);    // returns -1 (not found)
+lRUCache.put(4, 4); // LRU key was 1, evicts key 1, cache is {4=4, 3=3}
+lRUCache.get(1);    // return -1 (not found)
+lRUCache.get(3);    // return 3
+lRUCache.get(4);    // return 4
+</pre>
+
+<p>&nbsp;</p>
+<p><strong>Constraints:</strong></p>
+
+<ul>
+	<li><code>1 &lt;= capacity &lt;= 3000</code></li>
+	<li><code>0 &lt;= key &lt;= 10<sup>4</sup></code></li>
+	<li><code>0 &lt;= value &lt;= 10<sup>5</sup></code></li>
+	<li>At most <code>2 * 10<sup>5</sup></code> calls will be made to <code>get</code> and <code>put</code>.</li>
+</ul>
+`,
+    solutions: {
+      python: `class Node:
+    def __init__(self, key: int, val: int):
+        # Back-reference into \`self.cache\`: the dict maps \`key -> Node\`, while
+        # \`node.key\` maps \`Node -> key\` so evicting \`left.next\` can delete its
+        # matching dict entry (\`del self.cache[lru.key]\`) in O(1).
+        self.key = key
+        self.val = val
+        self.prev: Node | None = None
+        self.next: Node | None = None
+
+
+class LRUCache:
+    """
+    Least Recently Used (LRU) cache with O(1) get and put.
+
+    Design intuition:
+    - Hash map (\`key -> Node\`): provides O(1) random access directly to a node
+      in the list, avoiding an O(n) linear scan.
+    - Doubly linked list: encodes recency by position (no timestamps needed).
+      Must be *doubly* linked so that once the hash map drops us on a node in
+      the middle, \`node.prev\` lets us unlink it in O(1) without walking from
+      the head.
+    - Orientation convention: \`left.next\` is LRU (eviction end) and \`right.prev\`
+      is MRU (fresh end). Flipping head/tail is equally valid as long as
+      promotion and eviction happen at opposite ends.
+    """
+
+    def __init__(self, capacity: int):
+        """
+        Initialize the cache with a fixed positive capacity.
+
+        Args:
+            capacity: Maximum number of key-value pairs the cache can hold.
+        """
+        self.capacity = capacity
+        self.cache: dict[int, Node] = {}
+
+        # Dummy boundary sentinels linked up front (\`left <-> right\` = empty list):
+        # because \`right.prev\` already points to \`left\`, the very first insert
+        # lands cleanly between them, and removing the last real node stitches
+        # them back together. Every real node is always a "middle" node with
+        # non-None neighbors, eliminating empty/1-node/head/tail special cases.
+        self.left = Node(0, 0)
+        self.right = Node(0, 0)
+        self.left.next = self.right
+        self.right.prev = self.left
+
+    def _remove(self, node: Node) -> None:
+        """Unlink \`node\` from its current position in the doubly linked
+        list."""
+        # Why doubly linked: the hash map jumps straight to \`node\` (not its
+        # predecessor). \`node.prev\` lets us stitch \`prev -> next\` in O(1); a
+        # singly linked list would have to walk from the head in O(n) to find it.
+        prev_node, next_node = node.prev, node.next
+        assert prev_node is not None and next_node is not None
+        prev_node.next = next_node
+        next_node.prev = prev_node
+
+    def _insert_mru(self, node: Node) -> None:
+        """Insert \`node\` right before \`self.right\` (most recently used
+        position)."""
+        # Position in the list *is* recency: pushing active nodes to the right
+        # causes untouched nodes to drift leftward toward \`left.next\` (LRU).
+        prev_node = self.right.prev
+        assert prev_node is not None
+        prev_node.next = node
+        node.prev = prev_node
+        node.next = self.right
+        self.right.prev = node
+
+    def get(self, key: int) -> int:
+        """
+        Return the value for \`key\` if present, else -1; refreshes
+        recency.
+
+        Args:
+            key: The cache key to look up.
+
+        Returns:
+            The stored integer value, or -1 if \`key\` is not in the cache.
+        """
+        if key not in self.cache:
+            return -1
+
+        # Reading counts as "using" the key: promote it to MRU so hot keys
+        # don't stay on the left and get evicted like a plain FIFO queue.
+        node = self.cache[key]
+        self._remove(node)
+        self._insert_mru(node)
+        return node.val
+
+    def put(self, key: int, value: int) -> None:
+        """
+        Insert or update \`key\` with \`value\`, evicting the LRU key if
+        over capacity.
+
+        Args:
+            key: The cache key to store.
+            value: The integer value to associate with \`key\`.
+        """
+        if key in self.cache:
+            # Updating an existing key also counts as using it: unlink the old
+            # node first so the updated node can be inserted at the MRU end.
+            self._remove(self.cache[key])
+
+        node = Node(key, value)
+        self.cache[key] = node
+        self._insert_mru(node)
+
+        if len(self.cache) > self.capacity:
+            # Because every get/put promotes to \`right\`, \`left.next\` is
+            # guaranteed to be the least recently used node—no search needed.
+            lru = self.left.next
+            assert lru is not None and lru is not self.right
+            self._remove(lru)
+            # \`left.next\` gives us a Node (not a key), so \`lru.key\` bridges
+            # back to the dict to keep both structures in sync in O(1).
+            del self.cache[lru.key]
+
+
+if __name__ == "__main__":
+    # Standard LeetCode 146 example (capacity = 2)
+    cache = LRUCache(2)
+    cache.put(1, 10)
+    cache.put(2, 20)
+    # Expected: 10 (refreshes key 1 to MRU; key 2 becomes LRU)
+    print(cache.get(1))
+    cache.put(3, 30)  # evicts key 2
+    # Expected: -1
+    print(cache.get(2))
+    cache.put(4, 40)  # evicts key 1
+    # Expected: -1
+    print(cache.get(1))
+    # Expected: 30
+    print(cache.get(3))
+    # Expected: 40
+    print(cache.get(4))
+
+    # Updating an existing key refreshes recency without evicting
+    update_cache = LRUCache(2)
+    update_cache.put(1, 1)
+    update_cache.put(2, 2)
+    update_cache.put(1, 100)  # updates key 1 and makes it MRU; key 2 becomes LRU
+    update_cache.put(3, 3)  # evicts key 2, keeps key 1
+    # Expected: 100, -1, 3
+    print(update_cache.get(1), update_cache.get(2), update_cache.get(3))`,
+    },
+    sourceUrl: "https://leetcode.com/problems/lru-cache/",
+  },
+  {
     id: "206",
     slug: "206-reverse-linked-list",
     leetcodeSlug: "reverse-linked-list",
@@ -3448,6 +4021,7 @@ class Solution:
       python: `from typing import Optional
 
 
+# Definition for singly-linked list.
 class ListNode:
     def __init__(self, val=0, next=None):
         self.val = val
@@ -3456,6 +4030,7 @@ class ListNode:
 
 class Solution:
     def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        """Reverse a singly linked list in place."""
         # "Dealing cards" mental model: pop from the remaining list (head)
         # and push onto the front of the reversed list (reversed_head).
         # Time: O(n), Space: O(1)
@@ -3495,7 +4070,31 @@ class Solution:
 #    new_head = self.reverseList(head.next)
 #    head.next.next = head  # next node now points back to head
 #    head.next = None       # break old forward link to avoid a cycle
-#    return new_head`,
+#    return new_head
+
+
+if __name__ == "__main__":
+
+    def run_case(values: list[int]) -> list[int]:
+        head = None
+        for value in reversed(values):
+            head = ListNode(value, head)
+
+        node = Solution().reverseList(head)
+        result: list[int] = []
+        while node:
+            result.append(node.val)
+            node = node.next
+        return result
+
+    # Expected: [5, 4, 3, 2, 1]
+    print(run_case([1, 2, 3, 4, 5]))
+
+    # Expected: [2, 1]
+    print(run_case([1, 2]))
+
+    # Expected: []
+    print(run_case([]))`,
     },
     sourceUrl: "https://leetcode.com/problems/reverse-linked-list/",
   },
