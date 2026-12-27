@@ -52,63 +52,83 @@ const stats: [string, unknown][] = first.stats ?? [];
 			)
 		}
 
-		<div class="anim-row">
+		<div class="anim-row pa-row-block">
 			<p class="anim-label">{mainLabel}</p>
-			<div class="array-row">
-				{
-					first.cells.map((value: unknown, i: number) => (
-						<div class="array-col">
-							<div class="array-cell">
-								<span class="cell-val" data-row="main" data-idx={i} data-teach-target={`cell:${i}`}>
-									{String(value)}
-								</span>
-								<span class="cell-idx">{i}</span>
-							</div>
-							<div class="pointers-row">
+			<div class="pa-scroll-box">
+				<div class="pa-track-wrap">
+					<div class="array-row pa-array-row" data-array-row="main">
+						{
+							first.cells.map((value: unknown, i: number) => (
+								<div class="array-col">
+									<div class="array-cell">
+										<span class="cell-val" data-row="main" data-idx={i} data-teach-target={`cell:${i}`}>
+											{String(value)}
+										</span>
+										<span class="cell-idx">{i}</span>
+									</div>
+								</div>
+							))
+						}
+					</div>
+					{
+						mainPointers.length > 0 && (
+							<div class="pa-pointer-track" data-track="main">
 								{mainPointers.map((p) => (
 									<span
-										class={`ptr pa-tone-${p.tone} hidden`}
+										class={`ptr pa-glide-ptr pa-tone-${p.tone}`}
 										data-ptr={p.name}
-										data-idx={i}
+										data-track-row="main"
+										data-active="false"
 										data-teach-target={`pointer:${p.name}`}
 									>
-										{p.label}
+										<span class="pa-ptr-caret" aria-hidden="true">▲</span>
+										<span>{p.label}</span>
 									</span>
 								))}
 							</div>
-						</div>
-					))
-				}
+						)
+					}
+				</div>
 			</div>
 		</div>
 
 		{
 			first.second && (
-				<div class="anim-row">
+				<div class="anim-row pa-row-block">
 					<p class="anim-label">{secondLabel}</p>
-					<div class="array-row">
-						{first.second.map((value: unknown, i: number) => (
-							<div class="array-col">
-								<div class="array-cell">
-									<span class="cell-val" data-row="second" data-idx={i} data-teach-target={`second:${i}`}>
-										{String(value)}
-									</span>
-									<span class="cell-idx">{i}</span>
-								</div>
-								<div class="pointers-row">
-									{secondPointers.map((p) => (
-										<span
-											class={`ptr pa-tone-${p.tone} hidden`}
-											data-ptr={p.name}
-											data-idx={i}
-											data-teach-target={`pointer:${p.name}`}
-										>
-											{p.label}
-										</span>
-									))}
-								</div>
+					<div class="pa-scroll-box">
+						<div class="pa-track-wrap">
+							<div class="array-row pa-array-row" data-array-row="second">
+								{first.second.map((value: unknown, i: number) => (
+									<div class="array-col">
+										<div class="array-cell">
+											<span class="cell-val" data-row="second" data-idx={i} data-teach-target={`second:${i}`}>
+												{String(value)}
+											</span>
+											<span class="cell-idx">{i}</span>
+										</div>
+									</div>
+								))}
 							</div>
-						))}
+							{
+								secondPointers.length > 0 && (
+									<div class="pa-pointer-track" data-track="second">
+										{secondPointers.map((p) => (
+											<span
+												class={`ptr pa-glide-ptr pa-tone-${p.tone}`}
+												data-ptr={p.name}
+												data-track-row="second"
+												data-active="false"
+												data-teach-target={`pointer:${p.name}`}
+											>
+												<span class="pa-ptr-caret" aria-hidden="true">▲</span>
+												<span>{p.label}</span>
+											</span>
+										))}
+									</div>
+								)
+							}
+						</div>
 					</div>
 				</div>
 			)
@@ -117,37 +137,138 @@ const stats: [string, unknown][] = first.stats ?? [];
 </pointer-array-visuals>
 
 <script>
+	import { positionPointersOnTrack } from "../../lib/teaching/pointerTrack";
+	import type { TeachingStep } from "../../lib/teaching/types";
+
 	class PointerArrayVisuals extends HTMLElement {
-		connectedCallback() {
+		private abortController: AbortController | null = null;
+		private ro: ResizeObserver | null = null;
+		private lastStep: TeachingStep | null = null;
+		private hasPositioned = false;
+
+		connectedCallback(): void {
+			this.cleanup();
+			this.abortController = new AbortController();
+			const { signal } = this.abortController;
+
 			const main = Array.from(this.querySelectorAll<HTMLElement>('.cell-val[data-row="main"]'));
 			const second = Array.from(this.querySelectorAll<HTMLElement>('.cell-val[data-row="second"]'));
-			const pointers = Array.from(this.querySelectorAll<HTMLElement>("[data-ptr]"));
+			const mainTrack = this.querySelector<HTMLElement>('[data-track="main"]');
+			const secondTrack = this.querySelector<HTMLElement>('[data-track="second"]');
+			const mainRow = this.querySelector<HTMLElement>('[data-array-row="main"]');
+			const secondRow = this.querySelector<HTMLElement>('[data-array-row="second"]');
+			const mainBadges = Array.from(this.querySelectorAll<HTMLElement>('[data-ptr][data-track-row="main"]'));
+			const secondBadges = Array.from(this.querySelectorAll<HTMLElement>('[data-ptr][data-track-row="second"]'));
 			const stats = Array.from(this.querySelectorAll<HTMLElement>("[data-stat]"));
 
-			this.addEventListener("step-change", (event) => {
-				const step = event.detail.step;
-				const settled = new Set<number>(step.settled ?? []);
-				const stale = new Set<number>(step.stale ?? []);
-				const used = new Set<number>(step.secondUsed ?? []);
+			const syncPointers = (instant = false) => {
+				const step = this.lastStep;
+				if (!step) return;
+				const ptrMap: Record<string, number> = step.pointers ?? {};
 
-				main.forEach((el, i) => {
-					el.textContent = String(step.cells[i]);
-					el.classList.toggle("pa-settled", settled.has(i));
-					el.classList.toggle("pa-stale", stale.has(i));
-				});
-				second.forEach((el, i) => {
-					if (step.second) el.textContent = String(step.second[i]);
-					el.classList.toggle("pa-used", used.has(i));
-				});
-				pointers.forEach((el) => {
-					const at = step.pointers?.[el.dataset.ptr ?? ""];
-					el.classList.toggle("hidden", at !== Number(el.dataset.idx));
-				});
-				stats.forEach((el) => {
-					const entry = step.stats?.[Number(el.dataset.stat)];
-					el.textContent = entry ? String(entry[1]) : "-";
-				});
-			});
+				if (instant) {
+					this.classList.add("pa-instant-sync");
+				}
+
+				if (mainTrack && mainBadges.length > 0) {
+					positionPointersOnTrack(
+						main,
+						mainTrack,
+						mainBadges.map((el) => ({
+							name: el.dataset.ptr ?? "",
+							element: el,
+							index: ptrMap[el.dataset.ptr ?? ""] ?? -1,
+						})),
+					);
+				}
+
+				if (secondTrack && secondBadges.length > 0) {
+					positionPointersOnTrack(
+						second,
+						secondTrack,
+						secondBadges.map((el) => ({
+							name: el.dataset.ptr ?? "",
+							element: el,
+							index: ptrMap[el.dataset.ptr ?? ""] ?? -1,
+						})),
+					);
+				}
+
+				if (instant) {
+					// Flush layout while transitions are suppressed so resize repositions
+					// immediately without rubber-banding.
+					void this.offsetWidth;
+					this.classList.remove("pa-instant-sync");
+				}
+
+				// Enable glide transition only after the first real measurement so
+				// badges don't fly in from x=0 on initial mount.
+				if (!this.hasPositioned && mainTrack && mainTrack.getBoundingClientRect().width > 0) {
+					this.hasPositioned = true;
+					requestAnimationFrame(() => this.classList.add("pa-motion-ready"));
+				}
+			};
+
+			if (typeof ResizeObserver !== "undefined") {
+				this.ro = new ResizeObserver(() => syncPointers(true));
+				if (mainRow) this.ro.observe(mainRow);
+				if (secondRow) this.ro.observe(secondRow);
+			}
+
+			window.addEventListener("resize", () => syncPointers(true), { passive: true, signal });
+
+			this.addEventListener(
+				"step-change",
+				(event) => {
+					const step = event.detail.step;
+					this.lastStep = step;
+					const settled = new Set<number>(step.settled ?? []);
+					const stale = new Set<number>(step.stale ?? []);
+					const used = new Set<number>(step.secondUsed ?? []);
+					const swapTargets =
+						step.action === "swap"
+							? new Set(
+									(step.highlights ?? [])
+										.filter((h) => h.kind === "write" && h.target.startsWith("cell:"))
+										.map((h) => Number(h.target.slice(5))),
+								)
+							: new Set<number>();
+
+					main.forEach((el, i) => {
+						el.textContent = String(step.cells[i]);
+						el.classList.toggle("pa-settled", settled.has(i));
+						el.classList.toggle("pa-stale", stale.has(i));
+						el.classList.remove("pa-swapped");
+						if (swapTargets.has(i)) {
+							// Restart the subtle swap pulse on each swap step.
+							void el.offsetWidth;
+							el.classList.add("pa-swapped");
+						}
+					});
+					second.forEach((el, i) => {
+						if (step.second) el.textContent = String(step.second[i]);
+						el.classList.toggle("pa-used", used.has(i));
+					});
+					stats.forEach((el) => {
+						const entry = step.stats?.[Number(el.dataset.stat)];
+						el.textContent = entry ? String(entry[1]) : "-";
+					});
+
+					syncPointers();
+				},
+				{ signal },
+			);
+		}
+
+		disconnectedCallback(): void {
+			this.cleanup();
+		}
+
+		private cleanup(): void {
+			this.ro?.disconnect();
+			this.ro = null;
+			this.abortController?.abort();
+			this.abortController = null;
 		}
 	}
 
@@ -165,12 +286,97 @@ const stats: [string, unknown][] = first.stats ?? [];
 		flex-wrap: wrap;
 	}
 
-	/* Each column carries one badge per pointer. The shared .ptr.hidden only
-	   fades a badge out, so hidden badges still take width and push a visible
-	   one off-centre (by up to a badge per extra pointer, as in 4Sum). Remove
-	   them from layout instead so the visible badge sits under its cell. */
-	pointer-array-visuals .ptr.hidden {
-		display: none;
+	.pa-row-block {
+		margin-bottom: 1rem;
+	}
+
+	.pa-row-block:last-child {
+		margin-bottom: 0;
+	}
+
+	.pa-scroll-box {
+		overflow-x: auto;
+		padding-bottom: 0.25rem;
+	}
+
+	.pa-track-wrap {
+		position: relative;
+		width: max-content;
+		min-width: 100%;
+	}
+
+	.pa-array-row {
+		overflow-x: visible;
+		padding-bottom: 0.2rem;
+	}
+
+	.pa-pointer-track {
+		position: relative;
+		height: 1.75rem;
+		overflow: visible;
+		margin-top: 0.15rem;
+	}
+
+	.pa-glide-ptr {
+		position: absolute;
+		top: 0.15rem;
+		left: 0;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		padding: 0.14rem 0.42rem;
+		border-radius: var(--radius-xs);
+		border: 1px solid transparent;
+		font-size: var(--fs-micro);
+		font-family: var(--font-mono);
+		font-weight: 700;
+		line-height: 1.2;
+		white-space: nowrap;
+		opacity: 0;
+		pointer-events: none;
+		will-change: transform, opacity;
+	}
+
+	/* Override global [data-teach-target] transitions until first measurement lands,
+	   without raising specificity on opacity or border-color. */
+	pointer-array-visuals .pa-glide-ptr {
+		transition: none;
+	}
+
+	pointer-array-visuals .pa-glide-ptr[data-active="true"] {
+		opacity: 1;
+	}
+
+	.pa-ptr-caret {
+		font-size: 0.5rem;
+		line-height: 1;
+		opacity: 0.85;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		pointer-array-visuals.pa-motion-ready:not(.pa-instant-sync) .pa-glide-ptr {
+			transition:
+				transform 0.28s var(--ease-out),
+				opacity 0.2s ease,
+				border-color 0.2s ease,
+				box-shadow 0.2s ease;
+		}
+
+		.cell-val.pa-swapped {
+			animation: pa-swap-pop 0.34s var(--ease-out);
+		}
+	}
+
+	@keyframes pa-swap-pop {
+		0% {
+			transform: translateY(0) scale(1);
+		}
+		45% {
+			transform: translateY(-6px) scale(1.06);
+		}
+		100% {
+			transform: translateY(0) scale(1);
+		}
 	}
 
 	.cell-val.pa-settled {
@@ -195,21 +401,25 @@ const stats: [string, unknown][] = first.stats ?? [];
 
 	.pa-tone-info {
 		background: color-mix(in srgb, var(--status-info) 20%, transparent);
+		border-color: color-mix(in srgb, var(--status-info) 40%, transparent);
 		color: var(--status-info);
 	}
 
 	.pa-tone-easy {
 		background: color-mix(in srgb, var(--status-easy) 20%, transparent);
+		border-color: color-mix(in srgb, var(--status-easy) 40%, transparent);
 		color: var(--status-easy);
 	}
 
 	.pa-tone-medium {
 		background: color-mix(in srgb, var(--status-medium) 20%, transparent);
+		border-color: color-mix(in srgb, var(--status-medium) 40%, transparent);
 		color: var(--status-medium);
 	}
 
 	.pa-tone-hard {
 		background: color-mix(in srgb, var(--status-hard) 20%, transparent);
+		border-color: color-mix(in srgb, var(--status-hard) 40%, transparent);
 		color: var(--status-hard);
 	}
 </style>
