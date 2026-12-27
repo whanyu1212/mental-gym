@@ -317,7 +317,7 @@ const stats: [string, unknown][] = first.stats ?? [];
 		margin-top: 0.15rem;
 	}
 
-	pointer-array-visuals .pa-glide-ptr {
+	.pa-glide-ptr {
 		position: absolute;
 		top: 0.15rem;
 		left: 0;
@@ -335,11 +335,15 @@ const stats: [string, unknown][] = first.stats ?? [];
 		opacity: 0;
 		pointer-events: none;
 		will-change: transform, opacity;
-		/* Override global [data-teach-target] transitions until first measurement lands. */
+	}
+
+	/* Override global [data-teach-target] transitions until first measurement lands,
+	   without raising specificity on opacity or border-color. */
+	pointer-array-visuals .pa-glide-ptr {
 		transition: none;
 	}
 
-	.pa-glide-ptr[data-active="true"] {
+	pointer-array-visuals .pa-glide-ptr[data-active="true"] {
 		opacity: 1;
 	}
 
