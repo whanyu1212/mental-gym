@@ -28,9 +28,12 @@ Notes are filed by topic:
 notes/
 ├── foundations/            # complexity analysis and interview questions
 ├── patterns/               # DSA patterns: arrays & hashing, two pointers, sliding window, …
-├── languages/             # setup and essentials for Python, Julia, TypeScript, Rust
+├── languages/              # setup and essentials for Python, Julia, TypeScript, Rust
 ├── toolkits/               # language references (Python, Julia, TypeScript, Rust)
-├── ml/                     # model foundations and from-scratch implementations
+├── llm/                    # Transformer internals, scaling, and decoding
+├── rl/                     # deep RL, policy gradients, PPO, and post-training
+├── agents/                 # agent harnesses, context engineering, evals, and security
+├── ml/                     # core ML foundations and from-scratch implementations
 ├── system-design/          # architecture case studies
 ├── recommendation-system/  # experimentation and metrics collection
 ├── roadmap/examples/       # labeled course-note examples linked to a module
@@ -63,9 +66,12 @@ Use `.md` for straightforward prose. Use `.mdx` **only** when the note imports a
 
 Use one of these categories for new notes:
 
-- `DSA` for data structures, algorithms, patterns, and complexity.
-- `Machine Learning` for model foundations, implementations, evaluation, and ML systems.
+- `Agents` for tool harnesses, context engineering, agent evaluation, and security.
+- `Reinforcement Learning` for MDPs, policy gradients, PPO, RLHF/DPO, and RLVR/verifiers.
+- `LLMs` for tokenization, Transformer internals, scaling laws, and decoding.
+- `Machine Learning` for classical ML foundations, implementations, and evaluation.
 - `System Design` for architecture, scaling, reliability, and trade-offs.
+- `DSA` (or `Complexity` / `Patterns` / `Languages`) for algorithms and language references.
 - `Templates` for copy-paste outlines (`kind: template` only).
 
 ## Frontmatter
@@ -93,7 +99,7 @@ Optional fields, all backward-compatible:
 | `slug` | Published id and URL segment. Omit to use the path under `notes/`; see [Organization](#organization). |
 | `kind` | `concept` (default if omitted), `course`, `weekly-review`, or `template`. |
 | `courseId` | Must match `courses[].id` in `web/src/data/roadmap.ts`. |
-| `moduleId` | Must match a `RoadmapModule.id`. |
+| `moduleId` | Must match a `RoadmapModule.id`. Notes declaring `moduleId` automatically appear on that module's card on `/roadmap/[track]/` and roll up into `/roadmap/` pillar counts. |
 | `relatedExercises` | `{ domain, slug }` pairs using the same domains as the roadmap (`algorithm`, `ml`, `sql`, `note`, `system-design`). |
 | `sourceUrl` | Canonical course or paper URL. |
 

@@ -66,7 +66,7 @@ const kindLabel = note.data.kind === "template"
 			)}
 			{note.data.sourceUrl && note.data.sourceUrl !== course?.url && (
 				<p>
-					<span>Source</span>
+					<span>{course ? "Reference" : "Source"}</span>
 					<a href={note.data.sourceUrl}>{note.data.sourceUrl}</a>
 				</p>
 			)}
