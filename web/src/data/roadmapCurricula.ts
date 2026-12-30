@@ -310,7 +310,7 @@ export const specializationModules: RoadmapModule[] = [
 			ml("086-sequence-perplexity", "Sequence Perplexity"),
 			ml("092-repetition-penalty", "Repetition Penalty"),
 		],
-		deliverable: "Implement a tiny causal Transformer forward pass and seeded sampler in PyTorch/NumPy and verify causal invariance under prefix edits.",
+		deliverable: "Implement a tiny causal Transformer forward pass and seeded sampler in PyTorch/NumPy and verify that suffix edits leave outputs at earlier positions invariant.",
 		evidence: ["Masking and shape unit tests", "Perplexity check against an explicit uniform baseline"],
 		stretch: ["Train a tiny BPE tokenizer and compare token fertility on code vs. English prose."],
 	}),
