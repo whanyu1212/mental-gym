@@ -1,5 +1,5 @@
 using Test
-include("../../src/leetcode/arrays_hashing/julia/TwoSum.jl")
+include("../../src/leetcode/arrays_hashing/julia/two_sum.jl")
 
 
 @testset "two_sum" begin

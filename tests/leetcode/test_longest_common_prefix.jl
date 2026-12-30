@@ -1,7 +1,7 @@
 using Test
 
 # Include the module
-include("../../src/leetcode/arrays_hashing/julia/LongestCommonPrefix.jl")
+include("../../src/leetcode/arrays_hashing/julia/longest_common_prefix.jl")
 using .LongestCommonPrefix
 
 @testset "LongestCommonPrefix Tests" begin

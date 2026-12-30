@@ -1,7 +1,7 @@
 using Test
 using Random
 
-include("../../src/leetcode/arrays_hashing/julia/NumOfSubarrays.jl")
+include("../../src/leetcode/arrays_hashing/julia/num_of_subarrays.jl")
 
 @testset "numOfSubarrays" begin
     @test numOfSubarrays([2,2,2,2,5,5,5,8], 3, 4) == 3

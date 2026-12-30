@@ -1,6 +1,6 @@
 using Test
 
-include("../../src/leetcode/two_pointers/julia/ValidPalindrome.jl")
+include("../../src/leetcode/two_pointers/julia/valid_palindrome.jl")
 
 @testset "isPalindrome" begin
     @test isPalindrome("A man, a plan, a canal: Panama") == true

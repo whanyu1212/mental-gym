@@ -1,5 +1,5 @@
 using Test
-include("../../src/leetcode/arrays_hashing/julia/IsAnagram.jl")
+include("../../src/leetcode/arrays_hashing/julia/is_anagram.jl")
 
 @testset "isAnagram" begin
     @test isAnagram("anagram", "nagaram") == true

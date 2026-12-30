@@ -1,6 +1,6 @@
 using Test
 
-include("../../src/leetcode/two_pointers/julia/threeSum.jl")
+include("../../src/leetcode/two_pointers/julia/three_sum.jl")
 
 @testset "Threesum" begin
     @test threeSum([-1, 0, 1, 2, -1, -4]) == [[-1, -1, 2], [-1, 0, 1]]
