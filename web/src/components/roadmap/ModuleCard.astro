@@ -1,0 +1,381 @@
+---
+import {
+	courses,
+	exerciseHref,
+	pillars,
+	type ModuleEffort,
+	type ModuleLevel,
+	type RoadmapModule,
+	type SourceKind,
+} from "../../data/roadmap";
+import type { RoadmapLinkedNote } from "../../lib/roadmap-notes";
+import { withBase } from "../../lib/url";
+
+interface Props {
+	module: RoadmapModule;
+	stepLabel: string;
+	linkedNotes?: RoadmapLinkedNote[];
+}
+
+const { module, stepLabel, linkedNotes = [] } = Astro.props;
+const courseById = new Map(courses.map((course) => [course.id, course]));
+const pillar = module.pillarId ? pillars.find((entry) => entry.id === module.pillarId) : undefined;
+
+const LEVEL_LABELS: Record<ModuleLevel, string> = {
+	foundation: "Foundation",
+	core: "Core",
+	frontier: "Frontier",
+};
+
+const EFFORT_LABELS: Record<ModuleEffort, string> = {
+	compact: "Compact",
+	standard: "Standard",
+	deep: "Deep dive",
+};
+
+const SOURCE_KIND_LABELS: Record<SourceKind, string> = {
+	course: "Course",
+	book: "Book",
+	guide: "Guide",
+	codebase: "Codebase",
+};
+---
+
+<article class="module-card" id={module.id}>
+	<header>
+		<div>
+			<p class="eyebrow">
+				{stepLabel}{pillar ? ` · ${pillar.shortTitle}` : ""}
+			</p>
+			<h2>{module.title}</h2>
+			<p class="summary">{module.summary}</p>
+		</div>
+		<div class="badges" aria-label="Module level and effort">
+			<span class:list={["pill", `level-${module.level}`]}>{LEVEL_LABELS[module.level]}</span>
+			<span class="pill effort">{EFFORT_LABELS[module.effort]}</span>
+		</div>
+	</header>
+
+	<div class="module-grid">
+		<section>
+			<h3>Learn</h3>
+			<ul>
+				{module.resources.map((resource) => {
+					const source = courseById.get(resource.courseId);
+					return (
+						source && (
+							<li>
+								<a href={source.url} target="_blank" rel="noopener noreferrer">
+									<strong>{source.code}:</strong> {resource.selection}
+								</a>
+								<small>
+									<span class="kind-chip">{SOURCE_KIND_LABELS[source.kind]}</span>
+									{source.offering}
+								</small>
+							</li>
+						)
+					);
+				})}
+			</ul>
+		</section>
+
+		<section>
+			<h3>Practice</h3>
+			<ul>
+				{module.exercises.map((exercise) => (
+					<li>
+						<a href={withBase(exerciseHref(exercise))}>{exercise.label}</a>
+					</li>
+				))}
+			</ul>
+		</section>
+	</div>
+
+	<section class="linked-notes" aria-label={`Notes linked to ${module.title}`}>
+		<div class="notes-header">
+			<h3>My notes</h3>
+			<span class="notes-count">{linkedNotes.length}</span>
+		</div>
+		{linkedNotes.length > 0 ? (
+			<ul class="notes-list">
+				{linkedNotes.map((note) => (
+					<li>
+						<a href={withBase(`/notes/${note.id}/`)}>
+							<span class="note-link-title">{note.title}</span>
+							{note.status && (
+								<span class:list={["note-status", `status-${note.status}`]}>
+									{note.status === "wip" ? "WIP" : "Stable"}
+								</span>
+							)}
+						</a>
+						{note.description && <small>{note.description}</small>}
+					</li>
+				))}
+			</ul>
+		) : (
+			<p class="notes-empty">
+				No notes linked yet — add <code>moduleId: {module.id}</code> to a note's frontmatter in <code>notes/</code>.
+			</p>
+		)}
+	</section>
+
+	<section class="deliverable">
+		<h3>Deliverable</h3>
+		<p>{module.deliverable}</p>
+		<p class="evidence"><strong>Evidence:</strong> {module.evidence.join(" · ")}</p>
+	</section>
+
+	{module.stretch && module.stretch.length > 0 && (
+		<details>
+			<summary>Optional stretch</summary>
+			<ul>{module.stretch.map((item) => <li>{item}</li>)}</ul>
+		</details>
+	)}
+</article>
+
+<style>
+	.module-card {
+		background: color-mix(in srgb, var(--glass-surface-strong) 94%, transparent);
+		border: 1px solid var(--glass-border-strong);
+		border-radius: var(--radius-lg);
+		box-shadow: inset 0 1px 0 var(--glass-highlight-strong), var(--shadow-sm);
+		padding: 1.5rem;
+		scroll-margin-top: 130px;
+	}
+
+	header {
+		align-items: start;
+		display: flex;
+		gap: 1rem;
+		justify-content: space-between;
+	}
+
+	.eyebrow,
+	h3 {
+		color: var(--accent);
+		font: 600 var(--fs-eyebrow) var(--font-sans);
+		letter-spacing: 0.11em;
+		margin: 0;
+		text-transform: uppercase;
+	}
+
+	h2 {
+		font: 600 var(--fs-display) var(--font-serif);
+		line-height: var(--lh-tight);
+		margin: 0.35rem 0 0.45rem;
+	}
+
+	.summary,
+	.deliverable p {
+		color: var(--muted);
+		font: var(--fs-sm) / var(--lh-normal) var(--font-sans);
+		margin: 0;
+		max-width: 720px;
+	}
+
+	.badges {
+		display: flex;
+		flex: 0 0 auto;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		justify-content: flex-end;
+	}
+
+	.pill {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-pill);
+		color: var(--muted);
+		font: 600 var(--fs-eyebrow) var(--font-mono);
+		letter-spacing: 0.04em;
+		padding: 0.25rem 0.65rem;
+		text-transform: uppercase;
+	}
+
+	.pill.level-frontier {
+		background: var(--accent-soft);
+		border-color: var(--accent-ring);
+		color: var(--accent);
+	}
+
+	.pill.level-core {
+		background: var(--easy-glow);
+		border-color: rgb(var(--easy-rgb) / 35%);
+		color: var(--status-easy);
+	}
+
+	.module-grid {
+		display: grid;
+		gap: 1.5rem;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		margin-top: 1.25rem;
+	}
+
+	h3 {
+		margin-bottom: 0.55rem;
+	}
+
+	ul {
+		display: grid;
+		gap: 0.6rem;
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	li {
+		font: var(--fs-sm) / 1.5 var(--font-sans);
+	}
+
+	li a {
+		color: var(--text);
+		text-decoration: underline;
+		text-decoration-color: var(--border);
+		text-underline-offset: 3px;
+	}
+
+	li a:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
+	}
+
+	small {
+		color: var(--muted);
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.4rem;
+		font-size: var(--fs-fine);
+		margin-top: 0.2rem;
+	}
+
+	.kind-chip {
+		background: var(--glass-surface);
+		border: 1px solid var(--glass-border);
+		border-radius: var(--radius-xs);
+		color: var(--muted);
+		font: 600 var(--fs-micro) var(--font-mono);
+		letter-spacing: 0.06em;
+		padding: 0.1rem 0.35rem;
+		text-transform: uppercase;
+	}
+
+	.linked-notes {
+		background: var(--glass-surface);
+		border: 1px solid var(--glass-border);
+		border-radius: var(--radius-md);
+		margin-top: 1.25rem;
+		padding: 0.95rem 1.1rem;
+	}
+
+	.notes-header {
+		align-items: center;
+		display: flex;
+		gap: 0.5rem;
+		margin-bottom: 0.5rem;
+	}
+
+	.notes-header h3 {
+		margin: 0;
+	}
+
+	.notes-count {
+		background: var(--accent-soft);
+		border-radius: var(--radius-pill);
+		color: var(--accent);
+		font: 600 var(--fs-micro) var(--font-mono);
+		padding: 0.1rem 0.45rem;
+	}
+
+	.notes-list a {
+		align-items: center;
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 0.45rem;
+	}
+
+	.note-status {
+		border-radius: var(--radius-xs);
+		font: 600 var(--fs-micro) var(--font-mono);
+		letter-spacing: 0.06em;
+		padding: 0.1rem 0.35rem;
+		text-transform: uppercase;
+	}
+
+	.status-stable {
+		background: var(--easy-soft);
+		color: var(--status-easy);
+	}
+
+	.status-wip {
+		background: var(--accent-soft);
+		color: var(--accent);
+	}
+
+	.notes-empty {
+		color: var(--muted);
+		font: var(--fs-fine) / 1.55 var(--font-sans);
+		margin: 0;
+	}
+
+	.notes-empty code {
+		background: var(--accent-soft);
+		border-radius: var(--radius-xs);
+		color: var(--text);
+		font: var(--fs-fine) var(--font-mono);
+		padding: 0.08rem 0.35rem;
+	}
+
+	.deliverable {
+		border-top: 1px solid var(--border);
+		margin-top: 1.25rem;
+		padding-top: 1rem;
+	}
+
+	.evidence {
+		margin-top: 0.45rem !important;
+	}
+
+	.evidence strong {
+		color: var(--text);
+		font-weight: 600;
+	}
+
+	details {
+		border-top: 1px solid var(--border);
+		margin-top: 1rem;
+		padding-top: 0.85rem;
+	}
+
+	summary {
+		color: var(--muted);
+		cursor: pointer;
+		font: 600 var(--fs-fine) var(--font-sans);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+
+	summary:hover {
+		color: var(--accent);
+	}
+
+	details ul {
+		color: var(--muted);
+		list-style: disc;
+		margin-top: 0.6rem;
+		padding-left: 1.2rem;
+	}
+
+	@media (max-width: 720px) {
+		header {
+			flex-direction: column;
+		}
+
+		.badges {
+			justify-content: flex-start;
+		}
+
+		.module-grid {
+			grid-template-columns: 1fr;
+		}
+	}
+</style>

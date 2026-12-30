@@ -1,7 +1,14 @@
 ---
+import { getCollection } from "astro:content";
+import ModuleCard from "../../components/roadmap/ModuleCard.astro";
 import TrackChooser from "../../components/roadmap/TrackChooser.astro";
-import WeekCard from "../../components/roadmap/WeekCard.astro";
-import { modulesForTrack, tracks, type RoadmapTrack } from "../../data/roadmap";
+import { modules, tracks, type RoadmapModule, type RoadmapTrack, type TrackId } from "../../data/roadmap";
+import {
+	noteCountForModules,
+	noteCountForTrack,
+	notesForModule,
+	toLinkedNotes,
+} from "../../lib/roadmap-notes";
 import Layout from "../../layouts/Layout.astro";
 import { withBase } from "../../lib/url";
 
@@ -17,10 +24,21 @@ interface Props {
 }
 
 const { track } = Astro.props;
-const scheduledModules = modulesForTrack(track);
-const foundationModules = scheduledModules.slice(0, 8);
-const specializationModules = scheduledModules.slice(8, 20);
-const capstoneModules = scheduledModules.slice(20);
+const moduleById = new Map(modules.map((module) => [module.id, module]));
+const resolveModules = (ids: string[]): RoadmapModule[] =>
+	ids.map((id) => moduleById.get(id)).filter((module): module is RoadmapModule => module !== undefined);
+
+const coreModules = resolveModules(track.coreIds);
+const capstoneModules = resolveModules(track.capstoneIds);
+const foundationModules = resolveModules(track.foundationIds);
+
+const linkedNotes = toLinkedNotes(await getCollection("notes"));
+
+const trackNoteCount = noteCountForTrack(linkedNotes, track);
+const foundationNoteCount = noteCountForModules(linkedNotes, track.foundationIds);
+const noteCounts = Object.fromEntries(
+	tracks.map((entry) => [entry.id, noteCountForTrack(linkedNotes, entry)]),
+) as Record<TrackId, number>;
 ---
 
 <Layout title={`${track.title} Roadmap | Mental Gym`}>
@@ -31,85 +49,116 @@ const capstoneModules = scheduledModules.slice(20);
 	</nav>
 
 	<section class="hero">
-		<p class="eyebrow">Roadmap · {track.shortTitle}</p>
+		<p class="eyebrow">Role lens · {track.shortTitle}</p>
 		<h1>{track.title}</h1>
 		<p>{track.description} {track.audience}</p>
 		<div class="meta">
-			<span>24 weeks</span>
-			<span>15 hours / week</span>
-			<span>Shared foundation</span>
+			<span>{coreModules.length} core modules</span>
+			<span>{capstoneModules.length} capstones</span>
+			<span>{trackNoteCount} linked {trackNoteCount === 1 ? "note" : "notes"}</span>
+			<span>Self-paced</span>
 		</div>
+		<ul class="roles" aria-label="Target roles">
+			{track.targetRoles.map((role) => <li>{role}</li>)}
+		</ul>
 	</section>
 
-	<nav class="week-nav" aria-label="Roadmap weeks">
-		{scheduledModules.map((module, index) => (
-			<a
-				href={`#week-${index + 1}`}
-				title={`Week ${index + 1}: ${module.title}`}
-				class:list={{
-					specialization: index === 8,
-					capstone: index === 20,
-				}}
-			>
-				{String(index + 1).padStart(2, "0")}
+	<nav class="module-nav" aria-label="Jump to module">
+		{coreModules.map((module, index) => (
+			<a href={`#${module.id}`} title={module.title}>
+				{String(index + 1).padStart(2, "0")} · {module.title}
 			</a>
 		))}
+		{capstoneModules.map((module, index) => (
+			<a href={`#${module.id}`} class="capstone" title={module.title}>
+				C{index + 1} · {module.title}
+			</a>
+		))}
+		<a href="#foundations" class="foundations-jump">Foundations ({foundationModules.length})</a>
 	</nav>
 
-	<section class="phase" id="foundation">
+	<section class="phase" id="core">
 		<div class="phase-heading">
-			<p class="eyebrow">Weeks 1–8</p>
-			<h2>Shared engineering foundation</h2>
-			<p>Every path begins with the same core. Track-specific weeks build on these stable module IDs without copying the foundation.</p>
+			<p class="eyebrow">Core sequence</p>
+			<h2>{track.shortTitle} modules</h2>
+			<p>Work through these in order or jump straight to your weakest pillar. Notes tagged with a module's <code>moduleId</code> appear directly on its card.</p>
 		</div>
-		<div class="weeks">
-			{foundationModules.map((module, index) => <WeekCard module={module} week={index + 1} />)}
-		</div>
-	</section>
-
-	<section class="phase" id="specialization">
-		<div class="phase-heading">
-			<p class="eyebrow">Weeks 9–20</p>
-			<h2>{track.shortTitle} specialization</h2>
-			<p>Twelve focused weeks connect selected course material to implementations, interview practice, and concrete weekly evidence.</p>
-		</div>
-		<div class="weeks">
-			{specializationModules.map((module, index) => <WeekCard module={module} week={index + 9} />)}
+		<div class="modules">
+			{coreModules.map((module, index) => (
+				<ModuleCard
+					module={module}
+					stepLabel={`Module ${String(index + 1).padStart(2, "0")}`}
+					linkedNotes={notesForModule(linkedNotes, module.id)}
+				/>
+			))}
 		</div>
 	</section>
 
 	<section class="phase" id="capstone">
 		<div class="phase-heading">
-			<p class="eyebrow">Weeks 21–24</p>
-			<h2>Capstone and interview evidence</h2>
-			<p>Scope, build, evaluate, and explain one bounded project without exceeding the weekly budget.</p>
+			<p class="eyebrow">Capstone & defense</p>
+			<h2>Ship inspectable proof of work</h2>
+			<p>Turn module skills into one bounded project and a sharp architectural defense backed by measured evidence.</p>
 		</div>
-		<div class="weeks">
-			{capstoneModules.map((module, index) => <WeekCard module={module} week={index + 21} />)}
+		<div class="modules">
+			{capstoneModules.map((module, index) => (
+				<ModuleCard
+					module={module}
+					stepLabel={`Capstone ${String(index + 1).padStart(2, "0")}`}
+					linkedNotes={notesForModule(linkedNotes, module.id)}
+				/>
+			))}
 		</div>
 	</section>
 
-	<section class="adapt-plan">
-		<p class="eyebrow">Adapt without expanding</p>
-		<h2>Change the sequence, not the 15-hour budget</h2>
-		<div>
-			<article>
-				<h3>Switch tracks</h3>
-				<p>Keep completed foundation weeks. Start the new specialization at its first unmet prerequisite; do not complete both specializations in parallel.</p>
-			</article>
-			<article>
-				<h3>Defer a week</h3>
-				<p>Move its required deliverable into a future week by replacing equivalent work. Optional stretch work is dropped first, never carried as debt.</p>
-			</article>
-		</div>
+	<section class="phase" id="foundations">
+		<details class="foundations-drawer" data-foundations-drawer>
+			<summary>
+				<div>
+					<p class="eyebrow">
+						Optional baseline · {foundationModules.length} modules
+						{foundationNoteCount > 0 ? ` · ${foundationNoteCount} ${foundationNoteCount === 1 ? "note" : "notes"}` : ""}
+					</p>
+					<h2>Shared engineering & ML foundations</h2>
+					<p class="drawer-copy">Already fluent in Python DSA, SQL, probability, gradient descent, and basic PyTorch attention? Skip this block. Expand whenever you want a focused refresher.</p>
+				</div>
+				<span class="drawer-toggle" aria-hidden="true">Show / hide</span>
+			</summary>
+			<div class="modules">
+				{foundationModules.map((module, index) => (
+					<ModuleCard
+						module={module}
+						stepLabel={`Foundation ${String(index + 1).padStart(2, "0")}`}
+						linkedNotes={notesForModule(linkedNotes, module.id)}
+					/>
+				))}
+			</div>
+		</details>
 	</section>
 
 	<section class="switch-track">
-		<p class="eyebrow">Compare paths</p>
-		<h2>Choose a different specialization</h2>
-		<p>The first eight weeks remain shared, so changing direction does not duplicate completed foundation work.</p>
-		<TrackChooser activeTrackId={track.id} />
+		<p class="eyebrow">Compare lenses</p>
+		<h2>Switch role lens anytime</h2>
+		<p>Notes and exercises stay attached to their underlying pillar modules, so switching lenses never duplicates or loses completed work.</p>
+		<TrackChooser activeTrackId={track.id} noteCounts={noteCounts} />
 	</section>
+
+	<script is:inline>
+		(() => {
+			const openFoundationForHash = () => {
+				const id = window.location.hash.slice(1);
+				if (!id) return;
+				const target = document.getElementById(id);
+				const drawer = document.querySelector("[data-foundations-drawer]");
+				if (target && drawer instanceof HTMLDetailsElement && drawer.contains(target)) {
+					drawer.open = true;
+					target.scrollIntoView();
+				}
+			};
+			openFoundationForHash();
+			window.addEventListener("hashchange", openFoundationForHash);
+		})();
+	</script>
 </Layout>
 
 <style>
@@ -127,7 +176,7 @@ const capstoneModules = scheduledModules.slice(20);
 	}
 
 	.hero {
-		max-width: 760px;
+		max-width: 780px;
 		padding: 2.8rem 0 2rem;
 	}
 
@@ -147,35 +196,60 @@ const capstoneModules = scheduledModules.slice(20);
 
 	h1 {
 		font-size: var(--fs-mega);
-		line-height: 1;
+		line-height: 1.02;
 		margin: 0.5rem 0 0.8rem;
 	}
 
 	.hero > p:not(.eyebrow),
 	.phase-heading > p:last-child,
-	.adapt-plan article p,
+	.drawer-copy,
 	.switch-track > p {
 		color: var(--muted);
 		font: var(--fs-base) / 1.65 var(--font-sans);
 		margin: 0;
 	}
 
-	.meta {
+	.phase-heading code {
+		background: var(--accent-soft);
+		border-radius: var(--radius-xs);
+		color: var(--text);
+		font: var(--fs-fine) var(--font-mono);
+		padding: 0.08rem 0.35rem;
+	}
+
+	.meta,
+	.roles {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0.5rem;
-		margin-top: 1.25rem;
+		margin-top: 1.15rem;
 	}
 
 	.meta span {
 		border: 1px solid var(--border);
 		border-radius: var(--radius-pill);
 		color: var(--muted);
-		font: var(--fs-fine) var(--font-sans);
+		font: var(--fs-fine) var(--font-mono);
 		padding: 0.25rem 0.65rem;
 	}
 
-	.week-nav {
+	.roles {
+		list-style: none;
+		margin: 0.7rem 0 0;
+		padding: 0;
+	}
+
+	.roles li {
+		background: var(--accent-soft);
+		border: 1px solid var(--accent-ring);
+		border-radius: var(--radius-pill);
+		color: var(--accent);
+		font: 600 var(--fs-micro) var(--font-sans);
+		letter-spacing: 0.04em;
+		padding: 0.22rem 0.65rem;
+	}
+
+	.module-nav {
 		background: color-mix(in srgb, var(--glass-surface-strong) 92%, transparent);
 		border: 1px solid var(--glass-border);
 		border-radius: var(--radius-pill);
@@ -189,113 +263,114 @@ const capstoneModules = scheduledModules.slice(20);
 		z-index: 5;
 	}
 
-	.week-nav::-webkit-scrollbar {
+	.module-nav::-webkit-scrollbar {
 		display: none;
 	}
 
-	.week-nav a {
+	.module-nav a {
 		border-radius: var(--radius-pill);
 		color: var(--muted);
 		flex: 0 0 auto;
-		font: 600 var(--fs-fine) var(--font-mono);
-		padding: 0.35rem 0.65rem;
+		font: 500 var(--fs-fine) var(--font-sans);
+		padding: 0.35rem 0.75rem;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.module-nav a:hover,
+	.module-nav a:focus-visible {
+		background: var(--accent-soft);
+		color: var(--accent);
 		text-decoration: none;
 	}
 
-	.week-nav a:hover,
-	.week-nav a:focus-visible {
-		background: var(--accent-soft);
-		color: var(--accent);
+	.module-nav a.capstone {
+		color: var(--text);
 	}
 
-	.week-nav a.specialization,
-	.week-nav a.capstone {
-		margin-left: 0.55rem;
-		position: relative;
+	.module-nav a.foundations-jump {
+		border: 1px dashed var(--border);
 	}
 
-	.week-nav a.specialization::before,
-	.week-nav a.capstone::before {
-		background: var(--border);
-		content: "";
-		height: 1.4rem;
-		left: -0.47rem;
-		position: absolute;
-		top: 50%;
-		transform: translateY(-50%);
-		width: 1px;
-	}
-
-	.phase,
-	.adapt-plan,
-	.switch-track {
+	.phase {
 		margin-top: 3rem;
-	}
-
-	.phase-heading,
-	.switch-track {
-		max-width: 760px;
+		scroll-margin-top: 130px;
 	}
 
 	.phase-heading {
-		margin-bottom: 1.2rem;
+		margin-bottom: 1.4rem;
+		max-width: 720px;
 	}
 
 	.phase-heading h2,
-	.adapt-plan h2,
 	.switch-track h2 {
 		font-size: var(--fs-h2);
 		margin: 0.35rem 0 0.45rem;
 	}
 
-	.phase-heading > p:last-child,
-	.adapt-plan article p,
-	.switch-track > p {
-		font-size: var(--fs-sm);
-	}
-
-	.weeks {
+	.modules {
 		display: grid;
-		gap: 1.25rem;
+		gap: 1.15rem;
 	}
 
-	.adapt-plan {
+	.foundations-drawer {
 		background: var(--glass-surface);
 		border: 1px solid var(--glass-border);
 		border-radius: var(--radius-lg);
-		box-shadow: inset 0 1px 0 var(--glass-highlight), var(--shadow-sm);
-		padding: 1.5rem;
+		padding: 1.35rem;
 	}
 
-	.adapt-plan > div {
-		display: grid;
+	.foundations-drawer > summary {
+		align-items: start;
+		cursor: pointer;
+		display: flex;
 		gap: 1rem;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		margin-top: 1rem;
+		justify-content: space-between;
+		list-style: none;
 	}
 
-	.adapt-plan article {
-		border-top: 1px solid var(--border);
-		padding-top: 0.9rem;
+	.foundations-drawer > summary::-webkit-details-marker {
+		display: none;
 	}
 
-	.adapt-plan h3 {
-		font: 600 var(--fs-xl) var(--font-serif);
-		margin: 0 0 0.35rem;
+	.foundations-drawer h2 {
+		font-size: var(--fs-h2);
+		margin: 0.35rem 0 0.45rem;
+	}
+
+	.drawer-toggle {
+		border: 1px solid var(--border);
+		border-radius: var(--radius-pill);
+		color: var(--accent);
+		flex: 0 0 auto;
+		font: 600 var(--fs-eyebrow) var(--font-sans);
+		letter-spacing: 0.08em;
+		padding: 0.35rem 0.8rem;
+		text-transform: uppercase;
+	}
+
+	.foundations-drawer[open] .modules {
+		margin-top: 1.5rem;
 	}
 
 	.switch-track {
-		max-width: none;
+		border-top: 1px solid var(--border);
+		margin: 3.5rem 0 3rem;
+		padding-top: 2.5rem;
 	}
 
-	.switch-track > p {
-		margin-bottom: 1.2rem;
-		max-width: 720px;
+	.switch-track > p:not(.eyebrow) {
+		margin-bottom: 1.25rem;
+		max-width: 680px;
 	}
 
-	@media (max-width: 620px) {
-		.adapt-plan > div {
-			grid-template-columns: 1fr;
+	@media (max-width: 680px) {
+		h1 {
+			font-size: var(--fs-hero);
+		}
+
+		.foundations-drawer > summary {
+			flex-direction: column;
 		}
 	}
 </style>
