@@ -36,17 +36,18 @@ Almost every frontier LLM (Llama, Qwen, DeepSeek, Mistral, Gemma) is a **decoder
 Given hidden activations $X \in \mathbb{R}^{B \times T \times d_{\text{model}}}$, modern models use **Pre-Norm** (normalize *before* each sublayer, keeping the residual highway clean so gradients flow straight back to early layers):
 
 $$
-H = X + \text{GQA}\big(\text{RoPE}(\text{RMSNorm}(X))\big)
+H = X + \text{GQA}_{\text{RoPE}}\big(\text{RMSNorm}(X)\big)
 $$
 
 $$
 X_{\text{out}} = H + \text{SwiGLU / MoE}\big(\text{RMSNorm}(H)\big)
 $$
 
-**Shape trace for one attention sublayer** (with $n_q$ query heads, $n_{kv}$ key/value heads, $d_h = d_{\text{model}} / n_q$):
-- Input $X$: $[B, T, d_{\text{model}}]$
-- $Q = X W_Q \rightarrow [B, n_q, T, d_h]$
-- $K = X W_K,\; V = X W_V \rightarrow [B, n_{kv}, T, d_h]$
+**Shape trace for one attention sublayer** (with $X_{\text{norm}} = \text{RMSNorm}(X)$, $n_q$ query heads, $n_{kv}$ key/value heads, $d_h = d_{\text{model}} / n_q$):
+- Input $X_{\text{norm}}$: $[B, T, d_{\text{model}}]$
+- Project & split heads, then apply **RoPE to $Q$ and $K$ only** (leaving $V$ unrotated):
+  - $Q = \text{RoPE}(X_{\text{norm}} W_Q) \rightarrow [B, n_q, T, d_h]$
+  - $K = \text{RoPE}(X_{\text{norm}} W_K),\; V = X_{\text{norm}} W_V \rightarrow [B, n_{kv}, T, d_h]$
 - Causal attention scores $S = \frac{Q K^\top}{\sqrt{d_h}} + M_{\text{causal}} \rightarrow [B, n_q, T, T]$
 - Output projection $O W_O \rightarrow [B, T, d_{\text{model}}]$
 

@@ -43,7 +43,7 @@ Policy-gradient methods optimize a parameterized stochastic policy $\pi_\theta(a
 
 ## 2. The Policy Gradient Theorem
 
-Let a trajectory be $\tau = (s_0, a_0, s_1, a_1, \dots, s_T)$ with total return $R(\tau)$ and objective $J(\pi_\theta) = \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)]$. Using the log-derivative trick ($\nabla_\theta P(\tau \mid \theta) = P(\tau \mid \theta)\,\nabla_\theta \log P(\tau \mid \theta)$):
+Let a trajectory be $\tau = (s_0, a_0, s_1, a_1, \dots, s_T)$ with finite-horizon undiscounted return $R(\tau) = \sum_{t=0}^{T} r_t$ (or discounted return $R_\gamma(\tau) = \sum_{t=0}^{T} \gamma^t r_t$) and objective $J(\pi_\theta) = \mathbb{E}_{\tau \sim \pi_\theta}[R(\tau)]$. Using the log-derivative trick ($\nabla_\theta P(\tau \mid \theta) = P(\tau \mid \theta)\,\nabla_\theta \log P(\tau \mid \theta)$):
 
 $$
 \nabla_\theta J(\pi_\theta) = \mathbb{E}_{\tau \sim \pi_\theta}\!\left[\nabla_\theta \log P(\tau \mid \theta)\, R(\tau)\right]
@@ -61,7 +61,7 @@ $$
 
 Raw REINFORCE using full-trajectory return $R(\tau)$ has massive variance. Three standard improvements tighten the gradient estimate:
 
-1. **Reward-to-go (causality):** Action $a_t$ cannot affect rewards earned *before* time $t$. Replace $R(\tau)$ with discounted future return $G_t = \sum_{k=t}^{T} \gamma^{k-t} r_k$.
+1. **Reward-to-go (causality):** Action $a_t$ cannot affect rewards earned *before* time $t$. For the undiscounted return $R(\tau) = \sum_{k=0}^{T} r_k$, replacing $R(\tau)$ with undiscounted reward-to-go $\hat{R}_t = \sum_{k=t}^{T} r_k$ is an **exact unbiased** variance reduction. For the discounted objective $R_\gamma(\tau) = \sum_{k=0}^{T} \gamma^k r_k$, the exact unbiased per-step weight is $\gamma^t G_t$, where $G_t = \sum_{k=t}^{T} \gamma^{k-t} r_k$. *(In practice, many deep RL implementations—including PPO—drop the leading $\gamma^t$ factor and use $G_t$ directly, trading a small bias against late-step gradient shrinkage.)*
 2. **State-dependent baseline $b(s_t)$:** Subtracting any function of state alone leaves the expected gradient unchanged because $\mathbb{E}_{a_t \sim \pi_\theta}[\nabla_\theta \log \pi_\theta(a_t \mid s_t)\,b(s_t)] = b(s_t)\nabla_\theta \sum_a \pi_\theta(a \mid s_t) = 0$. Setting $b(s_t) \approx V^\pi(s_t)$ turns the weight into the **advantage** $A^\pi(s_t, a_t) = Q^\pi(s_t, a_t) - V^\pi(s_t)$: positive means better than average at state $s_t$, negative means worse.
 3. **Generalized Advantage Estimation ($\text{GAE}(\lambda)$):** Blends low-variance 1-step TD residuals $\delta_t = r_t + \gamma V(s_{t+1}) - V(s_t)$ with low-bias Monte Carlo returns:
 
