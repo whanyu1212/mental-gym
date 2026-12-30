@@ -9,11 +9,11 @@ leetcode/
 ├── lib.rs                 # Registers each topic's Rust module
 ├── arrays_hashing/
 │   ├── python/two_sum.py
-│   ├── julia/TwoSum.jl
+│   ├── julia/two_sum.jl
 │   └── rust/mod.rs
 ├── sliding_window/
 │   ├── python/contains_duplicate_2.py
-│   ├── julia/MaxProfit.jl
+│   ├── julia/max_profit.jl
 │   ├── typescript/contains_duplicate_2.ts
 │   └── rust/mod.rs
 ├── stack/

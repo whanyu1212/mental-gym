@@ -87,7 +87,7 @@ def test_repository_minimum_window_uses_sliding_window_topic():
     )
     assert entry["group"] == "Sliding Window"
     assert entry["solution_paths"]["julia"] == (
-        generator.SRC_LEETCODE_DIR / "sliding_window" / "julia" / "MinWindow.jl"
+        generator.SRC_LEETCODE_DIR / "sliding_window" / "julia" / "min_window.jl"
     )
 
 
