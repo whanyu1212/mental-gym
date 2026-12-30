@@ -53,7 +53,7 @@ const kindLabel = note.data.kind === "template"
 		<aside class="note-links" aria-label="Roadmap links">
 			{course && (
 				<p>
-					<span>Course</span>
+					<span>{course.kind === "course" ? "Course" : "Source"}</span>
 					<a href={course.url}>{course.code} · {course.title}</a>
 					<small>{course.offering}</small>
 				</p>
@@ -66,7 +66,7 @@ const kindLabel = note.data.kind === "template"
 			)}
 			{note.data.sourceUrl && note.data.sourceUrl !== course?.url && (
 				<p>
-					<span>Source</span>
+					<span>{course ? "Reference" : "Source"}</span>
 					<a href={note.data.sourceUrl}>{note.data.sourceUrl}</a>
 				</p>
 			)}

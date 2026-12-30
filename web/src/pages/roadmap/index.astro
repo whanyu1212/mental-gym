@@ -1,53 +1,77 @@
 ---
-import RoadmapPlan from "../../components/roadmap/RoadmapPlan.astro";
+import { getCollection } from "astro:content";
+import PillarMatrix from "../../components/roadmap/PillarMatrix.astro";
 import TrackChooser from "../../components/roadmap/TrackChooser.astro";
-import { courses } from "../../data/roadmap";
+import { courses, modules, pillars, tracks, type SourceKind, type TrackId } from "../../data/roadmap";
+import { noteCountForTrack, pillarCoverageMatrix, toLinkedNotes } from "../../lib/roadmap-notes";
 import Layout from "../../layouts/Layout.astro";
+
+const linkedNotes = toLinkedNotes(await getCollection("notes"));
+
+const matrixRows = pillarCoverageMatrix(tracks, pillars, modules, linkedNotes);
+const noteCounts = Object.fromEntries(
+	tracks.map((track) => [track.id, noteCountForTrack(linkedNotes, track)]),
+) as Record<TrackId, number>;
+
+const SOURCE_KIND_LABELS: Record<SourceKind, string> = {
+	course: "Course",
+	book: "Book",
+	guide: "Guide",
+	codebase: "Codebase",
+};
 ---
 
 <Layout title="AI Engineering Roadmap | Mental Gym">
 	<section class="hero">
-		<p class="eyebrow">Six-month roadmap</p>
-		<h1>Choose a path. Build evidence every week.</h1>
+		<p class="eyebrow">Pillar-first roadmap</p>
+		<h1>Five pillars. Four role lenses. Self-paced evidence.</h1>
 		<p>
-			Eight shared foundation weeks lead into role-specific study and a capstone. Every week keeps required work within a 15-hour budget.
+			Skip foundations you already know, work through self-paced modules across LLMs, agents, RL/post-training, and ML systems, and keep inspectable code and notes for every module.
 		</p>
-	</section>
-
-	<RoadmapPlan />
-
-	<section class="evidence" aria-labelledby="evidence-title">
-		<div class="section-heading">
-			<p class="eyebrow">Evidence over activity</p>
-			<h2 id="evidence-title">Every week ends with something inspectable</h2>
-			<p>Each week lists a deliverable and the evidence to keep. Good evidence covers four steps.</p>
-		</div>
-		<ol>
-			<li><span>01 · Source</span><h3>Implement</h3><p>Versioned code, explicit constraints, and reproducible commands.</p></li>
-			<li><span>02 · Checks</span><h3>Validate</h3><p>Tests, baselines, metrics, and failure-focused examples.</p></li>
-			<li><span>03 · Recall</span><h3>Explain</h3><p>Independent reasoning, delayed recall, and clear trade-offs.</p></li>
-			<li><span>04 · Project</span><h3>Apply</h3><p>A bounded deliverable tied to a real system or user outcome.</p></li>
-		</ol>
 	</section>
 
 	<section class="tracks">
 		<div class="section-heading">
-			<p class="eyebrow">Four paths</p>
-			<h2>Select your primary outcome</h2>
-			<p>All paths share the same foundation. Choose one specialization rather than expanding the weekly workload.</p>
+			<p class="eyebrow">Role lenses</p>
+			<h2>Choose your focus</h2>
+			<p>Each lens orders the shared pillar modules for a concrete engineering target. Start with All-Rounder (80/20) if you want breadth without taking six full courses.</p>
 		</div>
-		<TrackChooser />
+		<TrackChooser noteCounts={noteCounts} />
+	</section>
+
+	<PillarMatrix rows={matrixRows} tracks={tracks} />
+
+	<section class="evidence" aria-labelledby="evidence-title">
+		<div class="section-heading">
+			<p class="eyebrow">Evidence over activity</p>
+			<h2 id="evidence-title">Every module ends with something inspectable</h2>
+			<p>No artificial weekly hour quotas. A module is done when you can point to concrete evidence across four steps.</p>
+		</div>
+		<ol>
+			<li><span>01 · Source</span><h3>Implement</h3><p>Versioned code, explicit constraints, and reproducible commands.</p></li>
+			<li><span>02 · Checks</span><h3>Validate</h3><p>Tests, baselines, metrics, and failure-focused examples.</p></li>
+			<li><span>03 · Recall</span><h3>Distill</h3><p>A linked note in <code>notes/</code> explaining invariants, math, and trade-offs without looking.</p></li>
+			<li><span>04 · Project</span><h3>Apply</h3><p>A bounded deliverable tied to a real system or evaluation outcome.</p></li>
+		</ol>
 	</section>
 
 	<section class="course-notes">
-		<p class="eyebrow">Course sources</p>
-		<h2>Versioned and honest about access</h2>
-		<div>
-			{courses.map((course) => (
+		<div class="section-heading">
+			<p class="eyebrow">Learning sources</p>
+			<h2>Courses, books, guides & codebases</h2>
+			<p>Open-access Stanford lectures paired with practitioner-written RL, post-training, systems, and agent engineering references.</p>
+		</div>
+		<div class="sources-grid">
+			{courses.map((source) => (
 				<article>
-					<a href={course.url}>{course.code} · {course.title}</a>
-					<p>{course.offering}</p>
-					<small>{course.accessNotes} {course.computeNotes}</small>
+					<div class="source-top">
+						<a href={source.url} target="_blank" rel="noopener noreferrer">
+							{source.code} · {source.title}
+						</a>
+						<span class="kind-pill">{SOURCE_KIND_LABELS[source.kind]}</span>
+					</div>
+					<p>{source.offering}</p>
+					<small>{source.accessNotes} {source.computeNotes}</small>
 				</article>
 			))}
 		</div>
@@ -56,7 +80,7 @@ import Layout from "../../layouts/Layout.astro";
 
 <style>
 	.hero {
-		max-width: 760px;
+		max-width: 780px;
 		padding: 3.5rem 0 2.5rem;
 	}
 
@@ -77,7 +101,7 @@ import Layout from "../../layouts/Layout.astro";
 
 	h1 {
 		font-size: var(--fs-mega);
-		line-height: 1;
+		line-height: 1.02;
 		margin: 0.5rem 0 1rem;
 	}
 
@@ -86,6 +110,10 @@ import Layout from "../../layouts/Layout.astro";
 		color: var(--muted);
 		font: var(--fs-lg) / 1.6 var(--font-sans);
 		margin: 0;
+	}
+
+	.tracks {
+		margin-bottom: 3.5rem;
 	}
 
 	.evidence {
@@ -123,13 +151,20 @@ import Layout from "../../layouts/Layout.astro";
 		margin: 0;
 	}
 
+	.evidence code {
+		background: var(--accent-soft);
+		border-radius: var(--radius-xs);
+		color: var(--text);
+		font: var(--fs-fine) var(--font-mono);
+		padding: 0.05rem 0.3rem;
+	}
+
 	.section-heading {
 		margin-bottom: 1.25rem;
 		max-width: 720px;
 	}
 
-	.section-heading h2,
-	.course-notes h2 {
+	.section-heading h2 {
 		font-size: var(--fs-h2);
 		margin: 0.35rem 0 0.45rem;
 	}
@@ -139,24 +174,55 @@ import Layout from "../../layouts/Layout.astro";
 	}
 
 	.course-notes {
-		margin-top: 3.5rem;
+		margin-bottom: 3rem;
 	}
 
-	.course-notes > div {
+	.sources-grid {
 		display: grid;
 		gap: 0.75rem;
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 	}
 
-	.course-notes a {
+	.source-top {
+		align-items: start;
+		display: flex;
+		gap: 0.6rem;
+		justify-content: space-between;
+		margin-bottom: 0.35rem;
+	}
+
+	.source-top a {
 		color: var(--text);
 		font: 600 var(--fs-base) var(--font-serif);
+		text-decoration: underline;
+		text-decoration-color: var(--border);
+		text-underline-offset: 3px;
+	}
+
+	.source-top a:hover {
+		color: var(--accent);
+		text-decoration-color: var(--accent);
+	}
+
+	.kind-pill {
+		background: var(--glass-surface-strong);
+		border: 1px solid var(--border);
+		border-radius: var(--radius-pill);
+		color: var(--muted);
+		flex: 0 0 auto;
+		font: 600 var(--fs-micro) var(--font-mono);
+		letter-spacing: 0.06em;
+		padding: 0.16rem 0.5rem;
+		text-transform: uppercase;
+	}
+
+	.course-notes p {
+		margin-bottom: 0.35rem;
 	}
 
 	.course-notes small {
 		display: block;
 		font-size: var(--fs-fine);
-		margin-top: 0.5rem;
 	}
 
 	@media (max-width: 900px) {
@@ -165,9 +231,13 @@ import Layout from "../../layouts/Layout.astro";
 		}
 	}
 
-	@media (max-width: 720px) {
+	@media (max-width: 680px) {
+		h1 {
+			font-size: var(--fs-hero);
+		}
+
 		.evidence ol,
-		.course-notes > div {
+		.sources-grid {
 			grid-template-columns: 1fr;
 		}
 	}
