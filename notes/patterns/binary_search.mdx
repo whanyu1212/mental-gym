@@ -37,7 +37,166 @@ import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.as
 
 ## Part 1: Core Patterns (NeetCode 150)
 
-Work through these **7 NeetCode 150** sprints in order. Name the **search space**, the **loop invariant** (`[left..right]` vs. `[left..right)`), and the **half-elimination proof** before writing any `while` loop.
+All **7 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Binary Search section** collapse into **4 reusable loop contracts**. Before writing a `while` loop, name the **search space**, the **predicate shape** (exact vs. `FFF...TTT` vs. `TTT...FFF`), and **what eliminates half the range**.
+
+### At a Glance: NeetCode 150 Binary Search Patterns
+
+| NeetCode 150 Problem | Pattern | Search Space & `mid` | Half-Elimination Rule |
+|---|---|---|---|
+| [Binary Search (LC 704)](#1-classic-exact-search-binary-search) | [Exact Match](#template-exact-match) | Indices `[0..n-1]`, `nums[mid]` | `nums[mid] < target` $\to$ `left = mid + 1`, else `right = mid - 1` |
+| [Search a 2D Matrix (LC 74)](#2-virtual-1d-index-search-a-2d-matrix) | [Exact Match (Virtual 1D)](#template-exact-match) | Flattened `[0..R*C-1]`, `divmod(mid, C)` | Compare `matrix[r][c]` to `target` with `mid ± 1` |
+| [Search in Rotated Sorted Array (LC 33)](#5-sorted-half-elimination-search-in-rotated-sorted-array) | [Exact Match (Sorted Half)](#template-exact-match) | Indices `[0..n-1]` | Check which half is sorted (`nums[left] <= nums[mid]`), test if `target` lies inside it |
+| [Koko Eating Bananas (LC 875)](#3-binary-search-on-answer-koko-eating-bananas) | [First True (`FFF...TTT`)](#template-first-true) | Candidate speed `[1..max(piles)]` | `can_finish(mid)` $\to$ `right = mid` (keep `mid`), else `left = mid + 1` |
+| [Find Minimum in Rotated Array (LC 153)](#4-rotated-array-minimum-find-minimum-in-rotated-sorted-array) | [First True (`FFF...TTT`)](#template-first-true) | Indices `[0..n-1]` | `nums[mid] <= nums[right]` $\to$ `right = mid`, else `left = mid + 1` |
+| [Time Based Key-Value Store (LC 981)](#6-floor-search-and-rightmost-true-time-based-key-value-store) | [Last True / Floor (`TTT...FFF`)](#template-last-true) | Key's sorted timestamps `[0..len-1]` | `ts[mid] <= target` $\to$ save `ans = mid`, push `left = mid + 1` |
+| [Median of Two Sorted Arrays (LC 4)](#7-partition-binary-search-median-of-two-sorted-arrays) | [Partition Cut Search](#template-partition-cut) | Cut size `i` in shorter array `[0..len(A)]` | `A_left > B_right` $\to$ shrink `right = i - 1`; `B_left > A_right` $\to$ grow `left = i + 1` |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Exact Match (Closed <code>[left..right]</code>)</strong> — Binary Search (LC 704), 2D Matrix (LC 74), Rotated Search (LC 33)</summary>
+
+<div id="template-exact-match"></div>
+
+Use when looking for an exact target value and returning `mid` immediately on hit (or `-1` if absent). Both branches strictly exclude `mid`, so `while left <= right` always terminates.
+
+```python
+def exact_match_template(data, target: int) -> int:
+    # KNOB 1: Define closed search bounds [left..right]
+    left, right = 0, total_size(data) - 1
+
+    while left <= right:
+        mid = left + (right - left) // 2
+        # KNOB 2: Decode `mid` (direct index `data[mid]` or virtual 2D `divmod(mid, cols)`)
+        val = read_at(data, mid)
+
+        if val == target:
+            return mid
+
+        # KNOB 3: Elimination condition (simple comparison or sorted-half range check)
+        if go_right(data, left, mid, right, target):
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return -1
+```
+
+**Knob settings by problem:**
+- **Binary Search (LC 704):** Knob 2 = `nums[mid]`; Knob 3 = `nums[mid] < target`.
+- **Search a 2D Matrix (LC 74):** Knob 1 = `[0..rows * cols - 1]`; Knob 2 = `r, c = divmod(mid, cols); matrix[r][c]`; Knob 3 = `val < target`.
+- **Search in Rotated Sorted Array (LC 33):** Knob 3 identifies the sorted half (`nums[left] <= nums[mid]`); go left iff `nums[left] <= target < nums[mid]` (or symmetrically when the right half is sorted).
+
+</details>
+
+<details>
+<summary><strong>2. First True / Lower Bound (<code>FFF...TTT</code>)</strong> — Koko Eating Bananas (LC 875), Rotated Array Min (LC 153)</summary>
+
+<div id="template-first-true"></div>
+
+Use when a monotonic predicate flips from `False` to `True` and you want the **leftmost `True`** (minimum feasible answer, lower bound, or rotation pivot). Keep `mid` inside `[left..right]` when `ok(mid)` is `True` by setting `right = mid`.
+
+```python
+def first_true_template(lo: int, hi: int) -> int:
+    # KNOB 1: Bounds guaranteed to contain at least one `True` (or use `hi = n` half-open)
+    left, right = lo, hi
+
+    # Strict `<` guarantees termination because `right = mid` shrinks when `mid < right`
+    while left < right:
+        mid = left + (right - left) // 2
+
+        # KNOB 2: Monotonic predicate `FFF...TTT`
+        if ok(mid):
+            right = mid          # `mid` might be the first True — keep it
+        else:
+            left = mid + 1       # `mid` is False — discard it
+
+    return left                  # left == right == first True
+```
+
+**Knob settings by problem:**
+- **Koko Eating Bananas (LC 875):** Knob 1 = `[1..max(piles)]`; Knob 2 = `sum((p + mid - 1) // mid for p in piles) <= h`.
+- **Find Minimum in Rotated Sorted Array (LC 153):** Knob 1 = `[0..n - 1]`; Knob 2 = `nums[mid] <= nums[right]` (compares against `right`, not `left`, so unrotated arrays also work).
+- **Extensions (LC 34 Lower Bound / LC 1011 Ship Packages):** Same loop with `ok(i) := nums[i] >= target` on `[0..n]` or `days_needed(mid) <= days` on `[max(w)..sum(w)]`.
+
+</details>
+
+<details>
+<summary><strong>3. Last True / Floor Search (<code>TTT...FFF</code>)</strong> — Time Based Key-Value Store (LC 981)</summary>
+
+<div id="template-last-true"></div>
+
+Use when a monotonic predicate flips from `True` to `False` and you want the **rightmost `True`** (predecessor / floor $\le t$), with a clean sentinel if nothing passes.
+
+```python
+def last_true_template(lo: int, hi: int, sentinel=-1):
+    left, right = lo, hi
+    # KNOB 1: Sentinel returned when every element is False (e.g., "" or -1)
+    ans = sentinel
+
+    while left <= right:
+        mid = left + (right - left) // 2
+
+        # KNOB 2: Monotonic predicate `TTT...FFF`
+        if ok(mid):
+            ans = mid            # Record candidate, then push right for a better one
+            left = mid + 1
+        else:
+            right = mid - 1
+
+    return ans
+```
+
+**Knob settings by problem:**
+- **Time Based Key-Value Store (LC 981):** Knob 1 = `""`; Knob 2 = `entries[mid][0] <= timestamp`, storing `ans = entries[mid][1]`.
+- **Python `bisect` shortcut:** `idx = bisect_right(timestamps, target) - 1` matches this exact contract when `idx >= 0`.
+
+</details>
+
+<details>
+<summary><strong>4. Partition Cut Binary Search</strong> — Median of Two Sorted Arrays (LC 4)</summary>
+
+<div id="template-partition-cut"></div>
+
+Use when balancing a split across **two** sorted arrays in $O(\log \min(m, n))$ without merging: binary search how many elements `i` to take from the shorter array `A`, and derive `j = half - i` in `B`.
+
+```python
+def partition_cut_template(A: list[int], B: list[int]) -> float:
+    # KNOB 1: Always search the shorter array so `j = half - i` never goes out of bounds
+    if len(A) > len(B):
+        A, B = B, A
+
+    m, n = len(A), len(B)
+    half = (m + n + 1) // 2
+    left, right = 0, m             # `i` is a COUNT in [0..m], not an index!
+
+    while left <= right:
+        i = (left + right) // 2
+        j = half - i
+
+        # KNOB 2: +/-inf sentinels eliminate empty-side boundary branches
+        a_left = A[i - 1] if i > 0 else float("-inf")
+        a_right = A[i] if i < m else float("inf")
+        b_left = B[j - 1] if j > 0 else float("-inf")
+        b_right = B[j] if j < n else float("inf")
+
+        if a_left <= b_right and b_left <= a_right:
+            # KNOB 3: Compute odd/even median from the four boundary values
+            if (m + n) % 2 == 1:
+                return float(max(a_left, b_left))
+            return (max(a_left, b_left) + min(a_right, b_right)) / 2.0
+        if a_left > b_right:
+            right = i - 1          # Took too many from A
+        else:
+            left = i + 1           # Took too few from A
+```
+
+**Knob settings by problem:**
+- **Median of Two Sorted Arrays (LC 4):** `half = (m + n + 1) // 2` puts the extra middle element on the left side when `m + n` is odd, so odd median is simply `max(a_left, b_left)`.
+
+</details>
 
 <PatternSprint
   id="binary-search-classic"
@@ -55,6 +214,8 @@ Work through these **7 NeetCode 150** sprints in order. Name the **search space*
 > **Rule:** Keep a closed interval `[left..right]` of indices that could still hold `target`; check `nums[mid]`, and shrink strictly past `mid` with `mid + 1` or `mid - 1`.
 >
 > **Signals:** "sorted array", "find target index or `-1`", "$O(\log n)$ lookup"
+>
+> **Template:** [Exact Match](#template-exact-match) — closed `[0..n-1]`, `nums[mid] < target` pushes `left = mid + 1`.
 
 **Worked trace (`nums = [-1, 0, 3, 5, 9, 12], target = 9`):**
 
@@ -143,6 +304,8 @@ Python integers have arbitrary precision, so `(left + right) // 2` cannot overfl
 > **Rule:** When every row is sorted and each row's first value exceeds the previous row's last value, flatten `[0..rows * cols - 1]` into one virtual sorted array using `r, c = divmod(mid, cols)`.
 >
 > **Signals:** "each row sorted left-to-right", "first element of row > last element of previous row", $O(\log(m \cdot n))$
+>
+> **Template:** [Exact Match](#template-exact-match) — Knob 1 = `[0..rows*cols - 1]`; Knob 2 = `r, c = divmod(mid, cols)`.
 
 **Worked trace (`matrix = [[1,3,5,7],[10,11,16,20],[23,30,34,60]], target = 3`):**
 
@@ -239,6 +402,8 @@ Two consecutive binary searches take $O(\log m + \log n) = O(\log(m \cdot n))$ t
 > **Rule:** Whenever the *answer* itself sits in a bounded range `[lo..hi]` and a feasibility check `can_finish(x)` flips monotonically (`FFF...TTT`), binary search the smallest `x` that passes.
 >
 > **Signals:** "minimum speed / capacity / days", "maximize the minimum" or "minimize the maximum", verifying a candidate takes $O(n)$
+>
+> **Template:** [First True (`FFF...TTT`)](#template-first-true) — Knob 1 = `[1..max(piles)]`; Knob 2 = `can_finish(mid)` sets `right = mid`.
 
 **Worked trace (`piles = [3, 6, 7, 11], h = 8`):**
 
@@ -341,6 +506,8 @@ Integer ceiling avoids floating-point conversion and potential precision issues 
 > **Rule:** Compare `nums[mid]` to **`nums[right]`**, not `nums[left]`: the predicate `nums[mid] <= nums[right]` is `FFF...TTT` for *every* rotation—including zero rotations.
 >
 > **Signals:** "distinct sorted array rotated $k$ times", "find minimum or pivot index", $O(\log n)$
+>
+> **Template:** [First True (`FFF...TTT`)](#template-first-true) — Knob 2 = `nums[mid] <= nums[right]` locates the leftmost element of the lower sorted half.
 
 **Worked trace (`nums = [4, 5, 6, 7, 0, 1, 2]`):**
 
@@ -429,6 +596,8 @@ When `nums[mid] == nums[right]` (for example `[3, 3, 3, 1, 3]` vs `[3, 1, 3, 3, 
 > **Rule:** In any rotated sorted slice `[left..right]`, **at least one half** around `mid` is strictly sorted; check which half is sorted (`nums[left] <= nums[mid]`), then test whether `target` falls inside that sorted range.
 >
 > **Signals:** "search target in rotated sorted array", distinct values, $O(\log n)$
+>
+> **Template:** [Exact Match](#template-exact-match) — Knob 3 detects which half is sorted (`nums[left] <= nums[mid]`) and checks if `target` sits inside that range.
 
 **Worked trace (`nums = [4, 5, 6, 7, 0, 1, 2], target = 0`):**
 
@@ -523,6 +692,8 @@ Yes—two $O(\log n)$ passes (`find_min` to locate the pivot, then `search` on t
 > **Rule:** Because timestamps in `set` arrive in strictly increasing order, each key's history is already sorted—find the **rightmost** entry with `ts <= timestamp` using a `best` tracker inside `left <= right`.
 >
 > **Signals:** "largest timestamp $\le t$", "predecessor / floor query", append-only time-ordered log
+>
+> **Template:** [Last True / Floor (`TTT...FFF`)](#template-last-true) — Knob 1 = `""`; Knob 2 = `ts <= timestamp` saves candidate and pushes `left = mid + 1`.
 
 **Worked trace (`entries = [(1, "bar"), (4, "bar2")]`):**
 
@@ -629,6 +800,8 @@ The `entries[mid][0] <= timestamp` branch never executes, `right` walks down to 
 > **Rule:** Instead of merging, binary search **how many elements `i` to take from the shorter array `A`** so the combined left partition has `half = (m + n + 1) // 2` elements and every left value $\le$ every right value.
 >
 > **Signals:** "median of two sorted arrays", $O(\log(m + n))$ or $O(\log \min(m, n))$ without merging
+>
+> **Template:** [Partition Cut Binary Search](#template-partition-cut) — binary search cut count `i` in `[0..len(A)]` with `±inf` boundary sentinels.
 
 **Worked trace (`A = [1, 3], B = [2, 4, 5], total = 5, half = 3`):**
 
@@ -1180,41 +1353,7 @@ Pick **one** loop contract that matches the shape of your predicate—never mix 
 | `FFF...TTT` (Lower bound / First `True`) | Smallest `x` where `ok(x)` is `True` | `while left < right` | `left + (right - left) // 2` | `ok(mid)` $\implies$ `right = mid` else `left = mid + 1` | `left` |
 | `TTT...FFF` (Upper / Floor / Last `True`) | Largest `x` where `ok(x)` is `True` | `while left <= right` | `left + (right - left) // 2` | `ok(mid)` $\implies$ `ans = mid; left = mid + 1` else `right = mid - 1` | `ans` |
 
-```python
-# 1. Exact match (closed [left..right])
-left, right = 0, len(nums) - 1
-while left <= right:
-    mid = left + (right - left) // 2
-    if nums[mid] == target:
-        return mid
-    if nums[mid] < target:
-        left = mid + 1
-    else:
-        right = mid - 1
-return -1
-
-# 2. First True (FFF...TTT, half-open or closed [lo..hi] guaranteed to hold an answer)
-left, right = lo, hi
-while left < right:
-    mid = left + (right - left) // 2
-    if ok(mid):
-        right = mid
-    else:
-        left = mid + 1
-return left
-
-# 3. Last True (TTT...FFF, safe against "no element passes")
-left, right = lo, hi
-ans = sentinel
-while left <= right:
-    mid = left + (right - left) // 2
-    if ok(mid):
-        ans = mid
-        left = mid + 1
-    else:
-        right = mid - 1
-return ans
-```
+**Four canonical templates with knobs:** Jump straight to [Exact Match](#template-exact-match), [First True (`FFF...TTT`)](#template-first-true), [Last True / Floor (`TTT...FFF`)](#template-last-true), or [Partition Cut Search](#template-partition-cut) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 **Python `bisect` quick mapping:** `bisect_left(a, x)` matches Contract #2 with `ok(i) := a[i] >= x` on `[0, len(a))`; `bisect_right(a, x) - 1` matches Contract #3 with `ok(i) := a[i] <= x`. See [Python DSA Toolkit](../python-dsa-toolkit/#binary-search-in-sorted-data) and [Python Built-ins](../python_builtins_for_leetcode/#bisect-module-binary-search) for full `bisect` idioms.
 

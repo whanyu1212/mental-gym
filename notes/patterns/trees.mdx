@@ -73,6 +73,181 @@ class TreeNode:
 
 The briefs use LeetCode's input limits. When you open a NeetCode version, check its limits before choosing a recursive implementation.
 
+### At a Glance: NeetCode 150 Tree Patterns
+
+All **15 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Trees section** collapse into **4 reusable traversal templates**. Name **what crosses each edge** (passed down vs. returned up) and **what `None` returns**, then adjust the knobs.
+
+| NeetCode 150 Problem | Pattern | What Crosses an Edge (Down / Up) | Base Case / Stop Trigger |
+|---|---|---|---|
+| [Max Depth (LC 104)](#1-what-does-an-empty-child-return) · [Invert Tree (LC 226)](#1-what-does-an-empty-child-return) | [Bottom-Up Postorder DFS](#template-postorder-dfs) | Return height (`int`) or swapped root (`TreeNode \| None`) | `node is None` returns `0` / `None` |
+| [Same Tree (LC 100)](#2-where-can-a-match-start) · [Subtree (LC 572)](#2-where-can-a-match-start) | [Bottom-Up Postorder DFS](#template-postorder-dfs) | Compare `(p, q)` in lockstep; return `bool` | Both `None` $\to$ `True`; one `None` or val mismatch $\to$ `False` |
+| [Diameter (LC 543)](#3-return-height-once) · [Balanced Tree (LC 110)](#3-return-height-once) | [Bottom-Up Postorder DFS](#template-postorder-dfs) | Return height (or `-1` fail sentinel); update global `best` | `node is None` returns `0`; fail bubbles `-1` up |
+| [Max Path Sum (LC 124)](#9-score-two-arms-and-return-one) | [Bottom-Up Postorder DFS](#template-postorder-dfs) | Score `left + val + right` locally; return **one** arm (`max(0, ...)`) | `node is None` returns `0` |
+| [Count Good Nodes (LC 1448)](#4-which-ancestors-count) | [Top-Down Path State DFS](#template-topdown-dfs) | Pass `max_so_far` down; return good-node count up | `node is None` returns `0` |
+| [Validate BST (LC 98)](#7-prove-order-or-use-it) | [Top-Down Path State DFS](#template-topdown-dfs) | Pass strict `(low, high)` bounds down | `node is None` $\to$ `True`; `not (low < val < high)` $\to$ `False` |
+| [Level Order (LC 102)](#5-freeze-the-level-boundary) · [Right Side View (LC 199)](#5-freeze-the-level-boundary) | [BFS Level-Order Queue](#template-level-bfs) | `deque` holds current level, frozen by `len(q)` | Queue empties (`while q:`) |
+| [LCA of BST (LC 235)](#6-find-the-first-split) | [BST Walk / Inorder / Codec](#template-bst-and-codec) | Compare `p.val`, `q.val` vs. `curr.val` | First node where `p` and `q` split (or equal `curr`) |
+| [Kth Smallest in BST (LC 230)](#7-prove-order-or-use-it) | [BST Walk / Inorder / Codec](#template-bst-and-codec) | Explicit stack for sorted inorder visit | Pop `k`-th node and return immediately |
+| [Build from Pre + In (LC 105)](#8-read-roots-and-split-intervals) · [Serialize / Deserialize (LC 297)](#10-encode-the-empty-slots) | [BST Walk / Inorder / Codec](#template-bst-and-codec) | Preorder cursor + inorder `[lo..hi]` slice (or `#` null markers) | Empty slice (`lo > hi`) or null token returns `None` |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Bottom-Up Postorder DFS</strong> — Depth, Invert, Same/Subtree, Diameter, Balanced, Max Path Sum</summary>
+
+<div id="template-postorder-dfs"></div>
+
+Use when a node's answer depends on summaries computed from its left and right subtrees—recurse first, optionally update a global `best` across both arms, and return **one** summary to the parent.
+
+```python
+def postorder_dfs_template(root: TreeNode | None):
+    best = init_global()           # Used when the answer can turn at any node (LC 543, LC 124)
+
+    def dfs(node: TreeNode | None):
+        # KNOB 1: Base case for an empty child (0, None, True, -1)
+        if node is None:
+            return BASE_VALUE
+
+        left = dfs(node.left)
+        right = dfs(node.right)
+
+        # KNOB 2 (optional): Combine BOTH arms locally for a global answer or fail fast
+        #   Diameter (LC 543):      best = max(best, left + right)
+        #   Max Path Sum (LC 124):  best = max(best, node.val + max(0, left) + max(0, right))
+        #   Balanced (LC 110):      if left == -1 or right == -1 or abs(left - right) > 1: return -1
+
+        # KNOB 3: Return ONE value/arm to the parent
+        return combine_for_parent(node, left, right)
+
+    top = dfs(root)
+    return finalize(top, best)
+```
+
+**Knob settings by problem:**
+- **Max Depth (LC 104):** Knob 1 = `0`; Knob 3 = `1 + max(left, right)`.
+- **Invert Binary Tree (LC 226):** Knob 1 = `None`; swap `node.left, node.right = right, left`; return `node`.
+- **Diameter (LC 543) / Balanced (LC 110):** Return height `1 + max(left, right)`; Diameter updates `best = max(best, left + right)`, Balanced bubbles `-1` when `abs(left - right) > 1`.
+- **Max Path Sum (LC 124):** Seed `best = root.val`; clamp negative child arms with `max(0, left)` and `max(0, right)`; return `node.val + max(left_gain, right_gain)` (single arm only!).
+
+</details>
+
+<details>
+<summary><strong>2. Top-Down Path State DFS</strong> — Count Good Nodes (LC 1448), Validate BST (LC 98)</summary>
+
+<div id="template-topdown-dfs"></div>
+
+Use when whether a node is valid depends on **ancestors above it**—pass the summarized ancestor state down as parameters so sibling subtrees never pollute each other.
+
+```python
+def topdown_dfs_template(root: TreeNode | None):
+    def dfs(node: TreeNode | None, path_state):
+        # KNOB 1: Base case on empty child
+        if node is None:
+            return BASE_VALUE
+
+        # KNOB 2: Check current node against inherited ancestor state
+        if fails_early(node.val, path_state):
+            return FAIL_VALUE
+
+        # KNOB 3: Compute child state WITHOUT mutating shared state across siblings
+        left_res = dfs(node.left, next_state_left(path_state, node.val))
+        right_res = dfs(node.right, next_state_right(path_state, node.val))
+        return merge(node, path_state, left_res, right_res)
+
+    return dfs(root, INIT_STATE)
+```
+
+**Knob settings by problem:**
+- **Count Good Nodes (LC 1448):** `path_state = max_so_far` (init `root.val`); `good = 1 if node.val >= max_so_far else 0`; pass `max(max_so_far, node.val)` to both children.
+- **Validate BST (LC 98):** `path_state = (low, high)` (init `(-inf, +inf)`); fail if `not (low < node.val < high)`; left gets `(low, node.val)`, right gets `(node.val, high)`.
+
+</details>
+
+<details>
+<summary><strong>3. BFS Level-Order Queue</strong> — Level Order Traversal (LC 102), Right Side View (LC 199)</summary>
+
+<div id="template-level-bfs"></div>
+
+Use whenever the prompt groups nodes **by depth**: snapshot `level_size = len(q)` before the inner `for` loop so children pushed for the next level stay separated from the current level.
+
+```python
+from collections import deque
+
+
+def level_order_bfs_template(root: TreeNode | None):
+    if root is None:
+        return []
+
+    q: deque[TreeNode] = deque([root])
+    res = []
+
+    while q:
+        # KNOB 1: Freeze exact count of nodes belonging to THIS level
+        level_size = len(q)
+        level_vals = []
+
+        for i in range(level_size):
+            node = q.popleft()
+            level_vals.append(node.val)
+            if node.left:
+                q.append(node.left)
+            if node.right:
+                q.append(node.right)
+
+        # KNOB 2: Record full level (LC 102) or just the rightmost element `level_vals[-1]` (LC 199)
+        res.append(select_from_level(level_vals))
+
+    return res
+```
+
+**Knob settings by problem:**
+- **Level Order Traversal (LC 102):** Knob 2 appends `level_vals`.
+- **Right Side View (LC 199):** Knob 2 appends `level_vals[-1]` (the last node popped in each level).
+
+</details>
+
+<details>
+<summary><strong>4. BST Navigation, Inorder Rank &amp; Tree Reconstruction / Codec</strong> — LCA (LC 235), Kth Smallest (LC 230), Build (LC 105), Codec (LC 297)</summary>
+
+<div id="template-bst-and-codec"></div>
+
+Use BST ordering to prune a whole subtree per step ($O(h)$) or yield sorted keys via iterative inorder; use a preorder cursor paired with inorder slice bounds (or explicit `#` null tokens) to rebuild exact tree shape.
+
+```python
+# A. Iterative BST Inorder (LC 230 Kth Smallest)
+def kth_smallest_template(root: TreeNode | None, k: int) -> int:
+    stack: list[TreeNode] = []
+    curr = root
+    while curr or stack:
+        while curr:
+            stack.append(curr)
+            curr = curr.left
+        curr = stack.pop()
+        k -= 1
+        if k == 0:
+            return curr.val        # KNOB 1: Stop immediately at rank k (O(h + k))
+        curr = curr.right
+
+# B. Preorder Cursor Rebuild (LC 105 with inorder bounds, LC 297 with "#" null marker)
+def preorder_rebuild_template(tokens_or_bounds):
+    # KNOB 2: Base case is empty slice `lo > hi` (LC 105) or null marker `"#"` (LC 297)
+    if is_empty(tokens_or_bounds):
+        return None
+    node = TreeNode(consume_next_root())
+    node.left = preorder_rebuild_template(left_spec)
+    node.right = preorder_rebuild_template(right_spec)
+    return node
+```
+
+**Knob settings by problem:**
+- **LCA of BST (LC 235):** Iterative $O(1)$-space walk—if both `p.val` and `q.val` are `< curr.val`, go left; if both `> curr.val`, go right; otherwise `curr` is the split point.
+- **Kth Smallest (LC 230):** Iterative inorder pops nodes in sorted order and stops at `k == 0`.
+- **Construct Tree (LC 105) / Serialize & Deserialize (LC 297):** Advance one shared preorder index; LC 105 splits inorder `[lo..hi]` via an $O(1)$ value-to-index map, while LC 297 stops on `"#"` tokens.
+
+</details>
+
 <PatternSprint
   id="trees-depth"
   tab="core"
@@ -85,6 +260,8 @@ The briefs use LeetCode's input limits. When you open a NeetCode version, check 
 >
 
 ### 1. What does an empty child return?
+
+> **Template:** [Bottom-Up Postorder DFS](#template-postorder-dfs) — Knob 1 returns `0` (LC 104) or `None` (LC 226); Knob 3 combines left and right child results.
 
 <ProblemBrief
   kicker="Anchor"
@@ -160,6 +337,8 @@ After `node.left = invert(node.right)`, the old left subtree is unreachable thro
 >
 
 ### 2. Where can a match start?
+
+> **Template:** [Bottom-Up Postorder DFS](#template-postorder-dfs) — compare `(p, q)` in lockstep (`is_same`); for Subtree (LC 572), run `is_same` at each host node.
 
 <ProblemBrief
   kicker="Anchor"
@@ -237,6 +416,8 @@ Try a chain of ones and a shorter chain of ones ending in a two. Many candidate 
 >
 
 ### 3. Return height once
+
+> **Template:** [Bottom-Up Postorder DFS](#template-postorder-dfs) — return height to parent while updating global diameter (`left + right`, LC 543) or bubbling `-1` on imbalance (LC 110).
 
 <ProblemBrief
   kicker="Anchor"
@@ -350,6 +531,8 @@ Give the root two children, each heading a three-node chain. The root sees equal
 
 ### 4. Which ancestors count?
 
+> **Template:** [Top-Down Path State DFS](#template-topdown-dfs) — pass `max_so_far` downward as a parameter so sibling branches stay isolated.
+
 <ProblemBrief
   kicker="Anchor"
   id="LC 1448"
@@ -408,6 +591,8 @@ The root always qualifies. Starting with zero would reject a negative root. The 
 >
 
 ### 5. Freeze the level boundary
+
+> **Template:** [BFS Level-Order Queue](#template-level-bfs) — freeze `len(q)` per wave; collect full row (LC 102) or only `level_vals[-1]` (LC 199).
 
 <ProblemBrief
   kicker="Anchor"
@@ -498,6 +683,8 @@ Visit the right subtree first. Record a value only when its zero-based depth equ
 
 ### 6. Find the first split
 
+> **Template:** [BST Navigation & Codec](#template-bst-and-codec) — step left when both keys `< curr.val`, right when both `> curr.val`, stop at the first split.
+
 <ProblemBrief
   kicker="Anchor"
   id="LC 235"
@@ -554,6 +741,8 @@ No. Searching for 1 and 7 could stop at 5 even if neither exists. If presence is
 >
 
 ### 7. Prove order or use it
+
+> **Template:** [Top-Down Path State DFS](#template-topdown-dfs) (LC 98 strict `(low, high)` bounds) and [BST Iterative Inorder](#template-bst-and-codec) (LC 230 stop at rank `k`).
 
 <ProblemBrief
   kicker="Anchor"
@@ -659,6 +848,8 @@ After $k$ pops, at most $h$ pushed nodes are still waiting. That accounts for th
 
 ### 8. Read roots and split intervals
 
+> **Template:** [Preorder Cursor Rebuild](#template-bst-and-codec) — consume next root from preorder and split inorder `[lo..hi]` via an $O(1)$ index map.
+
 <ProblemBrief
   kicker="Anchor"
   id="LC 105"
@@ -727,6 +918,8 @@ A value could identify multiple inorder positions. For example, preorder and ino
 
 ### 9. Score two arms and return one
 
+> **Template:** [Bottom-Up Postorder DFS](#template-postorder-dfs) — Knob 2 scores `node.val + max(0, left) + max(0, right)` into global `best`; Knob 3 returns only one arm upward.
+
 <ProblemBrief
   kicker="Anchor"
   id="LC 124"
@@ -791,6 +984,8 @@ Either child arm may be omitted. The turning node must be included. For `[-8,-2,
 >
 
 ### 10. Encode the empty slots
+
+> **Template:** [Preorder Cursor Rebuild](#template-bst-and-codec) — serialize `None` as an explicit sentinel token so preorder alone rebuilds the exact shape.
 
 <ProblemBrief
   kicker="Anchor"
@@ -1291,6 +1486,8 @@ A mixed child might store `False` even when it contains ones. Four mixed childre
 | Can the subtree root change? | Return the root that belongs in the parent's slot | [BST edits](#12-return-the-replacement-root) · [Pruning](#13-decide-after-the-children-change) |
 | Does a decision constrain the children? | Return a score for each allowed choice | [House Robber III](#14-return-both-choices) |
 | Can a region collapse? | Return a leaf only for a uniform region | [Quad tree](#15-merge-uniform-regions) |
+
+**Four reusable templates with knobs:** Jump straight to [Bottom-Up Postorder DFS](#template-postorder-dfs), [Top-Down Path State DFS](#template-topdown-dfs), [BFS Level-Order Queue](#template-level-bfs), or [BST Navigation & Codec](#template-bst-and-codec) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ## Suggested Study Route
 

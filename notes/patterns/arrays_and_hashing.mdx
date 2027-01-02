@@ -50,7 +50,159 @@ import IndexAsHashViz from '../../web/src/components/notes/IndexAsHashViz.astro'
 
 ## Part 1: Core Patterns (NeetCode 150)
 
-Complete all 7 sprints below to cover all **9 NeetCode 150 Arrays & Hashing** problems. Pause at the checkpoints to code reps before reading further.
+All **9 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Arrays & Hashing section** collapse into **4 reusable patterns**. Start by naming **what the hash structure or pass stores** and **when you look up vs. update**, then tune the knobs on the matching template.
+
+### At a Glance: NeetCode 150 Arrays & Hashing Patterns
+
+| NeetCode 150 Problem | Pattern | What Structure Stores | Lookup / Update Trigger |
+|---|---|---|---|
+| [Contains Duplicate (LC 217)](#1-set-membership-and-sequence-roots) | [Set Membership](#template-hash-lookup) | `seen: set` of prior values | `x in seen` returns `True` immediately |
+| [Longest Consecutive Sequence (LC 128)](#1-set-membership-and-sequence-roots) | [Set Membership + Roots](#template-hash-lookup) | `num_set` of all values | Start counting only when `x - 1 not in num_set` |
+| [Two Sum (LC 1)](#3-complement-lookup) | [Complement Hash Map](#template-hash-lookup) | `seen[val] = index` | Check `target - x in seen` **before** inserting `x` |
+| [Valid Sudoku (LC 36)](#7-multi-constraint-hashing) | [Multi-Constraint Sets](#template-hash-lookup) | `rows[r]`, `cols[c]`, `boxes[(r//3, c//3)]` | Any duplicate in its row, col, or 3×3 box set |
+| [Valid Anagram (LC 242)](#2-frequency-counting-and-bucket-sort) | [Frequency Counting](#template-frequency-grouping) | Char frequency map (or length-26 array) | Compare counts of `s` vs. `t` |
+| [Group Anagrams (LC 49)](#4-grouping-by-canonical-key) | [Canonical Key Grouping](#template-frequency-grouping) | `groups[tuple(26_counts)] = list[str]` | Map each word to its immutable fingerprint |
+| [Top K Frequent Elements (LC 347)](#2-frequency-counting-and-bucket-sort) | [Frequency + Bucket Sort](#template-frequency-grouping) | `buckets[freq]` = values with that count | Scan `buckets` from `n` down to `1` until `k` items |
+| [Product of Array Except Self (LC 238)](#6-prefix-and-suffix-decomposition) | [Prefix & Suffix Passes](#template-prefix-suffix) | `res[i]` = left product; scalar `suffix` | Forward pass writes prefix; backward pass multiplies suffix |
+| [Encode and Decode Strings (LC 271)](#5-length-prefixed-encoding) | [Length-Prefixed Codec](#template-length-prefix) | Framed stream `<len>#<payload>` | Read digits up to `#`, then slice exact `length` chars |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Single-Pass Hash Lookup &amp; Set Membership</strong> — Contains Duplicate, Two Sum, Valid Sudoku, Longest Consecutive Sequence</summary>
+
+<div id="template-hash-lookup"></div>
+
+Use when an $O(n^2)$ nested comparison turns into an $O(1)$ lookup against already-seen items (or a prebuilt membership set).
+
+```python
+def hash_lookup_template(items):
+    # KNOB 1: Choose what the hash table tracks
+    #   set()                      -> membership / duplicates / sequence roots
+    #   dict[val, idx]             -> complement lookup (Two Sum)
+    #   rows, cols, boxes (sets)   -> multi-constraint uniqueness (Valid Sudoku)
+    seen = init_store()
+
+    for idx, item in enumerate(items):
+        # KNOB 2: Query BEFORE inserting so an item never matches itself
+        query = derive_query(item)
+        if hit_condition(query, seen):
+            return resolve_hit(idx, item, seen)
+
+        # KNOB 3: Record current item (value, index, or constraint keys)
+        record(seen, item, idx)
+
+    return finalize(seen)
+```
+
+**Knob settings by problem:**
+- **Contains Duplicate (LC 217):** Knob 1 = `set()`; Knob 2 = `item in seen` $\to$ `return True`; Knob 3 = `seen.add(item)`.
+- **Two Sum (LC 1):** Knob 1 = `dict` (`val -> idx`); Knob 2 = `target - num in seen` $\to$ `return [seen[target - num], idx]`; Knob 3 = `seen[num] = idx`.
+- **Valid Sudoku (LC 36):** Knob 1 = three `defaultdict(set)` maps (`rows`, `cols`, `boxes`); Knob 2 = duplicate in any of the 3 sets $\to$ `return False`; Knob 3 = add `val` to all 3 sets.
+- **Longest Consecutive Sequence (LC 128):** Pre-load `num_set = set(nums)`, then loop `for x in num_set:` and only walk `x + 1, x + 2, ...` when `x - 1 not in num_set` (root guard keeps total work $O(n)$).
+
+</details>
+
+<details>
+<summary><strong>2. Frequency Counting, Canonical Grouping &amp; Bucketing</strong> — Valid Anagram, Group Anagrams, Top K Frequent</summary>
+
+<div id="template-frequency-grouping"></div>
+
+Use when order inside a string/group does not matter, or when frequencies are bounded by `n` so bucket indexing beats $O(n \log n)$ sorting.
+
+```python
+from collections import Counter, defaultdict
+
+
+def frequency_or_grouping_template(items):
+    # KNOB 1: Count occurrences OR group by an immutable canonical key
+    #   counts = Counter(items)                   -> Valid Anagram / Top K
+    #   groups = defaultdict(list)                -> Group Anagrams
+    store = defaultdict(list)
+
+    for item in items:
+        # KNOB 2: Immutable fingerprint (never a mutable list!)
+        key = canonical_key(item)     # e.g., tuple of 26 lowercase counts
+        store[key].append(item)
+
+    # KNOB 3 (optional, for Top K): Invert `val -> freq` into `buckets[freq]`
+    #   buckets = [[] for _ in range(len(items) + 1)]
+    #   for val, freq in counts.items(): buckets[freq].append(val)
+    return finalize(store)
+```
+
+**Knob settings by problem:**
+- **Valid Anagram (LC 242):** Knob 1 = `Counter(s) == Counter(t)` (or a fixed 26-int array incremented on `s` and decremented on `t`).
+- **Group Anagrams (LC 49):** Knob 2 = `tuple(counts_26)` (immutable $O(L)$ key, faster than $O(L \log L)$ sorting); Knob 3 = `list(groups.values())`.
+- **Top K Frequent Elements (LC 347):** Knob 1 = `Counter(nums)`; Knob 3 = bucket array of size `len(nums) + 1`, then collect from highest frequency downward until `len(res) == k`.
+
+</details>
+
+<details>
+<summary><strong>3. Prefix &amp; Suffix Two-Pass Decomposition</strong> — Product of Array Except Self</summary>
+
+<div id="template-prefix-suffix"></div>
+
+Use when the output at `i` combines everything to the left and everything to the right, and the operation has no safe inverse (like multiplication when zeros exist).
+
+```python
+def prefix_suffix_template(nums: list[int]) -> list[int]:
+    n = len(nums)
+    # KNOB 1: Identity element of the combine operator (1 for *, 0 for +, inf for min)
+    res = [IDENTITY] * n
+
+    # Pass 1 (left -> right): res[i] stores aggregate of nums[0..i-1]
+    prefix = IDENTITY
+    for i in range(n):
+        res[i] = prefix
+        prefix = combine(prefix, nums[i])     # KNOB 2: combine operator
+
+    # Pass 2 (right -> left): fold aggregate of nums[i+1..n-1] into res[i]
+    suffix = IDENTITY
+    for i in range(n - 1, -1, -1):
+        res[i] = combine(res[i], suffix)
+        suffix = combine(suffix, nums[i])
+
+    return res
+```
+
+**Knob settings by problem:**
+- **Product of Array Except Self (LC 238):** Knob 1 = `1`; Knob 2 = `*` — achieves $O(n)$ time and $O(1)$ extra space (excluding `res`) with zero division bugs.
+
+</details>
+
+<details>
+<summary><strong>4. Length-Prefixed Framing Codec</strong> — Encode and Decode Strings</summary>
+
+<div id="template-length-prefix"></div>
+
+Use when serializing arbitrary strings that may contain any delimiter or special character—framing each payload with its exact byte/character length prevents escaping bugs.
+
+```python
+def encode_template(strs: list[str]) -> str:
+    # KNOB 1: Frame format `<length><delimiter><payload>`
+    return "".join(f"{len(s)}#{s}" for s in strs)
+
+
+def decode_template(encoded: str) -> list[str]:
+    res: list[str] = []
+    i = 0
+    while i < len(encoded):
+        # KNOB 2: Scan only the numeric header up to `#`, then jump straight past payload
+        j = encoded.find("#", i)
+        length = int(encoded[i:j])
+        start = j + 1
+        res.append(encoded[start : start + length])
+        i = start + length
+    return res
+```
+
+**Knob settings by problem:**
+- **Encode and Decode Strings (LC 271):** Any `#` inside `s` is skipped cleanly because the decoder advances `i = start + length` rather than splitting on `#`.
+
+</details>
 
 <PatternSprint
   id="set-membership"
@@ -68,6 +220,8 @@ Complete all 7 sprints below to cover all **9 NeetCode 150 Arrays & Hashing** pr
 > **Rule:** Put elements in a `set` for $O(1)$ membership—and for consecutive runs, only start counting from a **sequence root** where `num - 1` is absent.
 >
 > **Signals:** "contains duplicate", "any repeated value", "longest consecutive sequence", "sequence without gaps", $O(n)$ time required
+>
+> **Template:** [Single-Pass Hash Lookup & Set Membership](#template-hash-lookup) — `seen: set`; check membership (LC 217) or start runs only at roots `x - 1 not in num_set` (LC 128).
 
 <PatternVizModal label="Set Membership" hint="Watch set lookups and sequence-root detection step by step (~20s)">
   <SetMembershipViz />
@@ -202,6 +356,8 @@ An input with many copies of the root of a long streak—for example `[1] * 50_0
 > **Rule:** Count occurrences first; if counts are bounded by `n = len(nums)`, index a **bucket array by frequency** to beat $O(n \log n)$ sorting.
 >
 > **Signals:** "valid anagram", "permutations", "count occurrences", "top K frequent", "most frequent K elements"
+>
+> **Template:** [Frequency Counting, Canonical Grouping & Bucketing](#template-frequency-grouping) — count occurrences (LC 242), then bucket by bounded frequency `[1..n]` (LC 347).
 
 <PatternVizModal label="Frequency Counting" hint="Compare frequency counts and see bucket-by-count indexing (~25s)">
   <FrequencyCountingViz />
@@ -342,6 +498,8 @@ When $k \ll n$ (say top 5 out of millions of unique items) so you avoid scanning
 > **Rule:** As you scan left-to-right, check if `target - num` is already in `seen` **before** inserting `seen[num] = i`.
 >
 > **Signals:** "find two numbers/indices summing to X", "pair with difference X", "return indices of two elements"
+>
+> **Template:** [Single-Pass Hash Lookup & Set Membership](#template-hash-lookup) — `seen[val] = idx`; check `target - num in seen` before inserting.
 
 <PatternVizModal label="Complement Lookup" hint="Watch check-before-insert prevent self-pairing on [3, 3] (~15s)">
   <ComplementLookupViz />
@@ -441,6 +599,8 @@ The problem asks for **indices**, not just a boolean. A `set` only answers exist
 > **Rule:** Reduce every equivalent item to the exact same **immutable** canonical key (like a 26-count `tuple`) and group into `defaultdict(list)`.
 >
 > **Signals:** "group anagrams", "group by shared property", "partition into equivalence classes", "same pattern"
+>
+> **Template:** [Frequency Counting, Canonical Grouping & Bucketing](#template-frequency-grouping) — group into `defaultdict(list)` keyed by immutable `tuple(26_counts)`.
 
 <PatternVizModal label="Canonical Key Grouping" hint="See strings collapse into identical count-tuple keys (~20s)">
   <CanonicalKeyViz />
@@ -537,6 +697,8 @@ For `"ba"`, `ord('a') - ord('b') = -1`. In Python, `-1 % 26 == 25`, matching `or
 > **Rule:** Frame every string as `<length>#<payload>` so the decoder reads the length header and **jumps straight over** the payload without ever scanning inside it.
 >
 > **Signals:** "encode and decode a list of strings", "serialize to a single string", arbitrary ASCII/Unicode including delimiters
+>
+> **Template:** [Length-Prefixed Framing Codec](#template-length-prefix) — emit `<len>#<payload>` and jump `start + length` on decode.
 
 <PatternVizModal label="Length-Prefixed Encoding" hint="Watch the decoder jump right over fake '#' inside payloads (~20s)">
   <LengthPrefixViz />
@@ -629,6 +791,8 @@ $O(N)$ for both `encode` and `decode`. Each header digit and payload character i
 > **Rule:** Split "everything except `i`" into a **left pass** (`0..i-1`) written into `result`, multiplied by a single running scalar `postfix` on a **right pass** (`i+1..n-1`).
 >
 > **Signals:** "product of all elements except self", "no division allowed", answer at `i` depends on all elements left AND right of `i`
+>
+> **Template:** [Prefix & Suffix Two-Pass Decomposition](#template-prefix-suffix) — Knob 1 = identity `1`; Knob 2 = `*`.
 
 <PatternVizModal label="Prefix / Suffix Pass" hint="See left prefix fill result[] and scalar postfix finish it in O(1) space (~20s)">
   <PrefixSuffixViz />
@@ -726,6 +890,8 @@ If `nums` contains a `0`, dividing by `nums[z]` raises `ZeroDivisionError`, and 
 > **Rule:** Give each independent uniqueness rule its own `defaultdict(set)` and check all constraints per cell in one pass.
 >
 > **Signals:** "valid sudoku", "unique across multiple dimensions simultaneously"
+>
+> **Template:** [Single-Pass Hash Lookup & Set Membership](#template-hash-lookup) — three `defaultdict(set)` constraint maps checked per non-empty cell.
 
 <PatternVizModal label="Multi-Constraint Hashing" hint="Watch row, column, and (r//3, c//3) box sets validate cells (~20s)">
   <MultiConstraintViz />
@@ -1558,6 +1724,8 @@ Run through these **6 diagnostic questions** when reading an array or hashing pr
 | 9 | [Longest Consecutive Sequence](../../algorithms/128-longest-consecutive-sequence) | Medium | Iterate over a `set` and walk only from sequence roots (`num - 1` absent) |
 
 ---
+
+**Four reusable templates with knobs:** Jump to [Hash Lookup & Set Membership](#template-hash-lookup), [Frequency & Grouping](#template-frequency-grouping), [Prefix & Suffix Passes](#template-prefix-suffix), or [Length-Prefixed Codec](#template-length-prefix) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ## Why Hashing Matters & Which Structure to Pick
 
