@@ -45,7 +45,160 @@ import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.as
 
 ## Part 1: Core Patterns (NeetCode 150)
 
-Work one family at a time through all **7 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Stack section**: check the recognition signal, name what **one stack entry** holds, state the invariant, and solve the anchor problem.
+All **7 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Stack section** collapse into **4 reusable stack patterns**. Start by identifying **what the stack stores** and **what triggers a pop**, then adjust the knobs on the matching template.
+
+### At a Glance: NeetCode 150 Stack Patterns
+
+| NeetCode 150 Problem | Pattern | What Stack Stores | Pop Trigger |
+|---|---|---|---|
+| [Daily Temperatures (LC 739)](#5-monotonic-stack-daily-temperatures) | [Monotonic Stack (Decreasing)](#template-monotonic-stack) | Unresolved indices | Current temp is warmer than top |
+| [Largest Rectangle in Histogram (LC 84)](#7-monotonic-increasing-stack--boundary-spans-largest-rectangle-in-histogram) | [Monotonic Stack (Increasing)](#template-monotonic-stack) | Unresolved indices *(or `(start, height)`)* | Current bar is shorter than top |
+| [Car Fleet (LC 853)](#6-monotonic-arrival-time-stack-car-fleet) | [Sort + Monotonic Filter](#template-monotonic-stack) | Fleet arrival times | Faster car behind gets absorbed (not popped; skipped or merged) |
+| [Valid Parentheses (LC 20)](#1-matching-valid-parentheses) | [LIFO Matching / Reduction](#template-lifo-reduction) | Unmatched opening brackets | Closing bracket arrives |
+| [Evaluate Reverse Polish Notation (LC 150)](#3-operand-stack-evaluate-reverse-polish-notation) | [LIFO Matching / Reduction](#template-lifo-reduction) | Pending numeric operands | Operator arrives (pop 2, push result) |
+| [Min Stack (LC 155)](#2-auxiliary-state-stack-min-stack) | [State-Augmented Stack](#template-augmented-stack) | `(value, min_so_far)` pairs | Caller invokes `pop()` |
+| [Generate Parentheses (LC 22)](#4-stack-as-a-backtracking-path-generate-parentheses) *(often grouped under Backtracking)* | [Explicit Call-Stack / Path Builder](#template-backtracking-path) | Current partial string chars | Backtracking out of a recursive branch |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Monotonic Stack</strong> — Daily Temperatures, Largest Rectangle in Histogram, Car Fleet</summary>
+
+<div id="template-monotonic-stack"></div>
+
+Use when elements wait for their nearest greater or smaller boundary. Each index is pushed once and popped at most once, keeping the nested `while` loop **$O(n)$ amortized**.
+
+```python
+def monotonic_stack_template(nums: list[int]):
+    stack: list[int] = []          # Store indices (gives you both index AND value)
+    res = [0] * len(nums)          # Or track a scalar like max_area
+
+    for i, curr in enumerate(nums):
+        # KNOB 1: Comparison operator decides what you find
+        #   nums[stack[-1]] < curr  -> Decreasing stack (finds Next Greater)
+        #   nums[stack[-1]] > curr  -> Increasing stack (finds Next Smaller)
+        while stack and VIOLATES_ORDER(nums[stack[-1]], curr):
+            idx = stack.pop()
+
+            # KNOB 2: Resolve `idx` using its newly found right boundary `i`
+            #   and (if needed) its left boundary `stack[-1] if stack else -1`
+            res[idx] = compute(idx, i, stack)
+
+        stack.append(i)
+
+    # KNOB 3 (optional): Add a sentinel (e.g., 0) at the end if leftover items must flush
+    return res
+```
+
+**Knob settings by problem:**
+- **Daily Temperatures (LC 739):** Knob 1 = `<` (strictly warmer day pops top); Knob 2 = `res[idx] = i - idx`; Knob 3 = none (leftover days stay `0`).
+- **Largest Rectangle in Histogram (LC 84):** Knob 1 = `>` (shorter bar pops taller bars); Knob 2 = `width = i - left - 1` using `left = stack[-1] if stack else -1` (or store `(start, height)` pairs); Knob 3 = append sentinel `0` to flush bars extending to the right edge.
+- **Car Fleet (LC 853):** Sort cars closest-to-target first, then apply a **monotonic filter**—push a car's arrival time only if `not stack or time > stack[-1]`; faster cars behind are absorbed (skipped) rather than popping the lead fleet.
+
+</details>
+
+<details>
+<summary><strong>2. LIFO Matching &amp; Reduction</strong> — Valid Parentheses, Evaluate RPN</summary>
+
+<div id="template-lifo-reduction"></div>
+
+Use when incoming tokens either wait on the stack or immediately pair with / collapse the most recent 1–2 items on top.
+
+```python
+def lifo_reduction_template(tokens):
+    stack = []
+
+    for token in tokens:
+        if is_trigger(token):
+            # KNOB 1: Guard against underflow if input can be invalid
+            if not can_pop(stack):
+                return False
+
+            # KNOB 2: Pop 1 item (brackets) or 2 items (binary operators: b then a!)
+            reduced = apply_reduction(stack, token)
+            if reduced is INVALID:
+                return False
+            if reduced is not None:
+                stack.append(reduced)
+        else:
+            stack.append(parse(token))
+
+    # KNOB 3: Matching requires an empty stack; reduction returns the final remaining value
+    return finalize(stack)
+```
+
+**Knob settings by problem:**
+- **Valid Parentheses (LC 20):** Trigger = closing bracket; Knob 1 = `bool(stack)`; Knob 2 = pop 1 opener, verify match, push nothing back; Knob 3 = `return not stack`.
+- **Evaluate RPN (LC 150):** Trigger = `+`, `-`, `*`, `/`; Knob 2 = pop `right` then `left`, push `left op right` (`int(left / right)` toward zero); Knob 3 = `return stack.pop()`.
+- **Extensions (LC 735 Asteroid Collision / LC 71 Simplify Path):** Same survivor-stack loop; chain collisions swap the single reduction for a `while` loop until top and incoming stop colliding.
+
+</details>
+
+<details>
+<summary><strong>3. State-Augmented Stack</strong> — Min Stack</summary>
+
+<div id="template-augmented-stack"></div>
+
+Use when you need $O(1)$ stack operations **plus** an $O(1)$ aggregate query (`getMin`, `getMax`) over the current stack. Each entry snapshots the prefix aggregate up to that depth so `pop()` restores the prior state automatically.
+
+```python
+class AugmentedStack:
+    def __init__(self) -> None:
+        # Each entry freezes the aggregate for the stack prefix ending at this element
+        self.stack: list[tuple[int, int]] = []
+
+    def push(self, val: int) -> None:
+        # KNOB 1: Combine function (min, max, running sum, etc.)
+        agg = val if not self.stack else combine(val, self.stack[-1][1])
+        self.stack.append((val, agg))
+
+    def pop(self) -> None:
+        self.stack.pop()
+
+    def top(self) -> int:
+        return self.stack[-1][0]
+
+    def get_aggregate(self) -> int:
+        return self.stack[-1][1]
+```
+
+**Knob settings by problem:**
+- **Min Stack (LC 155):** Knob 1 = `min(val, prev_min)`. Equivalent to keeping a parallel `min_stack` of the same length (shown in Sprint 2); both give $O(1)$ `push`, `pop`, `top`, and `getMin`.
+
+</details>
+
+<details>
+<summary><strong>4. Explicit Call-Stack / Path Builder</strong> — Generate Parentheses</summary>
+
+<div id="template-backtracking-path"></div>
+
+Use a shared list as a mutable path stack synchronized with recursion (`append` before recursing, `pop` on unwind) so you only allocate strings at valid leaves instead of copying prefixes at every branch.
+
+```python
+def backtrack(open_cnt: int, close_cnt: int) -> None:
+    # KNOB 1: Base case — snapshot the completed path
+    if len(stack) == 2 * n:
+        res.append("".join(stack))
+        return
+
+    # KNOB 2: Branch guards — only push choices that preserve validity
+    if open_cnt < n:
+        stack.append("(")
+        backtrack(open_cnt + 1, close_cnt)
+        stack.pop()
+
+    if close_cnt < open_cnt:
+        stack.append(")")
+        backtrack(open_cnt, close_cnt + 1)
+        stack.pop()
+```
+
+**Knob settings by problem:**
+- **Generate Parentheses (LC 22):** Knob 1 = `len(stack) == 2 * n`; Knob 2 = `open_cnt < n` for `'('` and `close_cnt < open_cnt` for `')'`, maintaining `0 <= close_cnt <= open_cnt <= n` on every prefix.
+
+</details>
 
 <PatternSprint
   id="stack-matching"
@@ -63,6 +216,8 @@ Work one family at a time through all **7 problems in the [NeetCode 150](https:/
 > **Rule:** Push unclosed openers onto the stack; every closer must match and pop the **newest** unclosed opener on top, and the stack must end empty.
 >
 > **Signals:** "every opener closed by same type in reverse order", nested brackets, HTML tags, function calls, undo history
+>
+> **Template:** [LIFO Matching & Reduction](#template-lifo-reduction) — stores unmatched opening brackets; pops 1 on closing bracket.
 
 **Invariant:** The stack holds exactly the openers seen so far that are not yet closed, oldest at the bottom and newest on top. Closing an older opener first would cross a newer one, like `( [ ) ]`.
 
@@ -144,6 +299,8 @@ After `"({["`, `stack` is `['(', '{', '[']`. Reading `']'` pops `'['`, leaving `
 > **Rule:** Store the running minimum **for each stack depth** in a parallel `min_stack` (or `(val, min_so_far)` tuple) so `pop()` restores the previous minimum in $O(1)$.
 >
 > **Signals:** "normal stack plus `getMin` / `getMax` in $O(1)$ after push and pop"
+>
+> **Template:** [State-Augmented Stack](#template-augmented-stack) — stores `(value, min_so_far)` pairs (or parallel `min_stack`); pops when caller invokes `pop()`.
 
 <ProblemBrief
   kicker="Anchor"
@@ -229,6 +386,8 @@ Once the minimum element itself is popped, a single variable forgets what the se
 > **Rule:** Push evaluated numbers as operands; each operator pops `right` first, then `left`, applies `left op right`, and pushes the result back.
 >
 > **Signals:** postfix notation (`3 4 +`), expression evaluation without parentheses, operands waiting for an operator
+>
+> **Template:** [LIFO Matching & Reduction](#template-lifo-reduction) — stores pending numeric operands; pops 2 on operator (`right` then `left`) and pushes the result.
 
 <ProblemBrief
   kicker="Anchor"
@@ -333,6 +492,8 @@ In postfix notation, every binary operator immediately follows the two complete 
 > **Rule:** Push a valid choice onto `path`, recurse, and `pop()` on return so the explicit path stack stays synchronized with the call stack.
 >
 > **Signals:** "generate all valid sequences", constraint depends only on choices made so far
+>
+> **Template:** [Explicit Call-Stack / Path Builder](#template-backtracking-path) — stores current partial string chars; pops when backtracking out of a branch.
 
 <ProblemBrief
   kicker="Anchor"
@@ -428,6 +589,8 @@ The $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$: $C_3 = 5$ and $C_4
 > **Rule:** Keep indices on the stack in **monotonic value order**; when a new value resolves waiting entries on top, pop and record their answers before pushing `i`.
 >
 > **Signals:** "next greater / next smaller / previous greater", "how many days until warmer", "nearest taller bar"
+>
+> **Template:** [Monotonic Stack (Decreasing)](#template-monotonic-stack) — Knob 1 = `<` (warmer temp pops top); Knob 2 = `i - idx`; Knob 3 = no sentinel.
 
 **Invariant:** The stack holds indices still waiting for a strictly warmer day, and their temperatures never increase from bottom to top (`temps[stack[0]] >= temps[stack[1]] >= ...`).
 
@@ -549,6 +712,8 @@ Every later temperature failed to trigger `temperatures[top] < temp`, meaning no
 > **Rule:** Sort cars from **closest to `target` backward**; a trailing car merges into the fleet ahead if and only if its solo arrival time is $\le$ the lead fleet's arrival time.
 >
 > **Signals:** objects moving along a 1D track toward a finish line without passing, "how many groups arrive together"
+>
+> **Template:** [Sort + Monotonic Filter](#template-monotonic-stack) — sort descending by position; faster car behind is absorbed (skipped) rather than popped.
 
 **Invariant:** The stack holds the strictly increasing arrival times of distinct fleets seen from front to back—a trailing car with `time <= stack[-1]` catches up at or before `target` and is absorbed without pushing a new fleet.
 
@@ -640,6 +805,8 @@ A car at position `3` with speed `3` looks fast (`t = 3`), until you later disco
 > **Rule:** Keep bars in **non-decreasing height order** as `(start_index, height)`; whenever a shorter bar arrives, pop every taller bar—the current index is its **right boundary**, its stored `start_index` is its **left boundary**, and the new bar inherits the leftmost popped `start_index`.
 >
 > **Signals:** "largest rectangle / area", "minimum of subarray × length", need **both** previous strictly smaller and next strictly smaller boundaries in one pass
+>
+> **Template:** [Monotonic Stack (Increasing)](#template-monotonic-stack) — Knob 1 = `>` (shorter bar pops taller ones); Knob 2 = width from left/right smaller bounds; Knob 3 = trailing sentinel `0`.
 
 **Invariant:** Every `(start, height)` on the stack can still extend rightward to the current index `i`, and all bars from `start` through `i - 1` have height $\ge \text{height}$.
 
@@ -1329,20 +1496,20 @@ Indices strictly increase from front to back, so the oldest index is always at `
 
 ## Pattern Map
 
-| If the problem says... | Scope | Reach for... | What one entry holds | Anchor |
+| Problem / Anchor | Scope | Pattern | What Stack Stores | Pop Trigger |
 |---|---|---|---|---|
-| Brackets, tags, or nested openers closing in reverse order | NeetCode 150 | [Matching](#1-matching-valid-parentheses) | Unclosed opener | LC 20 |
-| `getMin` / `getMax` in $O(1)$ alongside push & pop | NeetCode 150 | [Auxiliary state stack](#2-auxiliary-state-stack-min-stack) | Running min at that depth | [LC 155](../../algorithms/155-min-stack) |
-| Postfix evaluation or operands waiting for operator | NeetCode 150 | [Operand stack](#3-operand-stack-evaluate-reverse-polish-notation) | Evaluated sub-expression | [LC 150](../../algorithms/150-evaluate-reverse-polish-notation) |
-| Build every valid sequence one choice at a time | NeetCode 150 | [Stack as path](#4-stack-as-a-backtracking-path-generate-parentheses) | One choice on active path | [LC 22](../../algorithms/22-generate-parentheses) |
-| Next greater / smaller element, "days until warmer" | NeetCode 150 | [Monotonic stack](#5-monotonic-stack-daily-temperatures) | Waiting index | LC 739 |
-| 1D moving objects that merge without passing | NeetCode 150 | [Monotonic arrival time](#6-monotonic-arrival-time-stack-car-fleet) | Lead fleet arrival time | LC 853 |
-| Largest rectangle / min-height × span width | NeetCode 150 | [Boundary spans](#7-monotonic-increasing-stack--boundary-spans-largest-rectangle-in-histogram) | `(left_start, height)` | LC 84 |
-| Directional collisions, undo (`C`, `..`), chain cancellations | NeetCode 250 | [Simulation & collisions](#8-simulation-undo-and-directional-collisions) | Surviving asteroid / dir | LC 735 |
-| Nested scopes with multipliers (`3[a2[c]]`) | NeetCode 250 | [Nested context stack](#9-nested-context-stack-decode-string) | `(outer_chars, repeat)` | LC 394 |
-| Streaming `next(x)` counting consecutive prior $\le x$ | NeetCode 250 | [Online monotonic stack](#10-online-monotonic-stack-online-stock-span) | Compressed `(price, span)` | LC 901 |
-| Most frequent with recency tie-break / FIFO from LIFO | NeetCode 250 | [Design extensions](#11-stack-design--adapter-extensions) | Bucket per frequency / reversed `out_stack` | LC 895 |
-| Max or min of every fixed width-`k` window | Bridge (150 SW) | [Monotonic deque](#12-monotonic-deque-bridge-sliding-window-maximum) | Undominated window index | [LC 239](../../algorithms/239-sliding-window-maximum) |
+| [Daily Temperatures (LC 739)](#5-monotonic-stack-daily-temperatures) | NeetCode 150 | [Monotonic Stack (Decreasing)](#template-monotonic-stack) | Unresolved indices | Current temp is warmer than top |
+| [Largest Rectangle (LC 84)](#7-monotonic-increasing-stack--boundary-spans-largest-rectangle-in-histogram) | NeetCode 150 | [Monotonic Stack (Increasing)](#template-monotonic-stack) | Unresolved indices / `(start, height)` | Current bar is shorter than top |
+| [Car Fleet (LC 853)](#6-monotonic-arrival-time-stack-car-fleet) | NeetCode 150 | [Sort + Monotonic Filter](#template-monotonic-stack) | Fleet arrival times | Faster car behind absorbed (skipped/merged) |
+| [Valid Parentheses (LC 20)](#1-matching-valid-parentheses) | NeetCode 150 | [LIFO Matching / Reduction](#template-lifo-reduction) | Unmatched opening brackets | Closing bracket arrives |
+| [Evaluate RPN (LC 150)](#3-operand-stack-evaluate-reverse-polish-notation) | NeetCode 150 | [LIFO Matching / Reduction](#template-lifo-reduction) | Pending numeric operands | Operator arrives (pop 2, push result) |
+| [Min Stack (LC 155)](#2-auxiliary-state-stack-min-stack) | NeetCode 150 | [State-Augmented Stack](#template-augmented-stack) | `(value, min_so_far)` pairs | Caller invokes `pop()` |
+| [Generate Parentheses (LC 22)](#4-stack-as-a-backtracking-path-generate-parentheses) | NeetCode 150 | [Explicit Call-Stack / Path Builder](#template-backtracking-path) | Current partial string chars | Backtracking out of a recursive branch |
+| [Asteroid Collision (LC 735)](#8-simulation-undo-and-directional-collisions) | NeetCode 250 | Simulation & collisions | Surviving asteroids / dirs | Right-moving top meets left-moving incoming (or undo `..` / `C`) |
+| [Decode String (LC 394)](#9-nested-context-stack-decode-string) | NeetCode 250 | Nested context stack | `(outer_chars, repeat)` frames | Closing `']'` finishes inner scope |
+| [Online Stock Span (LC 901)](#10-online-monotonic-stack-online-stock-span) | NeetCode 250 | Online monotonic stack | Compressed `(price, span)` | Incoming `price >= top` absorbs prior span |
+| [Max Freq Stack (LC 895)](#11-stack-design--adapter-extensions) | NeetCode 250 | Design & adapters | Bucket stack per frequency | Caller invokes `pop()` from `groups[max_freq]` |
+| [Sliding Window Max (LC 239)](#12-monotonic-deque-bridge-sliding-window-maximum) | Bridge (150 SW) | Monotonic deque | Undominated window indices | Back pops `<= curr`; front expires when `<= i - k` |
 
 ---
 
@@ -1367,29 +1534,7 @@ Indices strictly increase from front to back, so the oldest index is always at `
 2. **Why is the top the *only* entry that can be resolved now?** If an arbitrary middle entry must be resolved, reach for a hash map or heap instead.
 3. **What is left on the stack when the loop ends?** Unclosed openers (fail), indices with no next greater (`0` / `-1`), surviving fleets (answer = `len(stack)`), or bars extending to `n` (flush with sentinel `0`).
 
-**Two canonical monotonic stack templates:**
-
-```python
-# 1. Next Greater Distance (non-increasing stack of indices)
-ans = [0] * len(nums)
-stack: list[int] = []
-for i, val in enumerate(nums):
-    while stack and nums[stack[-1]] < val:
-        prev = stack.pop()
-        ans[prev] = i - prev
-    stack.append(i)
-
-# 2. Maximum Span Bounded by Smaller Neighbors (increasing stack + 0 flush)
-best = 0
-stack: list[tuple[int, int]] = []
-for i, h in enumerate(heights + [0]):
-    start = i
-    while stack and stack[-1][1] > h:
-        prev_start, prev_h = stack.pop()
-        best = max(best, prev_h * (i - prev_start))
-        start = prev_start
-    stack.append((start, h))
-```
+**Four canonical templates with knobs:** Jump straight to [Monotonic Stack](#template-monotonic-stack), [LIFO Matching & Reduction](#template-lifo-reduction), [State-Augmented Stack](#template-augmented-stack), or [Explicit Path / Backtracking](#template-backtracking-path) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ---
 
