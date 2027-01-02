@@ -133,7 +133,7 @@ Use when the window length is pinned to an exact width `k`: add `items[right]`, 
 
 ```python
 def fixed_window_template(items, k: int):
-    state = init_state()           # KNOB 1: rolling freq dict, set, or running sum
+    state = init_state()           # KNOB 1: rolling freq dict or running sum
 
     for right, val in enumerate(items):
         add(state, val)
@@ -151,7 +151,8 @@ def fixed_window_template(items, k: int):
 
 **Knob settings by problem:**
 - **Permutation in String (LC 567):** `k = len(s1)`; Knob 1 = rolling char frequency dict (delete keys hitting `0`); Knob 2 = `window == need`.
-- **Extensions (LC 219 Contains Duplicate II / LC 1343 Sub-arrays of Size K):** Swap Knob 1 to a membership `set` or scalar `window_sum`.
+- **Sub-arrays of Size K (LC 1343, Extensions):** Swap Knob 1 to a scalar `window_sum` and check `window_sum >= k * threshold`.
+- **Contains Duplicate II (LC 219, Extensions):** A `set` drops duplicate keys, so **reorder the loop**—check `val in window` against the prior `k` neighbors **before** calling `window.add(val)`, and only then evict `items[right - k]` when `len(window) > k` (otherwise a duplicate exactly `k` steps apart gets added and immediately evicted before the check).
 
 </details>
 
