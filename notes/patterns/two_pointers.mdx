@@ -45,7 +45,140 @@ import MergeTwoViz from '../../web/src/components/notes/MergeTwoViz.astro';
 
 ## Part 1: Core Patterns (NeetCode 150)
 
-Master these **5 core NeetCode 150** patterns first—each introduces a distinct movement proof. *(Need gentler warmups first? Try [Reverse String](#6-in-place-reversal-rotation-and-one-deletion-palindromes) and [Remove Duplicates](#8-readwrite-compaction) in Extensions 250.)*
+All **5 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Two Pointers section** collapse into **3 reusable opposite-ends templates**. Before moving `left` or `right`, name **what each pointer tracks** and **what proves the skipped side cannot win**. *(Need gentler warmups first? Try [Reverse String](#6-in-place-reversal-rotation-and-one-deletion-palindromes) and [Remove Duplicates](#8-readwrite-compaction) in Extensions 250.)*
+
+### At a Glance: NeetCode 150 Two Pointers Patterns
+
+| NeetCode 150 Problem | Pattern | Pointer Roles & State | Move Trigger |
+|---|---|---|---|
+| [Valid Palindrome (LC 125)](#1-mirror-comparison-valid-palindrome) | [Opposite-Ends Convergence](#template-opposite-ends) | `left`, `right` mirrored indices | Skip non-alnum; compare chars, then move both inward |
+| [Two Sum II (LC 167)](#2-sorted-pair-elimination-two-sum-ii) | [Opposite-Ends Convergence](#template-opposite-ends) | `left`, `right` on sorted array | `sum < target` $\to$ `left += 1`; `sum > target` $\to$ `right -= 1` |
+| [Container With Most Water (LC 11)](#3-converging-pointers-with-a-greedy-proof-container-with-most-water) | [Opposite-Ends Convergence](#template-opposite-ends) | `left`, `right` candidate walls | Always move the **shorter** wall inward |
+| [3Sum (LC 15)](#4-anchor-plus-pair-search-3sum) | [Sort + Anchor + Pair Search](#template-anchor-pair) | Fixed anchor `i` + `(left, right)` on `nums[i+1:]` | Sorted-pair move + skip duplicate anchors & matches |
+| [Trapping Rain Water (LC 42)](#5-two-sided-state-trapping-rain-water) | [Two-Sided Running State](#template-two-sided-state) | `(left, right)` + running `left_max`, `right_max` | Advance whichever side has the smaller running max and settle its trapped water |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Opposite-Ends Convergence</strong> — Valid Palindrome, Two Sum II, Container With Most Water</summary>
+
+<div id="template-opposite-ends"></div>
+
+Use when two endpoints start at `(0, n - 1)` and each comparison safely eliminates at least one endpoint in $O(1)$ without revisiting it.
+
+```python
+def opposite_ends_template(seq):
+    left, right = 0, len(seq) - 1
+    best = init_answer()
+
+    # KNOB 1: Strict `<` (need two distinct positions) vs. `<=` (center element matters)
+    while left < right:
+        # KNOB 2 (optional): Skip invalid elements, ALWAYS re-checking `left < right`
+        # while left < right and should_skip(seq[left]): left += 1
+
+        # KNOB 3: Elimination rule — prove the discarded side cannot beat `best`
+        decision = compare(seq[left], seq[right])
+        if decision == "MOVE_LEFT":
+            left += 1
+        elif decision == "MOVE_RIGHT":
+            right -= 1
+        else:
+            # Match / symmetric step
+            best = update(best, left, right)
+            left += 1
+            right -= 1
+
+    return best
+```
+
+**Knob settings by problem:**
+- **Valid Palindrome (LC 125):** Knob 1 = `<`; Knob 2 = skip non-alphanumeric on both sides; Knob 3 = mismatch returns `False`, match moves both inward.
+- **Two Sum II (LC 167):** Knob 1 = `<`; Knob 3 = `total < target` moves `left += 1`, `total > target` moves `right -= 1`, `total == target` returns `[left + 1, right + 1]`.
+- **Container With Most Water (LC 11):** Knob 1 = `<`; update `best = max(best, min(h[l], h[r]) * (r - l))`, then Knob 3 moves the shorter wall (`h[left] < h[right]` $\to$ `left += 1`, else `right -= 1`).
+
+</details>
+
+<details>
+<summary><strong>2. Sort + Anchor + Pair Search</strong> — 3Sum (and 4Sum in Extensions)</summary>
+
+<div id="template-anchor-pair"></div>
+
+Use when finding unique $k$-tuples summing to a target: sort once, pin an outer anchor `i`, run sorted-pair search on the suffix, and skip duplicates against the **last used value**.
+
+```python
+def anchor_plus_pair_template(nums: list[int], target: int) -> list[list[int]]:
+    nums.sort()
+    res: list[list[int]] = []
+
+    for i in range(len(nums) - 2):
+        # KNOB 1: Skip duplicate anchors (and prune early if nums[i] > target when target == 0)
+        if i > 0 and nums[i] == nums[i - 1]:
+            continue
+
+        left, right = i + 1, len(nums) - 1
+        while left < right:
+            total = nums[i] + nums[left] + nums[right]
+            if total < target:
+                left += 1
+            elif total > target:
+                right -= 1
+            else:
+                res.append([nums[i], nums[left], nums[right]])
+                # KNOB 2: Advance and skip duplicate pair values after recording a hit
+                left += 1
+                right -= 1
+                while left < right and nums[left] == nums[left - 1]:
+                    left += 1
+                while left < right and nums[right] == nums[right + 1]:
+                    right -= 1
+
+    return res
+```
+
+**Knob settings by problem:**
+- **3Sum (LC 15):** `target = 0`; Knob 1 can also `break` early once `nums[i] > 0`.
+- **4Sum (LC 18, Extensions):** Add one more outer anchor loop (or general recursive `k_sum`) with the same duplicate-skipping guard before handing off to the inner 2-pointer pair loop.
+
+</details>
+
+<details>
+<summary><strong>3. Two-Sided Running State</strong> — Trapping Rain Water</summary>
+
+<div id="template-two-sided-state"></div>
+
+Use when each index's answer depends on `min(prefix_max, suffix_max)`—maintaining `left_max` and `right_max` lets you finalize whichever side has the **smaller** running max in $O(1)$ space.
+
+```python
+def two_sided_state_template(height: list[int]) -> int:
+    if not height:
+        return 0
+
+    left, right = 0, len(height) - 1
+    # KNOB 1: Seed boundary state from both ends
+    left_max, right_max = height[left], height[right]
+    total = 0
+
+    while left < right:
+        # KNOB 2: Always advance the side with the smaller known max —
+        #   its bottleneck is guaranteed <= the opposite side's true suffix/prefix max
+        if left_max <= right_max:
+            left += 1
+            left_max = max(left_max, height[left])
+            total += left_max - height[left]
+        else:
+            right -= 1
+            right_max = max(right_max, height[right])
+            total += right_max - height[right]
+
+    return total
+```
+
+**Knob settings by problem:**
+- **Trapping Rain Water (LC 42):** Knob 2 compares `left_max <= right_max` (not just `height[left] <= height[right]`) because the known wall max on the smaller side already upper-bounds how high water can rise there.
+
+</details>
 
 <PatternSprint
   id="mirror-palindrome"
@@ -63,6 +196,8 @@ Master these **5 core NeetCode 150** patterns first—each introduces a distinct
 > **Rule:** Advance `left` and `right` inward past ignored characters, repeating `left < right` in every inner skip loop so all-punctuation inputs never crash.
 >
 > **Signals:** "reads the same forward and backward", "ignore punctuation or case", check symmetry in $O(1)$ extra space
+>
+> **Template:** [Opposite-Ends Convergence](#template-opposite-ends) — Knob 2 skips non-alnum; mismatch fails immediately, match moves both inward.
 
 <PatternVizModal label="Palindrome Check" hint="Step through skipping punctuation and matching mirrored chars (~15s)">
   <PalindromeCheckViz />
@@ -167,6 +302,8 @@ Every outer alphanumeric pair must mirror each other; once matched, neither inde
 > **Rule:** On sorted input, `sum < target` eliminates `left` (`left += 1`) and `sum > target` eliminates `right` (`right -= 1`).
 >
 > **Signals:** "sorted array", "find two numbers summing to target", $O(1)$ extra space
+>
+> **Template:** [Opposite-Ends Convergence](#template-opposite-ends) — Knob 3 moves `left += 1` when `total < target` and `right -= 1` when `total > target`.
 
 <PatternVizModal label="Sorted-Pair Elimination" hint="Watch sorted order safely rule out one endpoint per step (~20s)">
   <OppositeEndsViz />
@@ -280,6 +417,8 @@ Sorting takes $O(n \log n)$ time and $O(n)$ space—worse than the $O(n)$ hash-m
 > **Rule:** Start at maximum width `(0, n - 1)` and always move the **shorter** wall inward—no narrower container keeping that shorter wall can ever beat the area you just recorded.
 >
 > **Signals:** "maximize area / volume formed by two lines", objective combines `min(height[left], height[right]) * (right - left)`
+>
+> **Template:** [Opposite-Ends Convergence](#template-opposite-ends) — Knob 3 always advances the shorter wall inward.
 
 **Worked trace (`height = [1, 8, 6, 2, 5, 4, 8, 3, 7]`):**
 
@@ -398,6 +537,8 @@ Width `r - l` strictly drops by `1` every iteration; only `min(h[l], h[r])` can 
 > **Rule:** Sort once, fix anchor `nums[i]`, run sorted-pair search on `nums[i + 1 :]`, and skip duplicates **against the previous value** (`i - 1`, and after recording a match).
 >
 > **Signals:** "all unique triplets summing to zero", no duplicate triplets in output
+>
+> **Template:** [Sort + Anchor + Pair Search](#template-anchor-pair) — pin sorted anchor `i`, run pair search on `nums[i+1:]`, skip duplicates on anchor and matches.
 
 <PatternVizModal label="3Sum Reduction" hint="Watch anchor fixing, pair search, and duplicate skipping (~25s)">
   <KSumReductionViz />
@@ -516,6 +657,8 @@ Sorting allocates auxiliary space—Python's Timsort uses up to $O(n)$ worst-cas
 > **Rule:** Maintain running `left_max` and `right_max`; always settle whichever side has the **smaller known maximum**, because unseen middle walls can only keep the opposite side at least as tall.
 >
 > **Signals:** elevation map / histogram bars, per-index answer needs `min(prefix_max[i], suffix_max[i]) - height[i]`, $O(1)$ extra space
+>
+> **Template:** [Two-Sided Running State](#template-two-sided-state) — advance the side with smaller `left_max`/`right_max` and settle its water in $O(1)$ space.
 
 <PatternVizModal label="Trapping Rain Water" hint="Watch left_max and right_max settle one column per step (~25s)">
   <TrappingWaterViz />
@@ -1280,6 +1423,8 @@ Before every `left += 1` or `right -= 1`, answer all three:
 1. **What does this pointer mean?** (e.g., `write` = "next output slot", not just "slow pointer").
 2. **What region is already settled?** (outside region, completed output prefix, or sorted suffix).
 3. **Why can no skipped candidate be the answer?** If you cannot answer this, check Sliding Window, Binary Search, or DP.
+
+**Three core templates with knobs:** Jump to [Opposite-Ends Convergence](#template-opposite-ends), [Sort + Anchor + Pair Search](#template-anchor-pair), or [Two-Sided Running State](#template-two-sided-state) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ---
 

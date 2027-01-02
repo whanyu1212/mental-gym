@@ -47,7 +47,91 @@ import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.as
 
 ## Part 1: Core Pattern
 
-Use Kadane when a prompt asks for the largest or smallest sum over a **contiguous** region and each element either extends the previous candidate or starts a fresh subarray.
+Use Kadane when a prompt asks for the largest or smallest aggregate over a **contiguous** region and each element either extends the previous candidate or starts a fresh subarray. Every Kadane problem reduces to **2 reusable templates** depending on whether one running state suffices or you need a `(max, min)` pair.
+
+### At a Glance: Kadane's Algorithm Patterns
+
+| Problem / Variant | Pattern | Running State Ending at `i` | Restart / Update Trigger |
+|---|---|---|---|
+| [Maximum Subarray (LC 53)](#1-extend-or-restart-recurrence) | [Single-State Kadane](#template-kadane-core) | `current` best sum ending at `i`, global `best` | `current < 0` $\to$ discard prefix and restart at `x` |
+| [Maximum Subarray Indices](#2-returning-the-actual-subarray-range) | [Single-State Kadane + Range](#template-kadane-core) | `current`, `candidate_start`, `(best_start, best_end)` | `current < 0` resets `candidate_start = i`; `current > best` snapshots bounds |
+| [Maximum Sum Circular Subarray (LC 918)](#3-circular--minimum-subarray-complement) | [Dual-State Kadane (`max` + `min`)](#template-kadane-dual) | `cur_max`, `cur_min`, `total` | Compare non-wrapping `max_sum` vs. `total - min_sum` (guard all-negative!) |
+| [Maximum Product Subarray (LC 152)](#4-product-2d-matrix--divide-and-conquer-extensions) | [Dual-State Kadane (`max` + `min`)](#template-kadane-dual) | `(cur_max, cur_min)` product ending at `i` | Negative `x` flips extremes, so evaluate `x`, `cur_max * x`, `cur_min * x` |
+
+### Reusable Boilerplate & Knobs
+
+Expand either pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Single-State Extend-or-Restart Kadane</strong> — Maximum Subarray (LC 53), Subarray Index Range</summary>
+
+<div id="template-kadane-core"></div>
+
+Use whenever a single running summary ending at `i` determines `i + 1`. Always seed `best = nums[0]` (never `0`) so all-negative inputs return the least-negative single element.
+
+```python
+def kadane_core_template(nums: list[int]):
+    # KNOB 1: Seed from nums[0] (non-empty contract) rather than 0
+    current = best = nums[0]
+    cand_start = best_start = best_end = 0
+
+    for i in range(1, len(nums)):
+        x = nums[i]
+        # KNOB 2: Restart condition — drop prior prefix only when it strictly hurts
+        #   Max sum: `current < 0` (equivalently `current = max(x, current + x)`)
+        #   Min sum: `current > 0` (equivalently `current = min(x, current + x)`)
+        if current < 0:
+            current = x
+            cand_start = i
+        else:
+            current += x
+
+        # KNOB 3: Update global optimum (and snapshot indices if range is required)
+        if current > best:
+            best = current
+            best_start, best_end = cand_start, i
+
+    return best, (best_start, best_end)
+```
+
+**Knob settings by problem:**
+- **Maximum Subarray (LC 53):** Drop index tracking; `current = max(x, current + x)` and `best = max(best, current)`.
+- **Return Subarray Range:** Keep `cand_start` and snapshot `(best_start, best_end)` whenever `current > best` (use `>=` only if ties should prefer the later range).
+
+</details>
+
+<details>
+<summary><strong>2. Dual-State Kadane (<code>max</code> + <code>min</code>)</strong> — Circular Subarray (LC 918), Max Product Subarray (LC 152)</summary>
+
+<div id="template-kadane-dual"></div>
+
+Use when either a **wrap-around complement** (`total - min_subarray`) or a **sign flip** (negative times negative becomes positive) means the worst-so-far state can turn into the best answer.
+
+```python
+def kadane_dual_state_template(nums: list[int]) -> int:
+    # KNOB 1: Track BOTH running max and running min ending at i
+    cur_max = cur_min = best_max = best_min = nums[0]
+    total = nums[0]
+
+    for x in nums[1:]:
+        # KNOB 2: Transition rule
+        #   Circular sum (LC 918):  independent max-Kadane + min-Kadane
+        #   Max product (LC 152):   compute from simultaneous `(x, cur_max * x, cur_min * x)`
+        cur_max = max(x, cur_max + x)
+        cur_min = min(x, cur_min + x)
+        best_max = max(best_max, cur_max)
+        best_min = min(best_min, cur_min)
+        total += x
+
+    # KNOB 3 (Circular sum): Guard all-negative case where `total == best_min` (empty complement)
+    return best_max if best_max < 0 else max(best_max, total - best_min)
+```
+
+**Knob settings by problem:**
+- **Maximum Sum Circular Subarray (LC 918):** Exact template above—if `best_max < 0`, every number is negative, so return `best_max` instead of `0`.
+- **Maximum Product Subarray (LC 152):** Swap Knob 2 to `cur_max, cur_min = max(x, cur_max * x, cur_min * x), min(x, cur_max * x, cur_min * x)` and return `best_max`.
+
+</details>
 
 <PatternSprint
   id="kadane-core"
@@ -65,6 +149,8 @@ Use Kadane when a prompt asks for the largest or smallest sum over a **contiguou
 > **Rule:** Keep the previous `current` sum only when it helps (`current = max(current, 0) + x`), and initialize `best = nums[0]` so all-negative inputs work.
 >
 > **Signals:** "maximum sum contiguous subarray", "largest sum of a non-empty subarray", "one pass" / $O(n)$ required with negative values allowed
+>
+> **Template:** [Single-State Extend-or-Restart Kadane](#template-kadane-core) — seed `current = best = nums[0]`, restart whenever `current < 0`.
 
 #### From Brute Force to the Key Decision
 
@@ -193,6 +279,8 @@ Factoring `+ x` out of both branches gives `max(current + x, 0 + x) = max(curren
 > **Rule:** Reset `candidate_start = index` whenever `current < 0`, and snapshot `(best_start, best_end) = (candidate_start, index)` whenever `current > best`.
 >
 > **Signals:** "return the subarray itself", "return start and end indices of the max-sum subarray"
+>
+> **Template:** [Single-State Extend-or-Restart Kadane](#template-kadane-core) — reset `cand_start = i` on `current < 0` and snapshot `(best_start, best_end)` on `current > best`.
 
 To return indices rather than only the sum, track where the active candidate started and copy those bounds only when `current` beats `best`:
 
@@ -397,6 +485,8 @@ Reach for Kadane when you see phrases such as:
 - **"One pass" or $O(n)$ required** with negative values present (where variable [Sliding Window](../sliding_window/) breaks).
 
 **Boundary:** Kadane solves **subarrays** (contiguous ranges), **not** subsequences (skipping elements is forbidden).
+
+**Two reusable templates with knobs:** Jump straight to [Single-State Kadane](#template-kadane-core) or [Dual-State Kadane (`max` + `min`)](#template-kadane-dual) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ---
 

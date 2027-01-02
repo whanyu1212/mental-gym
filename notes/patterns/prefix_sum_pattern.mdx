@@ -48,7 +48,117 @@ import PrefixSuffixViz from '../../web/src/components/notes/PrefixSuffixViz.astr
 
 ## Part 1: Core Patterns
 
-A **prefix aggregate** precomputes cumulative summaries from index `0` so later queries or per-index answers run in $O(1)$ instead of rescanning.
+A **prefix aggregate** precomputes cumulative summaries from index `0` so later queries or per-index answers run in $O(1)$ instead of rescanning. All core prefix-sum problems collapse into **3 reusable templates**—choose based on whether the operation is invertible, whether you're querying exact subarray targets, or whether division/inverses are unavailable.
+
+### At a Glance: Core Prefix Sum Patterns
+
+| Problem | Pattern | What Structure Stores | Query / Lookup Formula |
+|---|---|---|---|
+| [Range Sum Query - Immutable (LC 303)](#1-1d-padded-prefix-sum) | [Padded Prefix Array](#template-padded-prefix) | `P[i]` = sum of `nums[0..i-1]` (`len = N + 1`) | `P[R + 1] - P[L]` |
+| [XOR Queries of a Subarray (LC 1310)](#4-prefix-xor) | [Padded Prefix Array](#template-padded-prefix) | `P[i]` = XOR of `nums[0..i-1]` (`P[0] = 0`) | `P[R + 1] ^ P[L]` |
+| [Subarray Sum Equals K (LC 560)](#2-prefix-sum--hash-map) | [Prefix Sum + Hash Map](#template-prefix-hashmap) | `seen[prefix_sum]` = count (seeded `{0: 1}`) | Add `seen.get(prefix - k, 0)` **before** inserting `prefix` |
+| [Product of Array Except Self (LC 238)](#3-prefix--suffix-products-non-invertible-decomposition) | [Prefix & Suffix Passes](#template-prefix-suffix) | `res[i]` = left product; scalar `suffix` | Forward pass writes left; backward pass folds right |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Padded Prefix Array (1D &amp; 2D)</strong> — Range Sum Query (LC 303), Prefix XOR (LC 1310), 2D Matrix (LC 304)</summary>
+
+<div id="template-padded-prefix"></div>
+
+Use for static arrays with many range queries when the operator has an **inverse** (`+` / `-`, or `^` / `^`). Always pad to length `N + 1` with `IDENTITY` at index `0` so `L == 0` needs no `if` branch.
+
+```python
+def build_padded_prefix_template(nums: list[int]) -> list[int]:
+    # KNOB 1: Identity element (0 for sum and XOR)
+    prefix = [0] * (len(nums) + 1)
+    for i, x in enumerate(nums):
+        # KNOB 2: Associative combine operator (`+` for sum, `^` for XOR)
+        prefix[i + 1] = combine(prefix[i], x)
+    return prefix
+
+
+def range_query_template(prefix: list[int], left: int, right: int) -> int:
+    # KNOB 3: Inverse operator (`prefix[right + 1] - prefix[left]` or `^`)
+    return invert(prefix[right + 1], prefix[left])
+```
+
+**Knob settings by problem:**
+- **Range Sum Query (LC 303):** Knob 2 = `+`; Knob 3 = `-`.
+- **XOR Queries of a Subarray (LC 1310):** Knob 2 = `^`; Knob 3 = `^` (XOR is its own inverse).
+- **2D Prefix Sum (LC 304, Extensions):** Pad to `(R + 1) × (C + 1)` and query via inclusion-exclusion `P[r2+1][c2+1] - P[r1][c2+1] - P[r2+1][c1] + P[r1][c1]`.
+
+</details>
+
+<details>
+<summary><strong>2. Prefix Sum + Hash Map</strong> — Subarray Sum Equals K (LC 560), Modulo / Longest Span (LC 523)</summary>
+
+<div id="template-prefix-hashmap"></div>
+
+Use when finding or counting subarrays matching an exact sum/remainder target—especially with **negatives or zeros** where Sliding Window breaks.
+
+```python
+def prefix_hashmap_template(nums: list[int], k: int) -> int:
+    # KNOB 1: Seed for empty prefix before index 0
+    #   {0: 1}  -> counting subarrays (LC 560)
+    #   {0: -1} -> longest subarray / modulo span (LC 523)
+    seen = init_seed()
+    prefix = 0
+    ans = 0
+
+    for i, x in enumerate(nums):
+        prefix += x
+        # KNOB 2: Key transform (`prefix - k` for exact sum, `prefix % k` for divisibility)
+        target = query_key(prefix, k)
+
+        # ALWAYS query BEFORE inserting so a 0-length empty subarray is never counted
+        if target in seen:
+            ans = update_answer(ans, seen[target], i)
+
+        # KNOB 3: Counting increments `seen[key] += 1`; longest-span stores earliest index only
+        record(seen, store_key(prefix, k), i)
+
+    return ans
+```
+
+**Knob settings by problem:**
+- **Subarray Sum Equals K (LC 560):** Knob 1 = `{0: 1}`; Knob 2 = `prefix - k`; Knob 3 = `seen[prefix] = seen.get(prefix, 0) + 1`.
+- **Continuous Subarray Sum (LC 523, Extensions):** Knob 1 = `{0: -1}`; Knob 2 = `prefix % k`; Knob 3 = only insert `if rem not in seen: seen[rem] = i` so the earliest index stays preserved.
+
+</details>
+
+<details>
+<summary><strong>3. Prefix &amp; Suffix Two-Pass Decomposition</strong> — Product of Array Except Self (LC 238)</summary>
+
+<div id="template-prefix-suffix"></div>
+
+Use when an operation has **no safe inverse** (`*` with zeros, `min`, `max`, `gcd`) and each index `i` needs the combine of `nums[0..i-1]` and `nums[i+1..n-1]`.
+
+```python
+def prefix_suffix_template(nums: list[int]) -> list[int]:
+    n = len(nums)
+    # KNOB 1: Identity element (1 for *, inf for min, -inf for max)
+    res = [IDENTITY] * n
+
+    prefix = IDENTITY
+    for i in range(n):
+        res[i] = prefix
+        prefix = combine(prefix, nums[i])     # KNOB 2: Combine operator
+
+    suffix = IDENTITY
+    for i in range(n - 1, -1, -1):
+        res[i] = combine(res[i], suffix)
+        suffix = combine(suffix, nums[i])
+
+    return res
+```
+
+**Knob settings by problem:**
+- **Product of Array Except Self (LC 238):** Knob 1 = `1`; Knob 2 = `*` — $O(n)$ time, $O(1)$ extra space (excluding output), immune to zeros.
+
+</details>
 
 <PatternSprint
   id="prefix-1d"
@@ -66,6 +176,8 @@ A **prefix aggregate** precomputes cumulative summaries from index `0` so later 
 > **Rule:** Allocate length `N + 1` with `prefix[0] = 0` so `prefix[i]` holds `arr[0..i-1]` and every inclusive query uses `prefix[R + 1] - prefix[L]` with no `L == 0` branch.
 >
 > **Signals:** "multiple static range sum queries `[L, R]`", immutable array, repeated subarray sum lookups
+>
+> **Template:** [Padded Prefix Array](#template-padded-prefix) — Knob 2 = `+`; Knob 3 = `P[R + 1] - P[L]`.
 
 <ProblemBrief
   kicker="Anchor"
@@ -145,6 +257,8 @@ Because `prefix[i]` stores the sum of `arr[0..i-1]` (excluding index `i`). Subtr
 > **Rule:** Seed `seen = {0: 1}`, add `seen.get(prefix - k, 0)` **before** inserting `seen[prefix]`, and replace sliding window whenever negatives or zeros break single-start uniqueness.
 >
 > **Signals:** "count subarrays with sum equal to `k`", negative numbers or zeros allowed
+>
+> **Template:** [Prefix Sum + Hash Map](#template-prefix-hashmap) — Knob 1 = `{0: 1}`; Knob 2 = `prefix - k`; query before incrementing `seen[prefix]`.
 
 #### Why Sliding Window Breaks Here
 
@@ -243,6 +357,8 @@ When **counting** matching subarrays, `seen` maps `sum -> frequency`, and the em
 > **Rule:** When an operation has no safe inverse (like `*` with zeros, `min`, `max`, or `gcd`), split "everything except `i`" into a **left prefix pass** (`0..i-1`) and a **right suffix pass** (`i+1..n-1`).
 >
 > **Signals:** "product of array except self", division forbidden, combine left and right neighbors without `nums[i]`
+>
+> **Template:** [Prefix & Suffix Two-Pass Decomposition](#template-prefix-suffix) — Knob 1 = `1`; Knob 2 = `*`.
 
 <PatternVizModal label="Prefix / Suffix Pass">
   <PrefixSuffixViz />
@@ -333,6 +449,8 @@ Every element has at least one `0` either to its left (`prefix = 0`) or to its r
 > **Rule:** Bitwise XOR (`^`) is associative and **its own inverse** (`x ^ x = 0`, `x ^ 0 = x`), so range XOR queries work identically to 1D prefix sums using `P[R + 1] ^ P[L]`.
 >
 > **Signals:** "XOR of subarray `[L, R]`", multiple queries, count subarrays with target XOR
+>
+> **Template:** [Padded Prefix Array](#template-padded-prefix) — Knob 2 = `^`; Knob 3 = `P[R + 1] ^ P[L]`.
 
 <ProblemBrief
   kicker="Anchor"
@@ -731,6 +849,8 @@ Each coordinate axis chooses between its upper bound (`x2 + 1`) and lower bound 
 | Multiple range XOR queries `[L, R]` | [1D Padded Prefix XOR](#4-prefix-xor) | `P[i]` = XOR of `nums[0..i-1]` (`x ^ x == 0`) | [XOR Queries of a Subarray](../../algorithms/1310-xor-queries-of-a-subarray) |
 | Multiple static rectangle sum queries `(r1, c1)..(r2, c2)` | [2D Padded Prefix Matrix](#6-2d-prefix-sum-prefix-matrix) | `P[r+1][c+1]` = sum of `M[0..r][0..c]` | [Range Sum Query 2D - Immutable](../../algorithms/304-range-sum-query-2d-immutable) |
 | Many batch updates `"add X to [L, R]"` before final read | [Difference Array](#7-difference-array-inverse-of-prefix-sum) | `diff[L] += X`, `diff[R+1] -= X`, then prefix sum | — |
+
+**Three core templates with knobs:** Jump straight to [Padded Prefix Array](#template-padded-prefix), [Prefix Sum + Hash Map](#template-prefix-hashmap), or [Prefix & Suffix Passes](#template-prefix-suffix) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ---
 

@@ -37,7 +37,157 @@ import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.as
 
 ## Part 1: Core Patterns (NeetCode 150)
 
-Work through these **11 NeetCode 150** sprints in order—one sprint per problem, grouped into three blocks (Easy primitives, Medium rewiring, and Cycle Entry / Design / Hard). Before writing any pointer loop, draw 3 boxes on paper and name **(1) what gets saved first**, **(2) whether a dummy head is needed**, and **(3) the stop condition**.
+All **11 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Linked List section** collapse into **4 reusable pointer & node-table templates**. Before writing any loop, name **(1) what pointer gets saved before severing**, **(2) whether a `dummy` sentinel removes head edge cases**, and **(3) the exact stop condition**.
+
+### At a Glance: NeetCode 150 Linked List Patterns
+
+| NeetCode 150 Problem | Pattern | Key Pointers / State | Rewire / Stop Trigger |
+|---|---|---|---|
+| [Reverse Linked List (LC 206)](#1-in-place-pointer-reversal-reverse-linked-list) | [In-Place Reversal](#template-reverse-rewire) | `prev`, `curr`, saved `nxt` | Flip `curr.next = prev` until `curr is None` |
+| [Reverse Nodes in k-Group (LC 25)](#11-k-group-rewiring-reverse-nodes-in-k-group) | [In-Place Reversal (Chunked)](#template-reverse-rewire) | `group_prev`, `kth`, `prev = kth.next` | Probe `k` nodes ahead; stop if fewer than `k` remain |
+| [Merge Two Sorted Lists (LC 21)](#2-dummy-head--sorted-splice-merge-two-sorted-lists) | [Dummy Head Builder](#template-dummy-builder) | `dummy`, `tail`, `l1`, `l2` | Attach smaller front node; splice remainder when either ends |
+| [Add Two Numbers (LC 2)](#7-carry-propagating-list-builder-add-two-numbers) | [Dummy Head Builder](#template-dummy-builder) | `dummy`, `tail`, `carry` | `while l1 or l2 or carry:` appends `total % 10` |
+| [Merge k Sorted Lists (LC 23)](#10-k-way-sorted-merge-merge-k-sorted-lists) | [Dummy Head + Pairwise / Heap](#template-dummy-builder) | Tournament pairs or heap `(val, idx, node)` | Repeatedly splice smallest head across `k` lists |
+| [Linked List Cycle (LC 141)](#3-fast--slow-pointers-cycle-detection--midpoint) | [Fast & Slow Pointers](#template-fast-slow) | `slow` (+1), `fast` (+2) | `slow is fast` (cycle) or `fast`/`fast.next` hits `None` |
+| [Find the Duplicate Number (LC 287)](#8-floyds-cycle-entry-find-the-duplicate-number) | [Fast & Slow (Floyd Entry)](#template-fast-slow) | Implicit `i -> nums[i]`, Phase 2 `slow2` | Phase 1 meet $\to$ reset one pointer to `0`, step +1 until meet |
+| [Reorder List (LC 143)](#4-split-reverse--interleave-reorder-list) | [Fast & Slow + Reversal](#template-fast-slow) | First-middle split + reversed second half | Sever `slow.next = None`, reverse back half, weave nodes |
+| [Remove Nth Node From End (LC 19)](#5-fixed-gap-two-pointers-remove-nth-node-from-end) | [Dummy Head + Fixed Gap](#template-fast-slow) | `slow = dummy`, `fast` leads by `n` | When `fast is None`, `slow.next = slow.next.next` |
+| [Copy List with Random Pointer (LC 138)](#6-node-identity-cloning-copy-list-with-random-pointer) | [Hash Map + Nodes](#template-hashmap-nodes) | `clones[old] = new` (`{None: None}`) | Pass 1 allocates clones; Pass 2 wires `.next` and `.random` |
+| [LRU Cache (LC 146)](#9-hash-map--doubly-linked-list-lru-cache) | [Hash Map + Sentinel DLL](#template-hashmap-nodes) | `cache[key] = node` + `left`/`right` sentinels | `get`/`put` removes node and inserts at MRU end; evict `left.next` when over capacity |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. In-Place Pointer Reversal</strong> — Reverse Linked List (LC 206), Reverse Nodes in k-Group (LC 25), Reorder List (LC 143)</summary>
+
+<div id="template-reverse-rewire"></div>
+
+Use whenever flipping links in $O(1)$ space. Always save `nxt = curr.next` **before** mutating `curr.next`.
+
+```python
+def reverse_segment_template(head, stop_node=None):
+    # KNOB 1: Initial `prev`
+    #   None       -> full-list reversal (LC 206, LC 143 back half)
+    #   stop_node  -> chunk reversal (LC 25: new tail automatically connects to next group!)
+    prev = stop_node
+    curr = head
+
+    # KNOB 2: Stop condition (`curr is not None` vs. `curr is not stop_node`)
+    while curr is not stop_node:
+        nxt = curr.next          # 1. SAVE before severing
+        curr.next = prev         # 2. FLIP pointer
+        prev = curr              # 3. ADVANCE prev
+        curr = nxt               # 4. ADVANCE curr
+
+    return prev                  # New head of the reversed segment
+```
+
+**Knob settings by problem:**
+- **Reverse Linked List (LC 206):** `stop_node = None`; returns `prev`.
+- **Reverse Nodes in k-Group (LC 25):** Probe `kth` first (stop if fewer than `k` nodes), set `stop_node = kth.next`, reverse `[group_prev.next .. kth]`, then stitch `group_prev.next = kth` and move `group_prev` to the old group start (now tail).
+
+</details>
+
+<details>
+<summary><strong>2. Dummy Head Builder &amp; Splice</strong> — Merge Two (LC 21), Add Two Numbers (LC 2), Merge k (LC 23)</summary>
+
+<div id="template-dummy-builder"></div>
+
+Use whenever the returned `head` could come from any input, be newly allocated, or be deleted—a permanent `dummy` sentinel eliminates all head special cases.
+
+```python
+def dummy_builder_template(l1, l2):
+    dummy = ListNode(0)
+    tail = dummy
+
+    # KNOB 1: Loop condition
+    #   `while l1 and l2:`          -> sorted splice (LC 21)
+    #   `while l1 or l2 or carry:`  -> digit addition with trailing carry (LC 2)
+    while has_work(l1, l2):
+        # KNOB 2: Pick an existing node (splice) or allocate a new node (carry sum)
+        tail.next = next_node(l1, l2)
+        tail = tail.next
+
+    # KNOB 3 (for sorted splice): Attach remaining non-empty tail in O(1)
+    # tail.next = l1 or l2
+    return dummy.next
+```
+
+**Knob settings by problem:**
+- **Merge Two Sorted Lists (LC 21):** `while l1 and l2:`; splice smaller front node; finish with `tail.next = l1 or l2`.
+- **Add Two Numbers (LC 2):** `while l1 or l2 or carry:`; `carry, digit = divmod(v1 + v2 + carry, 10)`; append `ListNode(digit)`.
+- **Merge k Sorted Lists (LC 23):** Pairwise divide-and-conquer calling the 2-list merge ($O(N \log k)$ time, $O(1)$ space) or a min-heap of `(node.val, list_idx, node)` feeding `tail`.
+
+</details>
+
+<details>
+<summary><strong>3. Fast &amp; Slow / Fixed-Gap Two Pointers</strong> — Cycle (LC 141), Duplicate (LC 287), Reorder (LC 143), Remove Nth (LC 19)</summary>
+
+<div id="template-fast-slow"></div>
+
+Use speed differential (`+1` vs. `+2`) for cycles and midpoints, or a fixed lead gap of `n` steps to land on the predecessor of the $n$-th node from the end in one pass.
+
+```python
+def fast_slow_template(head):
+    # KNOB 1: Starting alignment decides midpoint / predecessor landing
+    #   slow = fast = head           -> cycle detection (LC 141) / 2nd middle (LC 876)
+    #   slow, fast = head, head.next -> 1st middle before severing `slow.next = None` (LC 143)
+    #   slow = dummy, fast = head+n  -> predecessor of nth-from-end (LC 19)
+    slow, fast = init_pointers(head)
+
+    # KNOB 2: Advance until `fast` reaches the end or collides with `slow`
+    while fast and fast.next:
+        slow = slow.next
+        fast = fast.next.next
+        if detect_cycle and slow is fast:
+            break
+
+    # KNOB 3: Post-loop phase
+    #   Cycle entry (LC 287/142): reset `slow2 = head`, step both +1 until `slow is slow2`
+    #   Split & weave (LC 143):   second = slow.next; slow.next = None; reverse(second); weave
+    return finalize(slow, fast)
+```
+
+**Knob settings by problem:**
+- **Linked List Cycle (LC 141):** Knob 1 = `slow = fast = head`; return `True` on `slow is fast`, else `False`.
+- **Find the Duplicate Number (LC 287):** Same loop over implicit transitions `slow = nums[slow]`, `fast = nums[nums[fast]]`; Phase 2 resets `slow2 = 0` and walks both by 1 to find the cycle entry.
+- **Reorder List (LC 143):** Knob 1 = `slow, fast = head, head.next`; **sever** `slow.next = None`, reverse second half, interleave.
+- **Remove Nth Node From End (LC 19):** `dummy = ListNode(0, head)`; `slow = dummy`; advance `fast` by `n` from `head`, then move both +1 `while fast:`; unlink `slow.next = slow.next.next`.
+
+</details>
+
+<details>
+<summary><strong>4. Hash Map + Node Identity / Sentinel DLL</strong> — Copy Random Pointer (LC 138), LRU Cache (LC 146)</summary>
+
+<div id="template-hashmap-nodes"></div>
+
+Use when you need $O(1)$ access to arbitrary nodes—either mapping `old_node -> cloned_node` for deep copies, or `key -> DLL node` for $O(1)$ unlink + promote + evict.
+
+```python
+class SentinelDLLTemplate:
+    def __init__(self) -> None:
+        # KNOB 1: Permanent head/tail sentinels make remove() & insert() completely branchless
+        self.left, self.right = Node(0, 0), Node(0, 0)
+        self.left.next, self.right.prev = self.right, self.left
+        self.by_key: dict[int, Node] = {}
+
+    def _remove(self, node: Node) -> None:
+        node.prev.next, node.next.prev = node.next, node.prev
+
+    def _insert_mru(self, node: Node) -> None:
+        prev = self.right.prev
+        prev.next = node
+        node.prev, node.next = prev, self.right
+        self.right.prev = node
+```
+
+**Knob settings by problem:**
+- **LRU Cache (LC 146):** Store `(key, val)` inside each node so evicting `lru = self.left.next` can `del self.by_key[lru.key]` in $O(1)$.
+- **Copy List with Random Pointer (LC 138):** Seed `clones = {None: None}`; Pass 1 creates `clones[curr] = Node(curr.val)`; Pass 2 sets `clones[curr].next = clones[curr.next]` and `clones[curr].random = clones[curr.random]`.
+
+</details>
 
 <PatternSprint
   id="ll-reverse"
@@ -55,6 +205,8 @@ Work through these **11 NeetCode 150** sprints in order—one sprint per problem
 > **Rule:** Keep three names in strict order—save `nxt = curr.next`, flip `curr.next = prev`, then slide `prev = curr` and `curr = nxt`.
 >
 > **Signals:** "reverse linked list in place", "flip arrows without allocating nodes", helper inside palindrome / reorder / k-group problems
+>
+> **Template:** [In-Place Pointer Reversal](#template-reverse-rewire) — `stop_node = None`; save `nxt`, flip `curr.next = prev`, slide both forward.
 
 **Worked trace (`1 -> 2 -> 3 -> None`):**
 
@@ -149,6 +301,8 @@ Recursion reverses `head.next` first, wires `head.next.next = head` and `head.ne
 > **Rule:** Hang a `dummy = ListNode()` before the output list so `tail` always has a `.next` slot—compare current fronts, attach the smaller node, advance, and splice the leftover tail in $O(1)$.
 >
 > **Signals:** "merge two sorted lists", "splice existing nodes", "the returned head could come from either input (or be `None`)"
+>
+> **Template:** [Dummy Head Builder & Splice](#template-dummy-builder) — `while l1 and l2:` attaches smaller front node; finish with `tail.next = l1 or l2`.
 
 **Worked trace (`list1 = 1 -> 2 -> 4`, `list2 = 1 -> 3 -> 4`):**
 
@@ -242,6 +396,8 @@ Both lists empty (`None`, `None` returns `dummy.next == None`), one list empty (
 > **Rule:** Advance `slow` by 1 and `fast` by 2 under `while fast and fast.next`. On an acyclic list, `slow` stops at the **midpoint**; if there is a cycle, the gap shrinks by 1 per step until `slow is fast`.
 >
 > **Signals:** "detect cycle in $O(1)$ space", "find middle of list in one pass", "check loop without a visited hash set"
+>
+> **Template:** [Fast & Slow Pointers](#template-fast-slow) — `slow = fast = head`, `while fast and fast.next:`; test `slow is fast` for cycles.
 
 **Worked trace (`3 -> 2 -> 0 -> -4 -> (back to 2)`):**
 
@@ -367,6 +523,8 @@ Two distinct nodes in an acyclic list can hold the same integer value. Cycle det
 > **Rule:** Compose three $O(1)$-space primitives in sequence—**(1)** find the first middle and **sever** `slow.next = None`, **(2)** reverse the second half, **(3)** weave `first` and `second` alternately while saving both next pointers.
 >
 > **Signals:** "pair front with back (`L0 -> Ln -> L1 -> Ln-1 ...`)", "fold a linked list in $O(1)$ space without an array"
+>
+> **Template:** [Fast & Slow Pointers](#template-fast-slow) + [In-Place Pointer Reversal](#template-reverse-rewire) — first-middle split (`fast = head.next`), sever `slow.next = None`, reverse back half, weave.
 
 **Worked trace (`1 -> 2 -> 3 -> 4 -> 5`):**
 
@@ -473,6 +631,8 @@ Because the first half has either the same length (even $n$) or one extra node (
 > **Rule:** Start `slow` at `dummy` (one step *before* `head`) and advance `fast` by `n` steps from `head`; then walk both together until `fast` hits `None`—`slow` lands on the **predecessor** of the node to delete.
 >
 > **Signals:** "nth node from the end in one pass", "delete a node that might be `head`"
+>
+> **Template:** [Fast & Slow / Fixed-Gap Two Pointers](#template-fast-slow) — `slow = dummy`, `fast` leads by `n` from `head`; unlink `slow.next` when `fast is None`.
 
 **Worked trace (`1 -> 2 -> 3 -> 4 -> 5`, `n = 2`):**
 
@@ -566,6 +726,8 @@ Then you need `n + 1` lead steps for `fast` (or `while fast.next:` after `n` ste
 > **Rule:** You cannot wire `.random` pointers in one pass because target nodes may not exist yet—map `old_node -> new_node` (with `{None: None}`) in Pass 1, then wire `.next` and `.random` in Pass 2.
 >
 > **Signals:** "deep copy of a linked list / graph with arbitrary extra pointers", "cloned nodes must never point back into the original list"
+>
+> **Template:** [Hash Map + Node Identity](#template-hashmap-nodes) — two-pass `clones = {None: None}` mapping `old -> new` before wiring `.next` and `.random`.
 
 **Worked trace (`A(7, rand=None) -> B(13, rand=A)`):**
 
@@ -672,6 +834,8 @@ Node values are not guaranteed to be unique (`[7, 7]`). Keying by object identit
 > **Rule:** Loop `while l1 or l2 or carry:` so shorter lists pad with `0` automatically and a final carry (`99 + 1 = 100`) creates its trailing node without extra post-loop code.
 >
 > **Signals:** "digits stored in reverse order", "add two linked lists digit-by-digit", "propagate carry past the end"
+>
+> **Template:** [Dummy Head Builder & Splice](#template-dummy-builder) — `while l1 or l2 or carry:` appends `ListNode(total % 10)`.
 
 **Worked trace (`l1 = 2 -> 4 -> 3` (342), `l2 = 5 -> 6 -> 4` (465)):**
 
@@ -777,6 +941,8 @@ $O(1)$ **auxiliary** space (only a few pointers and `carry`), or $O(\max(n, m))$
 > **Rule:** Treat an array of $n + 1$ values in `[1..n]` as an implicit linked list `i -> nums[i]`. Run Floyd's Phase 1 (`slow = nums[slow]`, `fast = nums[nums[fast]]`) until collision, then Phase 2—reset one pointer to the start (`0`) and advance both by 1 until they meet at the **cycle entry** (the duplicate value).
 >
 > **Signals:** "duplicate in `[1..n]` without mutating the array", "find exact node where a cycle begins in $O(1)$ space", "deterministic state transition `x -> f(x)`"
+>
+> **Template:** [Fast & Slow Pointers](#template-fast-slow) — Floyd Phase 1 over `i -> nums[i]`, then Phase 2 steps two speed-1 pointers until cycle entry.
 
 **Worked trace (`nums = [1, 3, 4, 2, 2]`):**
 
@@ -899,6 +1065,8 @@ Both `slow` and `fast` start at `0`, so `while slow != fast:` would exit immedia
 > **Rule:** Combine a **hash map** (`key -> node` for $O(1)$ lookup) with a **doubly linked list** guarded by two permanent sentinels (`left` = LRU side, `right` = MRU side) so unlink and insert-at-MRU are pure 4-pointer $O(1)$ helpers with zero `None` checks.
 >
 > **Signals:** "$O(1)$ `get` and `put`", "evict least recently used", "move an arbitrary known node to the front/back in $O(1)$"
+>
+> **Template:** [Hash Map + Sentinel DLL](#template-hashmap-nodes) — `by_key[key] = node` paired with branchless `_remove` / `_insert_mru` on permanent sentinels.
 
 **Layout invariant (`capacity = 2`, after `put(1,1)`, `put(2,2)`, `get(1)`):**
 
@@ -1025,6 +1193,8 @@ The old node stays orphaned in the doubly linked list while `self.cache[key]` po
 > **Rule:** Never fold $k$ lists one by one into a growing accumulator ($O(N \cdot k)$). Either pair neighbors like a **tournament bracket** (halving $k$ each round with `merge_two_lists`) or maintain a **min-heap frontier** of the $k$ current heads—both visit each of the $N$ nodes $O(\log k)$ times.
 >
 > **Signals:** "merge $k$ sorted lists / streams", "avoid re-walking early nodes $k$ times", "repeatedly pick the global minimum across $k$ sorted fronts"
+>
+> **Template:** [Dummy Head Builder & Splice](#template-dummy-builder) — pairwise D&C rounds (or min-heap) feeding the 2-list splice.
 
 **Worked trace (`lists = [[1, 4, 5], [1, 3, 4], [2, 6]]`):**
 
@@ -1147,6 +1317,8 @@ When two heap entries have the same `node.val`, Python compares the second tuple
 > **Rule:** Pin `group_prev` right before each block, probe $k$ steps to find `kth` (stop if fewer than $k$ nodes remain), reverse `[group_prev.next .. kth]` starting with `prev = kth.next`, then stitch `group_prev.next = kth` and advance `group_prev` to the old group head (now the group tail).
 >
 > **Signals:** "reverse every `k` consecutive nodes", "leave a trailing partial group unchanged", "$O(1)$ extra space"
+>
+> **Template:** [In-Place Pointer Reversal](#template-reverse-rewire) — probe `kth`, seed `prev = kth.next`, reverse segment, stitch `group_prev`.
 
 **Worked trace (`1 -> 2 -> 3 -> 4 -> 5`, `k = 2`):**
 
@@ -1713,31 +1885,7 @@ Before writing any linked-list code, lock in these **4 mechanical rules**:
    - `slow = head, fast = head.next` $\implies$ lands on the **first** middle for even lengths (`1->[2]->3->4`) — required whenever you **sever** `slow.next = None` (LC 143, LC 148).
 4. **Always cut the link after splitting:** Whenever you split one list into two halves, write `slow.next = None` before reversing or weaving, or you risk leaving a hidden cycle.
 
-```python
-# Core 3-line idioms to know cold:
-
-# A. Dummy head builder
-dummy = ListNode(0, head)
-# ... mutate starting from dummy ...
-return dummy.next
-
-# B. First-middle split (safe for 2-node lists!)
-slow, fast = head, head.next
-while fast and fast.next:
-    slow = slow.next
-    fast = fast.next.next
-second = slow.next
-slow.next = None
-
-# C. Iterative reverse
-prev, curr = None, head
-while curr:
-    nxt = curr.next
-    curr.next = prev
-    prev = curr
-    curr = nxt
-return prev
-```
+**Four canonical templates with knobs:** Jump straight to [In-Place Pointer Reversal](#template-reverse-rewire), [Dummy Head Builder](#template-dummy-builder), [Fast & Slow / Fixed-Gap](#template-fast-slow), or [Hash Map + Sentinel DLL](#template-hashmap-nodes) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 ---
 

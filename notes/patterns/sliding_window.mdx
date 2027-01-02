@@ -38,7 +38,160 @@ import SprintCheckpoint from '../../web/src/components/notes/SprintCheckpoint.as
 
 ## Part 1: Core Patterns (NeetCode 150)
 
-Work through these **6 NeetCode 150** sprints in order. *(New to fixed-width windows? Try [Contains Duplicate II](#7-fixed-size-membership-window-contains-duplicate-ii) and [Rolling Sum](#8-fixed-size-rolling-sum--three-ways-to-write-it-sub-arrays-of-size-k) in Extensions 250 before Sprint 4.)*
+All **6 problems in the [NeetCode 150](https://neetcode.io/practice/practice/neetcode150) Sliding Window section** collapse into **4 reusable window templates**. Start by naming **what state the window maintains** and **what triggers `left` to move**, then tune the knobs on the matching template. *(New to fixed-width windows? Try [Contains Duplicate II](#7-fixed-size-membership-window-contains-duplicate-ii) and [Rolling Sum](#8-fixed-size-rolling-sum--three-ways-to-write-it-sub-arrays-of-size-k) in Extensions 250 before Sprint 4.)*
+
+### At a Glance: NeetCode 150 Sliding Window Patterns
+
+| NeetCode 150 Problem | Pattern | Window State | Shrink / Evict Trigger |
+|---|---|---|---|
+| [Best Time to Buy and Sell Stock (LC 121)](#1-forward-pair-scan-best-time-to-buy-and-sell-stock) | [Forward-Pair / Variable Best](#template-variable-longest) | Running `lowest_price` (scalar buy pointer) | New price is lower than `lowest_price` (jump `left = right`) |
+| [Longest Substring Without Repeats (LC 3)](#2-variable-unique-window-longest-substring-without-repeating-characters) | [Variable Longest Window](#template-variable-longest) | `seen: set` of chars in window | Incoming `char in seen` (shrink `while` before adding) |
+| [Longest Repeating Char Replacement (LC 424)](#3-budgeted-variable-window-longest-repeating-character-replacement) | [Variable Longest Window](#template-variable-longest) | Char counts + `max_freq` | `(right - left + 1) - max_freq > k` |
+| [Permutation in String (LC 567)](#4-fixed-size-frequency-window-permutation-in-string) | [Fixed-Size Window](#template-fixed-window) | Rolling freq map of exact width `k = len(s1)` | Window width exceeds `k` (`right >= k` $\to$ single `if` evict) |
+| [Minimum Window Substring (LC 76)](#5-shrink-to-qualify-window-minimum-window-substring) | [Variable Shortest Window](#template-variable-shortest) | `window` counts + `have == need` | Window **qualifies** (`have == need`) — record `min` *inside* `while`, then shrink |
+| [Sliding Window Maximum (LC 239)](#6-fixed-size-extremes-monotonic-deque-sliding-window-maximum) | [Monotonic Deque Window](#template-monotonic-deque) | Decreasing deque of candidate indices | Back pops `<= curr`; front pops when `<= right - k` |
+
+### Reusable Boilerplate & Knobs
+
+Expand any pattern below (or click its link in the table above) to see the skeleton and which knobs change from problem to problem.
+
+<details>
+<summary><strong>1. Variable Longest Window (Repair First, Record After)</strong> — Longest Substring (LC 3), Char Replacement (LC 424), Stock (LC 121)</summary>
+
+<div id="template-variable-longest"></div>
+
+Use for **downward-closed** validity (shrinking a valid window keeps it valid): expand `right`, repair with `while invalid`, and update `best` **after** the loop.
+
+```python
+def variable_longest_template(items):
+    state = init_state()           # KNOB 1: set(), freq dict, or running scalar
+    left = 0
+    best = 0
+
+    for right, val in enumerate(items):
+        # Note: for `set`-based uniqueness (LC 3), run the `while val in state`
+        # shrink BEFORE adding `val`, because a set cannot hold duplicates.
+        add(state, val)
+
+        # KNOB 2: Invalidity condition that forces `left` to advance
+        while is_invalid(state, left, right):
+            remove(state, items[left])
+            left += 1
+
+        # KNOB 3: Record AFTER repair (`max` for longest, `+= right - left + 1` for count)
+        best = max(best, right - left + 1)
+
+    return best
+```
+
+**Knob settings by problem:**
+- **Longest Substring Without Repeats (LC 3):** Knob 1 = `set()`; shrink `while char in seen:` **before** `seen.add(char)`; Knob 3 = `max(best, right - left + 1)`.
+- **Longest Repeating Character Replacement (LC 424):** Knob 1 = `counts` + `max_freq`; Knob 2 = `(right - left + 1) - max_freq > k`; Knob 3 = `max(best, right - left + 1)`.
+- **Best Time to Buy and Sell Stock (LC 121):** Degenerate 1-scalar case—jump `left = right` (update `lowest_price`) whenever `price < lowest_price`, and record `max(best, price - lowest_price)`.
+
+</details>
+
+<details>
+<summary><strong>2. Variable Shortest Window (Shrink-to-Qualify)</strong> — Minimum Window Substring (LC 76)</summary>
+
+<div id="template-variable-shortest"></div>
+
+Use for **upward-closed** coverage goals (expanding keeps a valid window valid): once the window qualifies, record `min` **inside** the `while` loop before eviction breaks coverage.
+
+```python
+def variable_shortest_template(items, target):
+    state = init_state(target)     # KNOB 1: target counts + `have` / `need` counters
+    left = 0
+    best = (float("inf"), 0, 0)
+
+    for right, val in enumerate(items):
+        add(state, val)
+
+        # KNOB 2: Qualification condition (`have == need`, or `window_sum >= target`)
+        while qualifies(state):
+            # KNOB 3: Record INSIDE the loop while the window is still valid
+            if right - left + 1 < best[0]:
+                best = (right - left + 1, left, right)
+            remove(state, items[left])
+            left += 1
+
+    return finalize(best, items)
+```
+
+**Knob settings by problem:**
+- **Minimum Window Substring (LC 76):** Knob 1 = `need_counts = Counter(t)` + `have`, `need = len(need_counts)`; Knob 2 = `have == need`; increment `have` only on the exact crossing `window[c] == need_counts[c]`.
+- **Minimum Size Subarray Sum (LC 209, Extensions):** Knob 1 = scalar `window_sum`; Knob 2 = `window_sum >= target` (requires all positive numbers).
+
+</details>
+
+<details>
+<summary><strong>3. Fixed-Size Window (`if` Eviction)</strong> — Permutation in String (LC 567)</summary>
+
+<div id="template-fixed-window"></div>
+
+Use when the window length is pinned to an exact width `k`: add `items[right]`, evict the single element leaving at `right - k` once `right >= k`, and evaluate whenever `right >= k - 1`.
+
+```python
+def fixed_window_template(items, k: int):
+    state = init_state()           # KNOB 1: rolling freq dict, set, or running sum
+
+    for right, val in enumerate(items):
+        add(state, val)
+
+        # Single `if` (not `while`): width grows by at most 1 per step
+        if right >= k:
+            remove(state, items[right - k])   # Delete 0-count keys if comparing dicts!
+
+        # KNOB 2: Evaluate once the first full window [0..k-1] is formed
+        if right >= k - 1 and matches_goal(state):
+            return record_or_return(state)
+
+    return default_result()
+```
+
+**Knob settings by problem:**
+- **Permutation in String (LC 567):** `k = len(s1)`; Knob 1 = rolling char frequency dict (delete keys hitting `0`); Knob 2 = `window == need`.
+- **Extensions (LC 219 Contains Duplicate II / LC 1343 Sub-arrays of Size K):** Swap Knob 1 to a membership `set` or scalar `window_sum`.
+
+</details>
+
+<details>
+<summary><strong>4. Monotonic Deque Window (Back Domination + Front Expiry)</strong> — Sliding Window Maximum (LC 239)</summary>
+
+<div id="template-monotonic-deque"></div>
+
+Use when you need the **maximum or minimum** of every fixed width-`k` window in $O(n)$ total time: keep candidate **indices** in monotonic value order so `dq[0]` is always the winner.
+
+```python
+from collections import deque
+
+
+def monotonic_deque_template(nums: list[int], k: int) -> list[int]:
+    dq: deque[int] = deque()       # Store indices (needed for BOTH value and expiry)
+    res: list[int] = []
+
+    for right, val in enumerate(nums):
+        # KNOB 1: Domination check at the back
+        #   nums[dq[-1]] <= val -> Decreasing deque (window MAX)
+        #   nums[dq[-1]] >= val -> Increasing deque (window MIN)
+        while dq and nums[dq[-1]] <= val:
+            dq.pop()
+        dq.append(right)
+
+        # KNOB 2: Expire the front index once it falls left of [right - k + 1 .. right]
+        if dq[0] <= right - k:
+            dq.popleft()
+
+        if right >= k - 1:
+            res.append(nums[dq[0]])
+
+    return res
+```
+
+**Knob settings by problem:**
+- **Sliding Window Maximum (LC 239):** Knob 1 = `<=` (equal older values can never outlive the newer index); Knob 2 = `dq[0] <= right - k`.
+
+</details>
 
 <PatternSprint
   id="buy-sell-stock"
@@ -56,6 +209,8 @@ Work through these **6 NeetCode 150** sprints in order. *(New to fixed-width win
 > **Rule:** Compress all eligible earlier buy days into one running scalar—`lowest_price` seen on or before today—and evaluate selling today.
 >
 > **Signals:** "buy before sell", "one transaction", maximize `sell - buy` in a single forward pass
+>
+> **Template:** [Variable Longest Window](#template-variable-longest) — 1-scalar special case (`lowest_price` acts as `left`, jumping whenever a lower price arrives).
 
 **Worked trace (`prices = [7, 1, 5, 3, 6, 4]`):**
 
@@ -149,6 +304,8 @@ On strictly decreasing prices like `[7, 6, 4, 3, 1]`, no profitable trade exists
 > **Rule:** For a `set`-based longest window, shrink `left` with a `while` loop **before** `seen.add(char)`, and record `max` **after** repair.
 >
 > **Signals:** "longest substring without repeating characters", "all distinct", downward-closed validity
+>
+> **Template:** [Variable Longest Window](#template-variable-longest) — Knob 1 = `set()`; shrink `while char in seen` *before* adding; record `max` after repair.
 
 **Worked trace (`s = "abba"`):**
 
@@ -267,6 +424,8 @@ At `R = 3 ('a')`, stale `last_seen['a'] + 1 = 1` drags `left` backward from `2` 
 > **Rule:** Keep the single most frequent letter inside the window and replace every other letter: `replacements_needed = (right - left + 1) - max_freq <= k`.
 >
 > **Signals:** "at most `k` replacements / flips / deletions", "longest substring achievable after limited edits"
+>
+> **Template:** [Variable Longest Window](#template-variable-longest) — Knob 1 = `counts` + `max_freq`; Knob 2 = `(right - left + 1) - max_freq > k`; record `max` after repair.
 
 **Worked trace (`s = "AABABBA", k = 1`):**
 
@@ -392,6 +551,8 @@ With `if`, the current range `s[left:right + 1]` can stay temporarily invalid. A
 > **Rule:** Pin the window width to `len(pattern)` with a single `if` eviction, and **delete keys when their count hits `0`** so `window == needed` works cleanly.
 >
 > **Signals:** "contains a permutation / anagram", "every substring of exact length `k`", exact multiset match
+>
+> **Template:** [Fixed-Size Window](#template-fixed-window) — width `k = len(s1)`; single `if right >= k` eviction; delete 0-count keys before comparing dicts.
 
 **Worked trace (`pattern = "ab", text = "eidbaooo"`):**
 
@@ -501,6 +662,8 @@ Replace `return True` with `result.append(left)` and return `result` after the l
 > **Rule:** For **shortest** windows, record `min` **inside** `while have == need` before eviction breaks coverage—and increment `have` only at the exact crossing `window[ch] == needed[ch]`.
 >
 > **Signals:** "minimum / shortest window substring containing all characters of `t`", target may contain duplicates, upward-closed goal
+>
+> **Template:** [Variable Shortest Window](#template-variable-shortest) — Knob 2 = `have == need`; record `min` **inside** the shrink loop before eviction breaks coverage.
 
 **Worked trace (`s = "ADOBECODEBANC", t = "ABC"`):**
 
@@ -619,6 +782,8 @@ The early guard `if not t or len(s) < len(t): return ""` exits immediately in $O
 > **Rule:** Store **indices** in a strictly decreasing deque—expire `front < right - k + 1` at the front, and pop dominated `<= value` entries from the back.
 >
 > **Signals:** "maximum / minimum of every window of size `k`", "repeated extreme queries as a fixed window slides"
+>
+> **Template:** [Monotonic Deque Window](#template-monotonic-deque) — Knob 1 = `<=` at back (decreasing values); Knob 2 = `popleft()` when `dq[0] <= right - k`.
 
 **Worked trace (`nums = [1, 3, 2, -1, 1, 5, 3], k = 3`):**
 
@@ -1099,26 +1264,7 @@ For a contiguous window `items[left : right + 1]`, **when** you record the answe
 | **Shortest qualifying** (upward-closed) | `add(right)` → `while valid: min; remove(left); left += 1` | **Inside** the `while` while still valid |
 | **Count valid** (downward-closed) | `add(right)` → `while invalid: remove(left); left += 1` → `+= right - left + 1` | **After** repair |
 
-```python
-# 1. Longest / Count — repair first, record after
-left = 0
-for right, value in enumerate(items):
-    add(state, value)
-    while window_is_invalid(state, left, right):
-        remove(state, items[left])
-        left += 1
-    best = max(best, right - left + 1)  # or: count += right - left + 1
-
-# 2. Shortest — record inside the shrink loop while qualifying
-left = 0
-best = float("inf")
-for right, value in enumerate(items):
-    add(state, value)
-    while window_meets_goal(state, left, right):
-        best = min(best, right - left + 1)
-        remove(state, items[left])
-        left += 1
-```
+**Four canonical templates with knobs:** Jump straight to [Variable Longest Window](#template-variable-longest), [Variable Shortest Window](#template-variable-shortest), [Fixed-Size Window](#template-fixed-window), or [Monotonic Deque Window](#template-monotonic-deque) in [Reusable Boilerplate & Knobs](#reusable-boilerplate--knobs).
 
 *(Note: `set`-based unique windows shrink **before** `seen.add(value)` because a set cannot store two copies of the same key.)*
 
